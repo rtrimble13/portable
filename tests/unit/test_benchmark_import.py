@@ -83,7 +83,7 @@ def test_an_import_copies_the_total_return_levels_with_the_file_s_hash(
     report = benchmarks.import_index(port, index, year_end=MARCH)
 
     built = index.levels()
-    assert report.created and report.added == len(built) == 122
+    assert report.created and report.added == len(built) == 250
     assert report.source == f"bmk:{index.inputs_hash()}"
     stored = port.benchmarks.levels(report.benchmark.benchmark_id)
     assert {day: level for day, (level, _) in stored.items()} == {
@@ -108,9 +108,17 @@ def test_port_gips_g03_an_index_s_composition_is_kept_at_each_year_end(
     assert all(D(0) < w <= 1 for w in weights.values())
 
 
-def test_a_calendar_year_end_outside_the_index_keeps_no_composition(
+def test_a_calendar_year_end_is_read_at_its_last_session(
     port: Repositories, index: IndexRepositories
 ) -> None:
+    report = benchmarks.import_index(port, index, year_end=FiscalYearEnd(12))
+    assert report.compositions == (date(2025, 12, 31),)
+
+
+def test_an_index_that_ends_before_a_year_end_keeps_no_composition(
+    port: Repositories, index: IndexRepositories
+) -> None:
+    index.con.execute("DELETE FROM level WHERE level_date > '2025-06-30'")
     report = benchmarks.import_index(port, index, year_end=FiscalYearEnd(12))
     assert report.compositions == ()
 

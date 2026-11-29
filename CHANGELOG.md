@@ -46,6 +46,13 @@ Two rules specific to this repository:
   `PORT-GIPS-G04` requires, with each benchmark's description and withholding
   (`PORT-GIPS-G05`).
 
+- **The sample portfolio has a benchmark.** `examples/sample.bmk` now runs
+  through 2025-12-31, the portfolio's last day, with the year's remaining
+  holidays and dividends. `examples/sample.port` imports it and assigns it
+  from 2025-01-03, so `pert periods` on the sample shows a benchmark and
+  active return. The portfolio's generator builds the index itself, and a
+  test holds its levels to the committed file's.
+
 ### Changed
 
 - **`pert twr` emits `twr-3.0`** and **`pert periods` emits `periods-2.0`**,

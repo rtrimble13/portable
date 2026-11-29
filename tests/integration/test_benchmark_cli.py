@@ -58,51 +58,66 @@ def _tr(on: str) -> Decimal:
 
 
 @pytest.fixture
-def benchmarked(tmp_path: Path, run_pt: CliRunner) -> str:
-    """The sample portfolio, the sample index imported and assigned from 2025-01-03."""
+def benchmarked(tmp_path: Path) -> str:
+    """The sample portfolio: the sample index is its benchmark from 2025-01-03."""
     port = tmp_path / "sample.port"
     shutil.copyfile(SAMPLE_PORT, port)
-    run_pt("--port", str(port), "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
-    run_pt(
-        "--port", str(port), "benchmark", "assign", INDEX,
-        "--effective-from", "2025-01-03", "--change-type", "prospective",
-        "--reason", "The equity sleeve's index", "--yes",
-    ).ok()  # fmt: skip
     return str(port)
 
 
-def test_an_import_reads_the_index_and_never_writes_it(
-    tmp_path: Path, run_pt: CliRunner
+def test_the_sample_is_benchmarked_against_the_committed_sample_index(
+    benchmarked: str, run_pt: CliRunner
 ) -> None:
-    port = tmp_path / "sample.port"
-    shutil.copyfile(SAMPLE_PORT, port)
-    before = SAMPLE_BMK.read_bytes()
+    """The generator builds the index itself; its levels are the committed file's."""
+    with closing(sqlite3.connect(SAMPLE_BMK)) as index:
+        (inputs,) = index.execute("SELECT inputs_hash FROM build").fetchone()
+        levels = dict(index.execute("SELECT level_date, total_return_level FROM level"))
+    with closing(sqlite3.connect(benchmarked)) as port:
+        copied = {
+            day: (level, source)
+            for day, level, source in port.execute(
+                "SELECT level_date, level, source FROM benchmark_level"
+            )
+        }
+    assert {day: level for day, (level, _) in copied.items()} == levels
+    assert {source for _, source in copied.values()} == {f"bmk:{inputs}"}
 
-    dry = run_pt("--port", str(port), "--dry-run", "benchmark", "import", str(SAMPLE_BMK)).ok()
-    assert dry.data["added"] == 122
-    assert run_pt("--port", str(port), "benchmark", "show").data["rows"][0]["default"]
-
-    done = run_pt("--port", str(port), "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
-    assert (done.data["created"], done.data["added"]) == (True, 122)
-    assert done.data["source"].startswith("bmk:")
-    again = run_pt("--port", str(port), "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
+    shown = run_pt("--port", benchmarked, "--as-of", "2025-12-31", "benchmark", "show").data
+    assert shown["in_effect"] == INDEX
+    # Importing the committed index again finds every level already there.
+    again = run_pt("--port", benchmarked, "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
     assert (again.data["created"], again.data["added"], again.data["unchanged"]) == (
         False,
         0,
-        122,
+        250,
     )
+
+
+def test_an_import_reads_the_index_and_never_writes_it(
+    portfolio: Path, run_pt: CliRunner
+) -> None:
+    port = str(portfolio)
+    before = SAMPLE_BMK.read_bytes()
+
+    dry = run_pt("--port", port, "--dry-run", "benchmark", "import", str(SAMPLE_BMK)).ok()
+    assert dry.data["added"] == 250
+    assert run_pt("--port", port, "benchmark", "show").data["rows"][0]["default"]
+
+    done = run_pt("--port", port, "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
+    assert (done.data["created"], done.data["added"]) == (True, 250)
+    assert done.data["source"].startswith("bmk:")
+    assert done.data["compositions"] == ["2025-12-31"]
     assert SAMPLE_BMK.read_bytes() == before
 
 
 def test_an_assignment_is_refused_before_the_index_has_a_level(
-    tmp_path: Path, run_pt: CliRunner
+    portfolio: Path, run_pt: CliRunner
 ) -> None:
-    port = tmp_path / "sample.port"
-    shutil.copyfile(SAMPLE_PORT, port)
-    run_pt("--port", str(port), "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
+    port = str(portfolio)
+    run_pt("--port", port, "benchmark", "import", str(SAMPLE_BMK), "--yes").ok()
 
     refused = run_pt(
-        "--port", str(port), "benchmark", "assign", INDEX, "--effective-from", "2025-01-02",
+        "--port", port, "benchmark", "assign", INDEX, "--effective-from", "2025-01-02",
         "--change-type", "prospective", "--reason", "x", "--yes", expect=4,
     )  # fmt: skip
     assert refused.json()["error"]["code"] == "PT-E-BENCHMARK-ASSIGNMENT"
@@ -110,31 +125,29 @@ def test_an_assignment_is_refused_before_the_index_has_a_level(
 
 @pytest.mark.gips
 def test_no_benchmark_requires_reason(benchmarked: str, run_pert: CliRunner) -> None:
-    """PORT-GIPS-G02: a return beside a benchmark, or beside the reason it has none."""
+    """PORT-GIPS-G02: a return beside a benchmark, or beside the reason it has none.
+
+    An account's return has none, since a benchmark is the portfolio's. A
+    period past the index's levels is the unit tests' (PT-E-BENCHMARK-LEVEL-MISSING):
+    the sample index covers the sample's last year to its last day.
+    """
     account = run_pert(
-        "--port", benchmarked, "--as-of", "2025-06-30", "twr", "--from", "2025-02-01",
+        "--port", benchmarked, "--as-of", "2025-12-31", "twr", "--from", "2025-02-01",
         "--account", "Rollover IRA",
     ).data  # fmt: skip
     assert account["benchmark"]["return"] is None
     assert account["benchmark"]["refusal"]["code"] == "PT-E-BENCHMARK-PORTFOLIO-ONLY"
     assert all(entry["active"] is None for entry in account["active_returns"])
 
-    past = run_pert(
-        "--port", benchmarked, "--as-of", "2025-07-31", "twr", "--from", "2025-07-01"
-    )
-    benchmark = past.data["benchmark"]
-    assert benchmark["return"] is None
-    assert benchmark["refusal"]["code"] == "PT-E-BENCHMARK-LEVEL-MISSING"
-
 
 def test_pert_twr_sets_the_index_beside_the_return_by_hand(
     benchmarked: str, run_pert: CliRunner
 ) -> None:
-    """Cash (0%) on 2025-01-02, the index from its close to 2025-06-30's."""
+    """Cash (0%) on 2025-01-02, the index from its close to 2025-12-31's."""
     from tests.unit.test_json_schemas import _validator
 
     payload = run_pert(
-        "--port", benchmarked, "--as-of", "2025-06-30", "twr", "--from", "2025-01-02"
+        "--port", benchmarked, "--as-of", "2025-12-31", "twr", "--from", "2025-01-02"
     ).json()  # fmt: skip
     assert payload["$schema"] == "twr-3.0.json"
     errors = sorted(_validator("twr-3.0.json").iter_errors(payload), key=str)
@@ -149,10 +162,10 @@ def test_pert_twr_sets_the_index_beside_the_return_by_hand(
     )
     assert (index["start_level"]["date"], index["end_level"]["date"]) == (
         "2025-01-02",
-        "2025-06-30",
+        "2025-12-31",
     )
     with localcontext(RETURN_CONTEXT):
-        by_hand = _tr("2025-06-30") / _tr("2025-01-02") - 1
+        by_hand = _tr("2025-12-31") / _tr("2025-01-02") - 1
         measured = Decimal(data["benchmark"]["return"]["value"])
         assert abs(measured - by_hand) < Decimal("1e-30")
         for entry, active in zip(data["returns"], data["active_returns"], strict=True):
@@ -171,7 +184,7 @@ def test_pert_periods_sets_the_index_beside_every_row(
 ) -> None:
     from tests.unit.test_json_schemas import _validator
 
-    payload = run_pert("--port", benchmarked, "--as-of", "2025-06-30", "periods").json()
+    payload = run_pert("--port", benchmarked, "--as-of", "2025-12-31", "periods").json()
     assert payload["$schema"] == "periods-2.0.json"
     errors = sorted(_validator("periods-2.0.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
@@ -179,11 +192,18 @@ def test_pert_periods_sets_the_index_beside_every_row(
     rows = {row["label"]: row for row in payload["data"]["summary"]}
     ytd = rows["Year to date"]["benchmark"]
     with localcontext(RETURN_CONTEXT):
-        by_hand = _tr("2025-06-30") / _tr("2025-01-02") - 1
+        by_hand = _tr("2025-12-31") / _tr("2025-01-02") - 1
         assert abs(Decimal(ytd["return"]["value"]) - by_hand) < Decimal("1e-30")
-    # Under a year: neither the benchmark nor the active return is annualized.
-    assert ytd["annualized"] is None
-    assert ytd["not_annualized"]["code"] == "PT-E-GIPS-ANNUALIZE-SUB-YEAR"
+        # Under a year: neither the benchmark nor the active return is annualized.
+        qtd = rows["Quarter to date"]["benchmark"]
+        assert abs(
+            Decimal(qtd["return"]["value"]) - (_tr("2025-12-31") / _tr("2025-09-30") - 1)
+        ) < Decimal("1e-30")
+    assert qtd["annualized"] is None
+    assert qtd["not_annualized"]["code"] == "PT-E-GIPS-ANNUALIZE-SUB-YEAR"
+    assert all(
+        entry["active_annualized"] is None for entry in rows["Quarter to date"]["returns"]
+    )
     # Three years: both annualized, and the active rate is their difference.
     three = rows["3 years"]
     annual = Decimal(three["benchmark"]["annualized"]["value"])
@@ -193,8 +213,11 @@ def test_pert_periods_sets_the_index_beside_every_row(
                 Decimal(entry["annualized"]["value"]) - annual
             )
     # Before the assignment, every fiscal year is set beside Cash (0%).
+    years = {row["label"]: row["benchmark"] for row in payload["data"]["fiscal_years"]}
     assert all(
-        row["benchmark"]["label"] == "Cash (0%)"
-        and Decimal(row["benchmark"]["return"]["value"]) == 0
-        for row in payload["data"]["fiscal_years"]
+        years[year]["label"] == "Cash (0%)" and Decimal(years[year]["return"]["value"]) == 0
+        for year in ("2021", "2022", "2023", "2024")
     )
+    # 2025 is Cash (0%) on its first session and the index after it.
+    assert years["2025"]["label"] == f"Cash (0%) then {INDEX}"
+    assert years["2025"]["return"] == ytd["return"]

@@ -504,11 +504,16 @@ Where the code settles what the decisions above left open:
    (`Cash (0%) then …`). The active return is method `active`, at the
    portfolio's basis, period and flags, so it is supplemental or estimated
    exactly when the portfolio's return is.
-8. **The sample portfolio is not assigned the sample index.** The index ends
-   on 2025-06-30, six months before the portfolio, so every later row would
-   have no benchmark return. The sample stays at `Cash (0%)`, and
-   `tests/integration/test_benchmark_cli.py` imports and assigns the index
-   on a copy, checking the benchmark return by hand from its levels.
+8. **The sample portfolio is benchmarked against the sample index.**
+   `examples/sample.bmk` runs through 2025-12-31, the portfolio's last day,
+   and the portfolio's generator builds it, imports it and assigns it from
+   2025-01-03, its first return. The generator builds the index itself
+   rather than reading the committed file, so the portfolio never depends on
+   a stale one. Its inputs are deterministic, so the levels' source is the
+   committed index's hash, which a test checks.
+   `tests/integration/test_benchmark_cli.py` checks the benchmark return by
+   hand from the index's levels. Before 2025, the sample's returns are set
+   beside `Cash (0%)`, and the table says so.
 
 ## Consequences
 

@@ -142,8 +142,9 @@ A custom blend states its weights: `bmk reconstitute VTI=0.6 BND=0.4 ...`.
 A later membership is a full list, dated: `bmk reconstitute ... --effective-date 2025-04-01`.
 
 `examples/sample.bmk` is a generated example: five fictional stocks,
-cap-weighted and rebalanced quarterly, with a split, quarterly dividends, a
-free float and a reconstitution. `make fixtures` rebuilds it, and
+cap-weighted and rebalanced quarterly through 2025, with a split, quarterly
+dividends, a free float and a reconstitution. It is `examples/sample.port`'s
+benchmark from 2025-01-03. `make fixtures` rebuilds it, and
 `tests/integration/test_sample_index.py` checks a level by hand.
 
 ## Rehearsed on fafnir (2026-11-27)

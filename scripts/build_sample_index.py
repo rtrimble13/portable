@@ -7,7 +7,8 @@ claims is pinned (ADR 0035, ADR 0049 §5). Its inputs are written as files and
 read back through `FileProvider`, the services `bmk` itself calls, so the
 sample is what the commands produce.
 
-The index, from 2025-01-02 at 1,000, cap-weighted, rebalanced quarterly:
+The index, from 2025-01-02 at 1,000 to 2025-12-31, cap-weighted, rebalanced
+quarterly, over the sample portfolio's last year:
 
 * ALFA, BRAV, CHAR and DELT from the base date; CHAR floats 80%.
 * BRAV splits 2-for-1, ex 2025-03-03.
@@ -58,7 +59,7 @@ CLOCK = FixedClock(STAMP)
 STAMPED_VERSION = "0.0.0+sample"
 
 BASE = date(2025, 1, 2)
-LAST = date(2025, 6, 30)
+LAST = date(2025, 12, 31)
 #: NYSE's closures in the span, by name: a calendar is listed, not inferred.
 HOLIDAYS = {
     date(2025, 1, 9): "national day of mourning",
@@ -67,6 +68,10 @@ HOLIDAYS = {
     date(2025, 4, 18): "Good Friday",
     date(2025, 5, 26): "Memorial Day",
     date(2025, 6, 19): "Juneteenth",
+    date(2025, 7, 4): "Independence Day",
+    date(2025, 9, 1): "Labor Day",
+    date(2025, 11, 27): "Thanksgiving Day",
+    date(2025, 12, 25): "Christmas Day",
 }
 SPLIT = date(2025, 3, 3)
 RECONSTITUTION = date(2025, 4, 1)
@@ -81,9 +86,11 @@ STOCKS = {
 }
 DIVIDENDS = {
     "ALFA": [(date(2024, 11, 7), D("0.50")), (date(2025, 2, 6), D("0.50")),
-             (date(2025, 5, 8), D("0.52"))],
+             (date(2025, 5, 8), D("0.52")), (date(2025, 8, 7), D("0.52")),
+             (date(2025, 11, 6), D("0.52"))],
     "CHAR": [(date(2024, 12, 12), D("0.30")), (date(2025, 3, 13), D("0.30")),
-             (date(2025, 6, 12), D("0.30"))],
+             (date(2025, 6, 12), D("0.30")), (date(2025, 9, 11), D("0.30")),
+             (date(2025, 12, 11), D("0.30"))],
 }  # fmt: skip
 
 
