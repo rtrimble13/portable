@@ -416,6 +416,58 @@ left open, or differs from it:
     `mc` in the shape the real one does. `scripts/rehearse_index.py`
     repeats the rehearsal: eight checks, all passing on 2026-11-27.
 
+## Phase 3 decisions (owner, 2026-11-29)
+
+How a portfolio is measured against a `.bmk`, as proposed and accepted:
+
+1. **Two commands.**
+   - `pt benchmark import FILE.bmk` copies the index's total-return levels
+     and its composition into the `.port`, the `.bmk` file's inputs hash
+     their source. Run again, it adds the days that are new. A level that
+     differs from the one already copied is refused unless `--restate
+     REASON`, and each restated level is logged.
+   - `pt benchmark assign NAME --effective-from D --change-type
+     prospective|retroactive --reason TEXT` makes it the portfolio's
+     benchmark from a date.
+
+   Refreshing an index's levels is not a change of benchmark, so it carries
+   no disclosure.
+2. **Schema 14, additive.**
+   - `benchmark_composition` holds the index's weights at each annual period
+     end, for `PORT-GIPS-G03`. `benchmark_component` cannot: each of its rows
+     names a `.port` instrument or another benchmark, and an index's
+     constituents are neither.
+   - `benchmark_level_restatement` logs each level restated.
+3. **A level on a day without one.**
+   - **A daily series:** the last level on or before the date, inside the
+     span its levels cover. An index does not move on a day its market is
+     shut, so a month that ends on a Saturday is measured to Friday's close,
+     exactly.
+   - **A series less frequent than daily:** only an exact date. Otherwise
+     the row has no benchmark return, and says why.
+4. **A window across a benchmark change** links each assigned benchmark's
+   return over its own days. Days with none assigned count at `Cash (0%)`.
+   Prospective and retroactive are alike here: both are effective-dated, and
+   the type decides only how long the change is disclosed.
+5. **Active return** is the portfolio's return less the benchmark's, at each
+   basis, labelled arithmetic. For a period of a year or more, the annualized
+   active return is the difference of the two annualized returns. A period
+   under a year is never annualized (`PORT-GIPS-B07`).
+6. **How long a change is disclosed** (`PORT-GIPS-G04`):
+   - a prospective change, while the report holds returns from before it;
+   - a retroactive change, for at least a year from the day it was recorded,
+     and while the report covers its effective date.
+
+   The periodicity is disclosed if it is less frequent than monthly, and
+   whether the series is net of withholding always (`PORT-GIPS-G05`). A
+   `bmk` index is gross.
+7. **Output.** `pert twr` and `pert periods` gain the benchmark and active
+   return, as new majors: `twr-3.0` and `periods-2.0`.
+8. **Deferred:** the warning in `pt allocation drift` when the policy
+   benchmark's weights differ from the targets (answer 9). It needs the
+   index's constituents mapped to the portfolio's classes, which is its own
+   item.
+
 ## Consequences
 
 - **A fifth CLI**, built, and the `CLAUDE.md` table and README updated in

@@ -18,6 +18,18 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+### Schema
+
+- **`schema_version` 13 → 14**, migration `0014_benchmark_composition` (ADR 0050,
+  phase 3, accepted by the owner). Additive: two new tables and no rebuild.
+  - **`benchmark_composition`** holds an index benchmark's weights at each annual
+    period end, copied from its `.bmk`, for `PORT-GIPS-G03`. The existing
+    `benchmark_component` cannot: each of its rows names a `.port` instrument or
+    another benchmark.
+  - **`benchmark_level_restatement`** logs each benchmark level a later import
+    changed, with the reason. Append-only.
+  - `pt migrate` applies it, and `pt export` carries both tables.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added
