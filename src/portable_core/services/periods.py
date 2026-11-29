@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import decimal
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Final
@@ -51,12 +51,14 @@ from portable_core.errors.kinds import (
     E_RETURN_TOTAL_LOSS,
 )
 from portable_core.persistence.repositories import Repositories
-from portable_core.services import returns
+from portable_core.services import benchmarks, returns
+from portable_core.services.benchmarks import BenchmarkReturn
 from portable_core.services.returns import RETURN_CONTEXT, Walk, track_records
 
 __all__ = [
     "TRAILING_YEARS",
     "Annualized",
+    "BenchmarkAnnualized",
     "PeriodRow",
     "PeriodTable",
     "annualize",
@@ -86,6 +88,14 @@ class Annualized:
 
 
 @dataclass(frozen=True, slots=True)
+class BenchmarkAnnualized:
+    """The benchmark's annualised rate over a row, or why it has none (PORT-GIPS-B07)."""
+
+    value: Decimal | None
+    refusal: PortableError | None
+
+
+@dataclass(frozen=True, slots=True)
 class PeriodRow:
     """One row: the window asked for, and what was measured over it, or why nothing was."""
 
@@ -101,6 +111,10 @@ class PeriodRow:
     #: At the measured period's last day (PORT-GIPS-H03).
     ending_value: Decimal | None
     accounts_holding_value: int | None
+    #: ADR 0050, phase 3: the benchmark over exactly the days measured. None
+    #: when nothing was measured.
+    benchmark: BenchmarkReturn | None = None
+    benchmark_annualized: BenchmarkAnnualized | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +130,8 @@ class PeriodTable:
     summary: tuple[PeriodRow, ...]
     #: Every fiscal year of every record, oldest first (PORT-GIPS-H01).
     fiscal_years: tuple[PeriodRow, ...]
+    #: What the table must say about its benchmarks (PORT-GIPS-G02, G04, G05).
+    benchmark_disclosures: tuple[str, ...] = ()
 
     @property
     def rows(self) -> tuple[PeriodRow, ...]:
@@ -147,19 +163,54 @@ def period_table(
         repos, through=through, account=account, staleness_days=staleness_days
     )
     records = track_records(walked)
-    table = PeriodTable(
+    assignments = benchmarks.history(repos)
+    summary = tuple(
+        _beside(repos, row, assignments)
+        for row in _summary(walked, records, fiscal, through, estimate)
+    )
+    fiscal_years = tuple(
+        _beside(repos, row, assignments)
+        for row in _fiscal_years(walked, records, fiscal, through, estimate)
+    )
+    measured = [row for row in summary + fiscal_years if row.result is not None]
+    if not measured:
+        first = next(row.refusal for row in summary + fiscal_years if row.refusal is not None)
+        raise first
+    return PeriodTable(
         level=walked.level,
         account=account.name if account is not None else None,
         through=through,
         fiscal_year_end=fiscal,
         records=records,
-        summary=tuple(_summary(walked, records, fiscal, through, estimate)),
-        fiscal_years=tuple(_fiscal_years(walked, records, fiscal, through, estimate)),
+        summary=summary,
+        fiscal_years=fiscal_years,
+        benchmark_disclosures=benchmarks.disclosures(
+            repos,
+            [row.benchmark for row in measured if row.benchmark is not None],
+            first=min(row.result.start for row in measured if row.result is not None),
+            last=max(row.result.end for row in measured if row.result is not None),
+            as_of=through,
+            assignments=assignments,
+        ),
     )
-    if not any(row.result is not None for row in table.rows):
-        first = next(row.refusal for row in table.rows if row.refusal is not None)
-        raise first
-    return table
+
+
+def _beside(
+    repos: Repositories, row: PeriodRow, assignments: Sequence[benchmarks.Assignment]
+) -> PeriodRow:
+    """*row* with its benchmark over the days it measured. ADR 0050, phase 3."""
+    if row.result is None:
+        return row
+    found = benchmarks.beside(repos, row.result, assignments=assignments)
+    annual: BenchmarkAnnualized | None = None
+    if found.value is not None:
+        try:
+            annual = BenchmarkAnnualized(
+                annualize(found.value, after=found.after, through=found.through), None
+            )
+        except PortableError as refusal:
+            annual = BenchmarkAnnualized(None, refusal)
+    return replace(row, benchmark=found, benchmark_annualized=annual)
 
 
 def fiscal_year_end(repos: Repositories) -> FiscalYearEnd:

@@ -268,8 +268,8 @@ def test_the_output_validates_against_its_schema(
 
     _value(run_pt, invested)
     payload = run_pert("--port", invested, "twr", "--to", "2024-01-05", "--daily").json()
-    assert payload["$schema"] == "twr-2.0.json"
-    errors = sorted(_validator("twr-2.0.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "twr-3.0.json"
+    errors = sorted(_validator("twr-3.0.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     assert json.dumps(payload)  # nothing in it a float could have produced
     # ADR 0044 §2: present from the first 2.0, and false until --estimate exists.

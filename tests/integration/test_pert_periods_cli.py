@@ -97,7 +97,7 @@ def _set_fiscal_year_end(port: str, value: str) -> None:
 def _periods(run_pert: CliRunner, port: str, *args: str, expect: int = 0) -> dict[str, Any]:
     payload = run_pert("--port", port, "periods", *args, expect=expect).json()
     if expect == 0:
-        errors = sorted(_validator("periods-1.0.json").iter_errors(payload), key=str)
+        errors = sorted(_validator("periods-2.0.json").iter_errors(payload), key=str)
         assert not errors, [f"{list(e.absolute_path)}: {e.message}" for e in errors[:5]]
     return payload
 
@@ -258,7 +258,7 @@ def test_a_null_row_is_never_zero(run_pert: CliRunner, sample: str) -> None:
 
     csv = run_pert("--port", sample, "periods", "--to", "2025-12-31", fmt="csv").stdout
     [line] = [line for line in csv.splitlines() if line.startswith("5 years")]
-    assert line.split(",")[3:] == ["", "", "", ""]
+    assert line.split(",")[3:] == [""] * 8
 
     for fmt in ("table", "markdown"):
         text = run_pert("--port", sample, "periods", "--to", "2025-12-31", fmt=fmt).stdout

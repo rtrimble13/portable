@@ -22,8 +22,18 @@ from portable_core.errors.kinds import E_GIPS_NO_FLOW_POLICY, E_RECONCILE_BREAK
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table
 from portable_core.importers import TabularAdapter
 from portable_core.importers.source import REALIZED
+from portable_core.persistence.connection import open_index
+from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
-from portable_core.services import allocation, benchmarks, cash_flow, restatement, wash_sales
+from portable_core.schema import bmk as bmk_schema
+from portable_core.services import (
+    allocation,
+    benchmarks,
+    cash_flow,
+    periods,
+    restatement,
+    wash_sales,
+)
 from portable_core.services import holdings as holdings_service
 from portable_core.services.reconciliation import (
     ExternalHolding,
@@ -1751,6 +1761,140 @@ def show_benchmark() -> None:
                 "is_default": current.is_default,
                 "disclosures": [a.disclosure for a in timeline],
             },
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@benchmark_app.command(name="import")
+def import_benchmark(
+    index_file: Annotated[Path, typer.Argument(help="The .bmk index to copy from.")],
+    restate: Annotated[
+        str | None,
+        typer.Option(
+            "--restate",
+            metavar="REASON",
+            help="Replace levels already copied that the index now gives differently, "
+            "and log each with this reason.",
+        ),
+    ] = None,
+) -> None:
+    """Copy a .bmk index's total-return levels and composition into the portfolio.
+
+    ADR 0050, phase 3. The benchmark is named as the index is, and each level
+    is sourced from the index file's inputs hash, so the portfolio stays
+    self-contained. Run again, it adds the days that are new. A level already
+    copied that the index gives differently is refused, with
+    PT-E-BENCHMARK-RESTATEMENT, unless `--restate REASON`. The index must be
+    built from its current inputs (`bmk build`). The index file is only read.
+
+    Importing makes a benchmark available; `pt benchmark assign` makes it the
+    portfolio's.
+    """
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        year_end = periods.fiscal_year_end(repos)
+        con = open_index(index_file, read_only=True)
+        try:
+            bmk_schema.check_openable(con, index_file)
+            index = IndexRepositories(con)
+            with ctx.write():
+                report = benchmarks.import_index(
+                    repos, index, year_end=year_end, restate_reason=restate
+                )
+        finally:
+            con.close()
+        verb = "Imported" if report.created else "Refreshed"
+        return CommandResult(
+            command="benchmark import",
+            table=Table(
+                columns=(Column("field", "Field"), Column("value", "Value")),
+                rows=tuple(
+                    {"field": field, "value": value}
+                    for field, value in (
+                        ("Benchmark", report.benchmark.name),
+                        ("Levels", f"{report.first.isoformat()} to {report.last.isoformat()}"),
+                        ("Added", str(report.added)),
+                        ("Restated", str(report.restated)),
+                        ("Unchanged", str(report.unchanged)),
+                        (
+                            "Compositions",
+                            ", ".join(day.isoformat() for day in report.compositions) or "none",
+                        ),
+                        ("Source", report.source),
+                    )
+                ),
+                title=f"{verb} {report.benchmark.name} from {index_file.name}",
+                footnotes=(
+                    "Total-return levels only: the price level is never a benchmark "
+                    "(PORT-GIPS-G01).",
+                ),
+            ),
+            data={
+                "benchmark": report.benchmark.name,
+                "created": report.created,
+                "source": report.source,
+                "first": report.first.isoformat(),
+                "last": report.last.isoformat(),
+                "added": report.added,
+                "restated": report.restated,
+                "unchanged": report.unchanged,
+                "compositions": [day.isoformat() for day in report.compositions],
+                "restate_reason": restate,
+            },
+            warnings=(
+                (f"{report.restated} level(s) restated: {restate}",) if report.restated else ()
+            ),
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@benchmark_app.command(name="assign")
+def assign_benchmark(
+    name: Annotated[
+        str, typer.Argument(help="The benchmark, as `pt benchmark show` names it.")
+    ],
+    effective_from: Annotated[str, typer.Option("--effective-from", help="Its first day.")],
+    change_type: Annotated[
+        str,
+        typer.Option(
+            "--change-type",
+            help="prospective (from now on) or retroactive (replacing one already shown).",
+        ),
+    ],
+    reason: Annotated[str, typer.Option("--reason", help="Why, as it will be disclosed.")],
+) -> None:
+    """Make a benchmark the portfolio's from a date (PORT-GIPS-G04).
+
+    The change is disclosed with its date and reason: a prospective one while
+    a report holds returns from before it, a retroactive one for a year from
+    when it is recorded and while a report covers its date. The benchmark
+    needs a level on or before the close before its first day. Before any
+    assignment, the benchmark is Cash (0%) (ADR 0030).
+    """
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        first = resolve_date(effective_from, ctx, what="--effective-from")
+        with ctx.write():
+            made = benchmarks.assign(
+                repos, name, effective_from=first, change_type=change_type, reason=reason
+            )
+        return CommandResult(
+            command="benchmark assign",
+            data={
+                "benchmark": made.benchmark.name,
+                "effective_from": first.isoformat(),
+                "change_type": made.change_type,
+                "disclosure": made.disclosure,
+            },
+            warnings=(made.disclosure,),
             portfolio=ctx.portfolio_name(),
         )
 

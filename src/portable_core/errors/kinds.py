@@ -163,6 +163,20 @@ E_INDEX_RESTATEMENT: Final = "PT-E-INDEX-RESTATEMENT"
 #: ADR 0050. Levels asked for from a file not built, or built from inputs
 #: that have changed since.
 E_INDEX_NOT_BUILT: Final = "PT-E-INDEX-NOT-BUILT"
+#: ADR 0050, phase 3. An import that would change a benchmark level, or a
+#: composition, already copied into the portfolio, without --restate; or a
+#: level the portfolio holds that the index no longer has.
+E_BENCHMARK_RESTATEMENT: Final = "PT-E-BENCHMARK-RESTATEMENT"
+#: ADR 0050, phase 3. An assignment that cannot be made: a benchmark the
+#: portfolio does not hold, one with no levels before the date, a price-only
+#: series, or a second benchmark on one date.
+E_BENCHMARK_ASSIGNMENT: Final = "PT-E-BENCHMARK-ASSIGNMENT"
+#: ADR 0050, phase 3, decision 3. A benchmark with no level at a period's
+#: start or end, so the period has no benchmark return.
+E_BENCHMARK_LEVEL_MISSING: Final = "PT-E-BENCHMARK-LEVEL-MISSING"
+#: ADR 0050, phase 3. An account's return, set beside no benchmark: a
+#: benchmark is assigned to the portfolio, not to an account.
+E_BENCHMARK_PORTFOLIO_ONLY: Final = "PT-E-BENCHMARK-PORTFOLIO-ONLY"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -297,6 +311,10 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_INDEX_ONE_ISSUER,
     E_INDEX_RESTATEMENT,
     E_INDEX_NOT_BUILT,
+    E_BENCHMARK_RESTATEMENT,
+    E_BENCHMARK_ASSIGNMENT,
+    E_BENCHMARK_LEVEL_MISSING,
+    E_BENCHMARK_PORTFOLIO_ONLY,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

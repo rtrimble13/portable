@@ -27,6 +27,12 @@ from portable_core.services.periods import (
     period_table,
 )
 from portable_pert import state
+from portable_pert.commands._benchmark import (
+    ACTIVE_NOTE,
+    active_value,
+    benchmark_data,
+    benchmark_value,
+)
 from portable_pert.commands.twr import (
     BASES_NOTE,
     BASIS_LABELS,
@@ -145,24 +151,60 @@ def _refusal(error: PortableError | None) -> dict[str, Any] | None:
     return error.to_dict() if error is not None else None
 
 
+def _benchmark_annual(row: PeriodRow) -> ReturnValue | None:
+    """The benchmark's annualized rate over *row*, when it has one."""
+    if row.benchmark is None or row.benchmark_annualized is None:
+        return None
+    if row.benchmark_annualized.value is None:
+        return None
+    return benchmark_value(row.benchmark, row.benchmark_annualized.value, annualized=True)
+
+
+def _active(row: PeriodRow, portfolio: ReturnValue | None, *, annualized: bool) -> Any:
+    """*portfolio* less the benchmark's return over the row, cumulative or annualized.
+
+    Annualized, it is the difference of the two annualized rates, and exists
+    only where both do (ADR 0050, phase 3, decision 5).
+    """
+    if portfolio is None or row.benchmark is None or row.benchmark.value is None:
+        return None
+    if not annualized:
+        return active_value(portfolio, row.benchmark.value)
+    annual = _benchmark_annual(row)
+    return None if annual is None else active_value(portfolio, annual.value)
+
+
 def _row_data(row: PeriodRow) -> dict[str, Any]:
     window, result = row.window, row.result
     returns: list[dict[str, Any]] | None = None
     if result is not None:
         returns = []
         for entry, annual in zip(result.cumulative, row.annualized, strict=True):
+            cumulative = _value(row, entry.basis, entry.value, annualized=False)
+            annualized = (
+                _value(row, entry.basis, annual.value, annualized=True)
+                if annual.value is not None
+                else None
+            )
             returns.append(
                 {
                     "basis": str(entry.basis),
-                    "cumulative": _value(row, entry.basis, entry.value, annualized=False),
-                    "annualized": (
-                        _value(row, entry.basis, annual.value, annualized=True)
-                        if annual.value is not None
-                        else None
-                    ),
+                    "cumulative": cumulative,
+                    "annualized": annualized,
                     "not_annualized": _refusal(annual.refusal),
+                    "active_cumulative": _active(row, cumulative, annualized=False),
+                    "active_annualized": _active(row, annualized, annualized=True),
                 }
             )
+    benchmark: dict[str, Any] | None = None
+    if row.benchmark is not None:
+        benchmark = {
+            **benchmark_data(row.benchmark),
+            "annualized": _benchmark_annual(row),
+            "not_annualized": _refusal(
+                row.benchmark_annualized.refusal if row.benchmark_annualized else None
+            ),
+        }
     return {
         "kind": str(window.kind),
         "label": window.label,
@@ -174,6 +216,7 @@ def _row_data(row: PeriodRow) -> dict[str, Any]:
         "days": result.days if result else None,
         "partial": list(row.partial),
         "returns": returns,
+        "benchmark": benchmark,
         "ending_value": row.ending_value,
         "accounts_holding_value": row.accounts_holding_value,
         "disclosures": disclosure_data(result.disclosures) if result else None,
@@ -227,6 +270,7 @@ def _render(table: PeriodTable, shown: Basis, *, portfolio: str | None) -> Comma
         ],
         "summary": [_row_data(row) for row in table.summary],
         "fiscal_years": [_row_data(row) for row in table.fiscal_years],
+        "benchmark_disclosures": list(table.benchmark_disclosures),
     }
     return CommandResult(
         command="periods",
@@ -236,7 +280,11 @@ def _render(table: PeriodTable, shown: Basis, *, portfolio: str | None) -> Comma
                 Column("from", "From", ColumnKind.DATE),
                 Column("to", "To", ColumnKind.DATE),
                 Column("cumulative", f"{label}, cumulative", ColumnKind.RETURN),
+                Column("benchmark", "Benchmark, cumulative", ColumnKind.RETURN),
+                Column("active", "Active, cumulative", ColumnKind.RETURN),
                 Column("annualized", f"{label}, annualized", ColumnKind.RETURN),
+                Column("benchmark_annualized", "Benchmark, annualized", ColumnKind.RETURN),
+                Column("active_annualized", "Active, annualized", ColumnKind.RETURN),
                 Column("ending_value", "Ending value", ColumnKind.MONEY),
                 Column("accounts", "Accounts", ColumnKind.INTEGER),
             ),
@@ -265,7 +313,7 @@ def _render(table: PeriodTable, shown: Basis, *, portfolio: str | None) -> Comma
         as_of=table.through,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="periods-1.0.json",
+        schema_ref="periods-2.0.json",
         # Each row's full disclosures are in JSON. The table's footnotes carry
         # what a reader of it needs.
         human_data=False,
@@ -281,7 +329,11 @@ def _table_row(row: PeriodRow, shown: Basis, mark: Any) -> dict[str, Any]:
             "from": window.first,
             "to": window.through,
             "cumulative": None,
+            "benchmark": None,
+            "active": None,
             "annualized": None,
+            "benchmark_annualized": None,
+            "active_annualized": None,
             "ending_value": None,
             "accounts": None,
         }
@@ -298,16 +350,31 @@ def _table_row(row: PeriodRow, shown: Basis, mark: Any) -> dict[str, Any]:
     annual = next(entry for entry in row.annualized if entry.basis is shown)
     if annual.refusal is not None and annual.refusal.code != "PT-E-GIPS-ANNUALIZE-SUB-YEAR":
         period += mark(f"{window.label}, not annualized: {annual.refusal.message}.")
+    bench = row.benchmark
+    if (
+        bench is not None
+        and bench.refusal is not None
+        and bench.refusal.code != "PT-E-BENCHMARK-PORTFOLIO-ONLY"
+    ):
+        period += mark(f"{window.label}, no benchmark return: {bench.refusal.message}.")
+    cumulative = _value(row, shown, result.return_for(shown), annualized=False)
+    annualized = (
+        _value(row, shown, annual.value, annualized=True) if annual.value is not None else None
+    )
     return {
         "period": period,
         "from": result.start,
         "to": result.end,
-        "cumulative": _value(row, shown, result.return_for(shown), annualized=False),
-        "annualized": (
-            _value(row, shown, annual.value, annualized=True)
-            if annual.value is not None
+        "cumulative": cumulative,
+        "benchmark": (
+            benchmark_value(bench, bench.value)
+            if bench is not None and bench.value is not None
             else None
         ),
+        "active": _active(row, cumulative, annualized=False),
+        "annualized": annualized,
+        "benchmark_annualized": _benchmark_annual(row),
+        "active_annualized": _active(row, annualized, annualized=True),
         "ending_value": row.ending_value,
         "accounts": row.accounts_holding_value,
     }
@@ -328,7 +395,11 @@ def _break_row(ended: TrackRecord, began: TrackRecord, mark: Any) -> dict[str, A
         "from": first,
         "to": last,
         "cumulative": None,
+        "benchmark": None,
+        "active": None,
         "annualized": None,
+        "benchmark_annualized": None,
+        "active_annualized": None,
         "ending_value": None,
         "accounts": None,
     }
@@ -357,8 +428,19 @@ def _general_notes(table: PeriodTable) -> list[str]:
         notes.append(f"{len(estimated)} valuation day(s) used an estimated price.")
     if any(result.disclosures.reclaimable_withholding for result in measured):
         notes.append("Reclaimable withholding tax is not accrued.")
+    # PORT-GIPS-G02: a benchmark beside every return, or the reason there is none.
+    refused = [
+        row.benchmark.refusal
+        for row in table.rows
+        if row.benchmark is not None and row.benchmark.refusal is not None
+    ]
+    if refused and refused[0].code == "PT-E-BENCHMARK-PORTFOLIO-ONLY":
+        notes.append(f"No benchmark return: {refused[0].message}.")
+    else:
+        notes.append(ACTIVE_NOTE)
+    notes.extend(table.benchmark_disclosures)
     notes.append(
         "Each row's disclosures -- large flows, estimated and stale prices, level-5 "
-        "value -- are in --format json."
+        "value, the benchmark's levels -- are in --format json."
     )
     return notes

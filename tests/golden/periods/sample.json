@@ -1,9 +1,12 @@
 {
-  "$schema": "periods-1.0.json",
+  "$schema": "periods-2.0.json",
   "as_of": "2025-12-31",
   "command": "periods",
   "data": {
     "account": null,
+    "benchmark_disclosures": [
+      "No benchmark has been assigned to this portfolio, so its returns are set beside cash at 0%, the default (ADR 0030). A return above it is the portfolio's own return, not a return over a market."
+    ],
     "columns": [
       {
         "header": "Period",
@@ -26,8 +29,28 @@
         "kind": "return"
       },
       {
+        "header": "Benchmark, cumulative",
+        "key": "benchmark",
+        "kind": "return"
+      },
+      {
+        "header": "Active, cumulative",
+        "key": "active",
+        "kind": "return"
+      },
+      {
         "header": "Net-of-fees, annualized",
         "key": "annualized",
+        "kind": "return"
+      },
+      {
+        "header": "Benchmark, annualized",
+        "key": "benchmark_annualized",
+        "kind": "return"
+      },
+      {
+        "header": "Active, annualized",
+        "key": "active_annualized",
         "kind": "return"
       },
       {
@@ -45,6 +68,44 @@
     "fiscal_years": [
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": null,
+          "label": "Cash (0%)",
+          "not_annualized": {
+            "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+            "context": {
+              "after": "2021-01-03",
+              "requirement": "PORT-GIPS-B07",
+              "through": "2021-12-31"
+            },
+            "exit_code": 4,
+            "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+            "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+          },
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 362,
+            "period_end": "2021-12-31",
+            "period_start": "2021-01-03",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2021-01-04",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2021-12-31"
+            }
+          ]
+        },
         "days": 362,
         "disclosures": {
           "estimated_days": [],
@@ -130,6 +191,18 @@
         },
         "returns": [
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 362,
+              "period_end": "2021-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.154091723404255319148936170212768"
+            },
             "annualized": null,
             "basis": "net_of_fees",
             "cumulative": {
@@ -156,6 +229,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 362,
+              "period_end": "2021-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.154091723404255319148936170212768"
+            },
             "annualized": null,
             "basis": "net_of_external_costs_only",
             "cumulative": {
@@ -182,6 +267,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 362,
+              "period_end": "2021-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.154091723404255319148936170212768"
+            },
             "annualized": null,
             "basis": "gross_of_fees",
             "cumulative": {
@@ -208,6 +305,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 362,
+              "period_end": "2021-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.154091723404255319148936170212768"
+            },
             "annualized": null,
             "basis": "net_of_all_costs",
             "cumulative": {
@@ -239,6 +348,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2022-12-31",
+            "period_start": "2021-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2022-12-31",
+            "period_start": "2021-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2022-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2022-12-31"
+            }
+          ]
+        },
         "days": 365,
         "disclosures": {
           "estimated_days": [],
@@ -331,6 +478,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1237687775570207246299977617905847"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1237687775570207246299977617905847"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -357,6 +526,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1235638707839162210800664742262954"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1235638707839162210800664742262954"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -383,6 +574,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1235638707839162210800664742262954"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1235638707839162210800664742262954"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -409,6 +622,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1237687775570207246299977617905847"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "-0.1237687775570207246299977617905847"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -440,6 +675,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2023-12-31",
+            "period_start": "2022-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2023-12-31",
+            "period_start": "2022-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2023-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2023-12-31"
+            }
+          ]
+        },
         "days": 365,
         "disclosures": {
           "estimated_days": [],
@@ -539,6 +812,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -565,6 +860,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -591,6 +908,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -617,6 +956,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.161335166791142328975878086711903"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -648,6 +1009,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 366,
+            "period_end": "2024-12-31",
+            "period_start": "2023-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 366,
+            "period_end": "2024-12-31",
+            "period_start": "2023-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2024-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2024-12-31"
+            }
+          ]
+        },
         "days": 366,
         "disclosures": {
           "estimated_days": [],
@@ -743,6 +1142,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -769,6 +1190,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -795,6 +1238,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -821,6 +1286,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0.163791420280121830204456834408134"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -852,6 +1339,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2025-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 365,
         "disclosures": {
           "estimated_days": [],
@@ -943,6 +1468,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -969,6 +1516,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -995,6 +1564,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -1021,6 +1612,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -1057,7 +1670,9 @@
       "A period under a year is cumulative and never annualized (PORT-GIPS-B07). A year is counted by anniversary.",
       "Transaction costs and fund expenses inside NAV are deducted at every basis; net-of-fees deducts custody and other internal management costs; gross-of-fees adds back external management fees too. Other administrative costs reduce only the supplemental net-of-all-costs figure.",
       "Margin interest is a financing cost, deducted at every basis.",
-      "Each row's disclosures -- large flows, estimated and stale prices, level-5 value -- are in --format json.",
+      "Active return is the portfolio's return less the benchmark's, arithmetic, at each basis. Annualized, it is the difference of the two annualized returns. The benchmark is an index: theoretical, set beside the portfolio's returns and never linked onto them.",
+      "No benchmark has been assigned to this portfolio, so its returns are set beside cash at 0%, the default (ADR 0030). A return above it is the portfolio's own return, not a return over a market.",
+      "Each row's disclosures -- large flows, estimated and stale prices, level-5 value, the benchmark's levels -- are in --format json.",
       "[1] 5 years: the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.",
       "[2] 10 years: the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.",
       "[3] 2021 is partial: it starts at inception, 2021-01-04 to 2021-12-31, of 2021-01-01 to 2021-12-31 (PORT-GIPS-H02)."
@@ -1067,7 +1682,31 @@
     "rows": [
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 31,
+          "period_end": "2025-12-31",
+          "period_start": "2025-11-30",
+          "value": "0.006565751660935424360292896242343"
+        },
+        "active_annualized": null,
         "annualized": null,
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 31,
+          "period_end": "2025-12-31",
+          "period_start": "2025-11-30",
+          "value": "0"
+        },
+        "benchmark_annualized": null,
         "cumulative": {
           "basis": "net_of_fees",
           "is_annualized": false,
@@ -1086,7 +1725,31 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 92,
+          "period_end": "2025-12-31",
+          "period_start": "2025-09-30",
+          "value": "0.018479602910981507959354726865863"
+        },
+        "active_annualized": null,
         "annualized": null,
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 92,
+          "period_end": "2025-12-31",
+          "period_start": "2025-09-30",
+          "value": "0"
+        },
+        "benchmark_annualized": null,
         "cumulative": {
           "basis": "net_of_fees",
           "is_annualized": false,
@@ -1105,6 +1768,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1115,6 +1800,28 @@
           "period_end": "2025-12-31",
           "period_start": "2024-12-31",
           "value": "0.015116379517053181739202770147680"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1134,6 +1841,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1144,6 +1873,28 @@
           "period_end": "2025-12-31",
           "period_start": "2024-12-31",
           "value": "0.015116379517053181739202770147680"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1163,6 +1914,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 1096,
+          "period_end": "2025-12-31",
+          "period_start": "2022-12-31",
+          "value": "0.371982474686596969356546239184473"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 1096,
+          "period_end": "2025-12-31",
+          "period_start": "2022-12-31",
+          "value": "0.111176005115939459472254064278816"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1173,6 +1946,28 @@
           "period_end": "2025-12-31",
           "period_start": "2022-12-31",
           "value": "0.111176005115939459472254064278816"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 1096,
+          "period_end": "2025-12-31",
+          "period_start": "2022-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 1096,
+          "period_end": "2025-12-31",
+          "period_start": "2022-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1192,7 +1987,11 @@
       },
       {
         "accounts": null,
+        "active": null,
+        "active_annualized": null,
         "annualized": null,
+        "benchmark": null,
+        "benchmark_annualized": null,
         "cumulative": null,
         "ending_value": null,
         "from": "2021-01-01",
@@ -1201,7 +2000,11 @@
       },
       {
         "accounts": null,
+        "active": null,
+        "active_annualized": null,
         "annualized": null,
+        "benchmark": null,
+        "benchmark_annualized": null,
         "cumulative": null,
         "ending_value": null,
         "from": "2016-01-01",
@@ -1210,6 +2013,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 1823,
+          "period_end": "2025-12-31",
+          "period_start": "2021-01-03",
+          "value": "0.387418926114456701505903557923256"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 1823,
+          "period_end": "2025-12-31",
+          "period_start": "2021-01-03",
+          "value": "0.067796155955219538860245349771737"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1220,6 +2045,28 @@
           "period_end": "2025-12-31",
           "period_start": "2021-01-03",
           "value": "0.067796155955219538860245349771737"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 1823,
+          "period_end": "2025-12-31",
+          "period_start": "2021-01-03",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 1823,
+          "period_end": "2025-12-31",
+          "period_start": "2021-01-03",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1239,7 +2086,31 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 362,
+          "period_end": "2021-12-31",
+          "period_start": "2021-01-03",
+          "value": "0.154091723404255319148936170212768"
+        },
+        "active_annualized": null,
         "annualized": null,
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 362,
+          "period_end": "2021-12-31",
+          "period_start": "2021-01-03",
+          "value": "0"
+        },
+        "benchmark_annualized": null,
         "cumulative": {
           "basis": "net_of_fees",
           "is_annualized": false,
@@ -1258,6 +2129,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2022-12-31",
+          "period_start": "2021-12-31",
+          "value": "-0.1237687775570207246299977617905847"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2022-12-31",
+          "period_start": "2021-12-31",
+          "value": "-0.1237687775570207246299977617905847"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1268,6 +2161,28 @@
           "period_end": "2022-12-31",
           "period_start": "2021-12-31",
           "value": "-0.1237687775570207246299977617905847"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2022-12-31",
+          "period_start": "2021-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2022-12-31",
+          "period_start": "2021-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1287,6 +2202,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2023-12-31",
+          "period_start": "2022-12-31",
+          "value": "0.161335166791142328975878086711903"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2023-12-31",
+          "period_start": "2022-12-31",
+          "value": "0.161335166791142328975878086711903"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1297,6 +2234,28 @@
           "period_end": "2023-12-31",
           "period_start": "2022-12-31",
           "value": "0.161335166791142328975878086711903"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2023-12-31",
+          "period_start": "2022-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2023-12-31",
+          "period_start": "2022-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1316,6 +2275,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 366,
+          "period_end": "2024-12-31",
+          "period_start": "2023-12-31",
+          "value": "0.163791420280121830204456834408134"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 366,
+          "period_end": "2024-12-31",
+          "period_start": "2023-12-31",
+          "value": "0.163791420280121830204456834408134"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1326,6 +2307,28 @@
           "period_end": "2024-12-31",
           "period_start": "2023-12-31",
           "value": "0.163791420280121830204456834408134"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 366,
+          "period_end": "2024-12-31",
+          "period_start": "2023-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 366,
+          "period_end": "2024-12-31",
+          "period_start": "2023-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1345,6 +2348,28 @@
       },
       {
         "accounts": 3,
+        "active": {
+          "basis": "net_of_fees",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
+        "active_annualized": {
+          "basis": "net_of_fees",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "active",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0.015116379517053181739202770147680"
+        },
         "annualized": {
           "basis": "net_of_fees",
           "is_annualized": true,
@@ -1355,6 +2380,28 @@
           "period_end": "2025-12-31",
           "period_start": "2024-12-31",
           "value": "0.015116379517053181739202770147680"
+        },
+        "benchmark": {
+          "basis": "total_return",
+          "is_annualized": false,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
+        },
+        "benchmark_annualized": {
+          "basis": "total_return",
+          "is_annualized": true,
+          "is_estimated": false,
+          "is_supplemental": false,
+          "method": "index",
+          "period_days": 365,
+          "period_end": "2025-12-31",
+          "period_start": "2024-12-31",
+          "value": "0"
         },
         "cumulative": {
           "basis": "net_of_fees",
@@ -1376,6 +2423,44 @@
     "summary": [
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": null,
+          "label": "Cash (0%)",
+          "not_annualized": {
+            "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+            "context": {
+              "after": "2025-11-30",
+              "requirement": "PORT-GIPS-B07",
+              "through": "2025-12-31"
+            },
+            "exit_code": 4,
+            "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+            "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+          },
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 31,
+            "period_end": "2025-12-31",
+            "period_start": "2025-11-30",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2025-12-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 31,
         "disclosures": {
           "estimated_days": [],
@@ -1405,6 +2490,18 @@
         },
         "returns": [
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 31,
+              "period_end": "2025-12-31",
+              "period_start": "2025-11-30",
+              "value": "0.006565751660935424360292896242343"
+            },
             "annualized": null,
             "basis": "net_of_fees",
             "cumulative": {
@@ -1431,6 +2528,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 31,
+              "period_end": "2025-12-31",
+              "period_start": "2025-11-30",
+              "value": "0.006565751660935424360292896242343"
+            },
             "annualized": null,
             "basis": "net_of_external_costs_only",
             "cumulative": {
@@ -1457,6 +2566,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 31,
+              "period_end": "2025-12-31",
+              "period_start": "2025-11-30",
+              "value": "0.006565751660935424360292896242343"
+            },
             "annualized": null,
             "basis": "gross_of_fees",
             "cumulative": {
@@ -1483,6 +2604,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 31,
+              "period_end": "2025-12-31",
+              "period_start": "2025-11-30",
+              "value": "0.006565751660935424360292896242343"
+            },
             "annualized": null,
             "basis": "net_of_all_costs",
             "cumulative": {
@@ -1514,6 +2647,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": null,
+          "label": "Cash (0%)",
+          "not_annualized": {
+            "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+            "context": {
+              "after": "2025-09-30",
+              "requirement": "PORT-GIPS-B07",
+              "through": "2025-12-31"
+            },
+            "exit_code": 4,
+            "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+            "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+          },
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 92,
+            "period_end": "2025-12-31",
+            "period_start": "2025-09-30",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2025-10-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 92,
         "disclosures": {
           "estimated_days": [],
@@ -1555,6 +2726,18 @@
         },
         "returns": [
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 92,
+              "period_end": "2025-12-31",
+              "period_start": "2025-09-30",
+              "value": "0.018479602910981507959354726865863"
+            },
             "annualized": null,
             "basis": "net_of_fees",
             "cumulative": {
@@ -1581,6 +2764,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 92,
+              "period_end": "2025-12-31",
+              "period_start": "2025-09-30",
+              "value": "0.018479602910981507959354726865863"
+            },
             "annualized": null,
             "basis": "net_of_external_costs_only",
             "cumulative": {
@@ -1607,6 +2802,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 92,
+              "period_end": "2025-12-31",
+              "period_start": "2025-09-30",
+              "value": "0.018479602910981507959354726865863"
+            },
             "annualized": null,
             "basis": "gross_of_fees",
             "cumulative": {
@@ -1633,6 +2840,18 @@
             }
           },
           {
+            "active_annualized": null,
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 92,
+              "period_end": "2025-12-31",
+              "period_start": "2025-09-30",
+              "value": "0.018479602910981507959354726865863"
+            },
             "annualized": null,
             "basis": "net_of_all_costs",
             "cumulative": {
@@ -1664,6 +2883,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2025-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 365,
         "disclosures": {
           "estimated_days": [],
@@ -1755,6 +3012,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -1781,6 +3060,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -1807,6 +3108,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -1833,6 +3156,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -1864,6 +3209,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2025-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 365,
         "disclosures": {
           "estimated_days": [],
@@ -1955,6 +3338,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -1981,6 +3386,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -2007,6 +3434,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -2033,6 +3482,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -2064,6 +3535,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 1096,
+            "period_end": "2025-12-31",
+            "period_start": "2022-12-31",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 1096,
+            "period_end": "2025-12-31",
+            "period_start": "2022-12-31",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2023-01-01",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 1096,
         "disclosures": {
           "estimated_days": [],
@@ -2297,6 +3806,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.111176005115939459472254064278816"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.371982474686596969356546239184473"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -2323,6 +3854,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.111176005115939459472254064278816"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.371982474686596969356546239184473"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -2349,6 +3902,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.111176005115939459472254064278816"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.371982474686596969356546239184473"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -2375,6 +3950,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.111176005115939459472254064278816"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.371982474686596969356546239184473"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
@@ -2406,6 +4003,7 @@
       },
       {
         "accounts_holding_value": null,
+        "benchmark": null,
         "days": null,
         "disclosures": null,
         "end": null,
@@ -2437,6 +4035,7 @@
       },
       {
         "accounts_holding_value": null,
+        "benchmark": null,
         "days": null,
         "disclosures": null,
         "end": null,
@@ -2468,6 +4067,44 @@
       },
       {
         "accounts_holding_value": 3,
+        "benchmark": {
+          "annualized": {
+            "basis": "total_return",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 1823,
+            "period_end": "2025-12-31",
+            "period_start": "2021-01-03",
+            "value": "0"
+          },
+          "label": "Cash (0%)",
+          "not_annualized": null,
+          "refusal": null,
+          "return": {
+            "basis": "total_return",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": false,
+            "method": "index",
+            "period_days": 1823,
+            "period_end": "2025-12-31",
+            "period_start": "2021-01-03",
+            "value": "0"
+          },
+          "segments": [
+            {
+              "benchmark": "Cash (0%)",
+              "end_level": null,
+              "from": "2021-01-04",
+              "is_default": true,
+              "return": "0",
+              "start_level": null,
+              "to": "2025-12-31"
+            }
+          ]
+        },
         "days": 1823,
         "disclosures": {
           "estimated_days": [],
@@ -2823,6 +4460,28 @@
         },
         "returns": [
           {
+            "active_annualized": {
+              "basis": "net_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.067796155955219538860245349771737"
+            },
+            "active_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.387418926114456701505903557923256"
+            },
             "annualized": {
               "basis": "net_of_fees",
               "is_annualized": true,
@@ -2849,6 +4508,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.067846174359371797406273695262585"
+            },
+            "active_cumulative": {
+              "basis": "net_of_external_costs_only",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.387743374191417037416357493010659"
+            },
             "annualized": {
               "basis": "net_of_external_costs_only",
               "is_annualized": true,
@@ -2875,6 +4556,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "gross_of_fees",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.067846174359371797406273695262585"
+            },
+            "active_cumulative": {
+              "basis": "gross_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.387743374191417037416357493010659"
+            },
             "annualized": {
               "basis": "gross_of_fees",
               "is_annualized": true,
@@ -2901,6 +4604,28 @@
             "not_annualized": null
           },
           {
+            "active_annualized": {
+              "basis": "net_of_all_costs",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.067796155955219538860245349771737"
+            },
+            "active_cumulative": {
+              "basis": "net_of_all_costs",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": true,
+              "method": "active",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.387418926114456701505903557923256"
+            },
             "annualized": {
               "basis": "net_of_all_costs",
               "is_annualized": true,
