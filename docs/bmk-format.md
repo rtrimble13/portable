@@ -178,12 +178,38 @@ price series means knowing which convention each uses.
 validated JSON. `levels` refuses unless the build is current: built from the
 definition and inputs the file holds now, whose hash it carries.
 
-## Not yet
+## As a portfolio's benchmark
 
-These are ADR 0050's phase 3:
-- `pt benchmark assign`, which copies a `.bmk` file's total-return levels into a
-  `.port`, with the file's hash as their source;
-- the benchmark and the active return beside `pert twr` and `pert periods`.
+ADR 0050, phase 3. Two commands, and `pert` does the rest:
 
-Until then a portfolio is benchmarked against `Cash (0%)` (ADR 0030).
+```bash
+pt benchmark import us4.bmk --yes
+pt benchmark assign "Four US stocks, cap-weighted, quarterly" \
+    --effective-from 2025-01-02 --change-type prospective \
+    --reason "The equity sleeve's index" --yes
+pt benchmark show
+pert periods
+```
+
+- **`pt benchmark import FILE.bmk`** copies the index's total-return levels
+  into the `.port`, each sourced `bmk:<inputs hash>`, so the portfolio stays
+  self-contained. It also copies the weights at each fiscal year end
+  (`PORT-GIPS-G03`). The index must be built from its current inputs, and is
+  only read. Run again after `bmk refresh` and `bmk build`, it adds the new
+  days. A level it would change is refused with
+  `PT-E-BENCHMARK-RESTATEMENT` unless `--restate REASON`, which logs each
+  one.
+- **`pt benchmark assign NAME`** makes it the portfolio's benchmark from a
+  date, `prospective` or `retroactive`, with a reason. Before any
+  assignment, the benchmark is `Cash (0%)` (ADR 0030).
+- **`pert twr` and `pert periods`** set the benchmark's return over exactly
+  each return's days beside it, and the active return at each basis:
+  - each benchmark is measured over the days it was in effect, and the
+    returns are linked;
+  - a daily index is read at its last level on or before a day, inside its
+    span. A period past its last level has no benchmark return, and says
+    why;
+  - an account's return has none: a benchmark is the portfolio's;
+  - each change is disclosed for as long as `PORT-GIPS-G04` requires.
+
 Long-short factor portfolios are built as two long-only legs (answer 7).

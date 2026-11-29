@@ -21,8 +21,8 @@ When in doubt, refuse and explain.
 | CLI | Purpose | Status |
 |---|---|---|
 | `pt` | Portfolio and account definition, transactions, history | **built** |
-| `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044); the rest is milestone `v0.2` |
-| `bmk` | Benchmark and synthetic indexes, built from units of securities in a `.bmk` file | **built** — custom, equal, cap and price weighting (ADR 0050); assigning one to a `.port` is phase 3 |
+| `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044), `twr` and `periods` with the benchmark and active return beside each return (ADR 0050); the rest is milestone `v0.2` |
+| `bmk` | Benchmark and synthetic indexes, built from units of securities in a `.bmk` file | **built** — custom, equal, cap and price weighting (ADR 0050); `pt benchmark import` copies one into a `.port` and `pt benchmark assign` makes it the portfolio's |
 | `po` | Portfolio optimization (wraps `rtrimble13/po`) | stub — see milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — see milestone `v0.4` |
 | `portable` | Commands shared by the family: `portable config show` | **built** |

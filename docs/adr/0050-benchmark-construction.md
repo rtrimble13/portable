@@ -1,6 +1,6 @@
 # ADR 0050 — Benchmarks are built, not only read: a `.bmk` file holds units of securities, and its total return is computed from their prices and every distribution
 
-- **Status:** Accepted (owner, 2026-11-27): questions 1–4 and 6–10 as recommended, question 5 from fafnir's daily market cap, `duk mc`. Phases 1 and 2 implemented 2026-11-27, released in 0.4.0; phase 3 to come. See Owner's answers and As built
+- **Status:** Accepted (owner, 2026-11-27): questions 1–4 and 6–10 as recommended, question 5 from fafnir's daily market cap, `duk mc`. Phases 1 and 2 implemented 2026-11-27, released in 0.4.0. Phase 3's decisions accepted 2026-11-29 and implemented, released in 0.5.0. See Owner's answers, As built, Phase 3 decisions and As built, phase 3
 - **Date:** 2026-11-27
 - **Milestone:** v0.2, issue 6 (P1)
 - **Governs:** `PORT-GIPS-G01` (total return only), `G02` (a benchmark or a stated reason), `G03` (a blend is a stored object with an explicit rebalancing rule), `G04` (changes disclosed), `G05` (periodicity and withholding), `J04` (theoretical is never linked to actual); `CLAUDE.md` invariants 1, 3, 6, 9 and 10
@@ -467,6 +467,48 @@ How a portfolio is measured against a `.bmk`, as proposed and accepted:
    benchmark's weights differ from the targets (answer 9). It needs the
    index's constituents mapped to the portfolio's classes, which is its own
    item.
+
+## As built, phase 3 (2026-11-29)
+
+Where the code settles what the decisions above left open:
+
+1. **What an import copies.** The benchmark is named as the index is and
+   sourced `bmk`, and each level `bmk:<inputs hash>`. It records the rebalance
+   rule in effect at the index's last level, for instance `cap-weighted,
+   quarterly`, and gross of withholding. A level the index no longer has is
+   refused even with `--restate`, since nothing removes a benchmark level. A
+   composition already stored that the index now gives differently needs
+   `--restate` too. The index must be built from its current inputs, and is
+   opened read-only.
+2. **The composition** is the index's weights at its last session on or
+   before each fiscal year end its levels span, by ticker. A span that holds
+   no year end keeps none.
+3. **An assignment needs a level before its first day**, since its first
+   day's return runs from the close before. A price-only benchmark, an
+   unknown name, a second benchmark on one date, and an empty reason are
+   each refused.
+4. **A daily series is read only inside its span.** A period ending after
+   the index's last level has no benchmark return, and says so
+   (`PT-E-BENCHMARK-LEVEL-MISSING`), rather than taking the last level.
+5. **An account's return has no benchmark.** A benchmark is assigned to the
+   portfolio. An account's return carries `PT-E-BENCHMARK-PORTFOLIO-ONLY` in
+   its place, so it is never set beside the portfolio's benchmark by
+   default.
+6. **The retroactive rule**, as decision 6 reads: disclosed while the report
+   holds days on or after its effective date, and either less than a year
+   has passed since it was recorded, counted to the report's as-of date, or
+   the report covers the date itself. A report ending before any change
+   discloses none.
+7. **Labels.** The benchmark's return is method `index`, basis
+   `total_return`, labelled with each benchmark's name in turn
+   (`Cash (0%) then …`). The active return is method `active`, at the
+   portfolio's basis, period and flags, so it is supplemental or estimated
+   exactly when the portfolio's return is.
+8. **The sample portfolio is not assigned the sample index.** The index ends
+   on 2025-06-30, six months before the portfolio, so every later row would
+   have no benchmark return. The sample stays at `Cash (0%)`, and
+   `tests/integration/test_benchmark_cli.py` imports and assigns the index
+   on a copy, checking the benchmark return by hand from its levels.
 
 ## Consequences
 

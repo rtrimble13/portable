@@ -125,7 +125,7 @@ the same order:
 The schema enforces that a null gain has a null tax and a stated reason, and
 that a long-term lot has no days to long-term.
 
-`pert twr` requires a non-empty disclaimer in its schema too (`twr-2.0`,
+`pert twr` requires a non-empty disclaimer in its schema too (`twr-3.0`,
 ADR 0040). Each of its four returns names its method, basis and period. Its
 `is_annualized` is fixed `false`, and `is_supplemental` is `true` for
 `net_of_all_costs` and for no other basis. A consumer cannot take a
@@ -134,6 +134,22 @@ supplemental figure for a GIPS basis without the schema noticing.
 Every return also carries `is_estimated`, and `data.estimate` says what was
 estimated (ADR 0044). Both are required from `twr-2.0` on, so a consumer
 reads them before it reads a value.
+
+From `twr-3.0` every return has its benchmark beside it, or the reason it
+has none (ADR 0050, phase 3, `PORT-GIPS-G02`):
+
+- **`data.benchmark`** holds the benchmark's `return` over exactly the
+  return's days, with method `index` and basis `total_return`. Its `label`
+  names each benchmark in turn. `segments` gives each benchmark in effect,
+  its days and the levels read, with `Cash (0%)` where none was assigned.
+  `disclosures` is what the report must say about it (`G04`, `G05`).
+- **No return, a reason.** `return` is null exactly when `refusal` says why:
+  `PT-E-BENCHMARK-LEVEL-MISSING` when a boundary has no level,
+  `PT-E-BENCHMARK-PORTFOLIO-ONLY` for an account's return. The schema
+  enforces the pairing.
+- **`data.active_returns`** gives, at each basis, the portfolio's return less
+  the benchmark's: arithmetic, method `active`, with the portfolio return's
+  basis, period and flags. It is null when the benchmark has no return.
 
 - **Only under `--estimate MAX_SHARE`.** Without the flag `is_estimated` is
   always `false` and `estimate` always `null`. With it, they stay so unless
@@ -169,7 +185,7 @@ record. `period.start` and `period.end` are what was measured, beside
 `nothing_held_after` name the days set aside. `twr-2.0` dropped `1.0`'s
 `subperiods.idle_days`, since a measured period no longer holds such a day.
 
-`pert periods` (`periods-1.0`, ADR 0045) carries every period as a row.
+`pert periods` (`periods-2.0`, ADR 0045) carries every period as a row.
 
 - **The rows.** `data.summary` holds month, quarter and year to date, 1, 3,
   5 and 10 years, and since inception. `data.fiscal_years` holds every
@@ -185,11 +201,17 @@ record. `period.start` and `period.end` are what was measured, beside
   either `annualized` or `not_annualized`, the reason it has none: under a
   year, `PORT-GIPS-B07`, or a total loss.
 - **Its own disclosures, and its own estimate.** Every row has its own
-  `disclosures`, `twr-2.0`'s object for its own window. Under `--estimate`
+  `disclosures`, `twr-3.0`'s object for its own window. Under `--estimate`
   each row is estimated or not on its own (ADR 0044 §3). A row that could
   be measured is measured, with `estimate: null`. A row that needed a
-  carried price has `twr-2.0`'s estimate object, and every figure in it is
+  carried price has `twr-3.0`'s estimate object, and every figure in it is
   marked, which the schema enforces. A refused row has neither.
+- **Its own benchmark** (`periods-2.0`, ADR 0050). A measured row has
+  `benchmark`, `pert twr`'s object over its dates, with `annualized` or
+  `not_annualized` beside it. Each basis has `active_cumulative` and
+  `active_annualized`. The annualized active return is the difference of
+  the two annualized rates, for a row of a year or more only
+  (`PORT-GIPS-B07`). `data.benchmark_disclosures` is the table's.
 
 In `table` and `markdown` the rows are shown at one basis, `--basis`,
 net-of-fees by default. Each row's detail stays in JSON, and footnotes give
