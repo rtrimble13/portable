@@ -18,6 +18,65 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- **A `.bmk` index as the portfolio's benchmark** (issue 6,
+  [ADR 0050](docs/adr/0050-benchmark-construction.md), phase 3).
+  - **`pt benchmark import FILE.bmk`** copies the index's total-return levels
+    and its weights at each fiscal year end into the `.port`, sourced from the
+    index file's inputs hash. Run again, it adds the new days. A level it
+    would change is refused (`PT-E-BENCHMARK-RESTATEMENT`) unless
+    `--restate REASON`, which logs each one. The index file is only read.
+  - **`pt benchmark assign NAME --effective-from D --change-type
+    prospective|retroactive --reason TEXT`** makes it the portfolio's
+    benchmark from a date (`PORT-GIPS-G04`). It is refused before the index's
+    first level, for a price-only series (`PORT-GIPS-G01`), and on a date
+    that already has one.
+- **The benchmark and active return in `pert twr` and `pert periods`.** Each
+  benchmark in effect is measured over its own days and linked, with
+  `Cash (0%)` where none was assigned (ADR 0030). A daily index is read at its
+  last level on or before a day, inside its span; past it, a return has no
+  benchmark return and says why (`PT-E-BENCHMARK-LEVEL-MISSING`). An account's
+  return has none, since a benchmark is the portfolio's
+  (`PT-E-BENCHMARK-PORTFOLIO-ONLY`). The active return is arithmetic, at each
+  basis. Annualized, it is the difference of the two annualized returns, for a
+  year or more only (`PORT-GIPS-B07`). Each change is disclosed for as long as
+  `PORT-GIPS-G04` requires, with each benchmark's description and withholding
+  (`PORT-GIPS-G05`).
+
+- **The sample portfolio has a benchmark.** `examples/sample.bmk` now runs
+  through 2025-12-31, the portfolio's last day, with the year's remaining
+  holidays and dividends. `examples/sample.port` imports it and assigns it
+  from 2025-01-03, so `pert periods` on the sample shows a benchmark and
+  active return. The portfolio's generator builds the index itself, and a
+  test holds its levels to the committed file's.
+
+### Changed
+
+- **`pert twr` emits `twr-3.0`** and **`pert periods` emits `periods-2.0`**,
+  new majors: every return carries its benchmark and active return, or the
+  reason it has none (`PORT-GIPS-G02`). The table gains an active column and a
+  benchmark row in `pert twr`, and benchmark and active columns, cumulative
+  and annualized, in `pert periods`. `twr-2.0` and `periods-1.0` stay
+  published for documents already written.
+- **A portfolio with no benchmark assigned now shows its benchmark**,
+  `Cash (0%)`, beside every return, where before it was only named by
+  `pt benchmark show`. No portfolio return moves.
+
+### Schema
+
+- **`schema_version` 13 → 14**, migration `0014_benchmark_composition` (ADR 0050,
+  phase 3, accepted by the owner). Additive: two new tables and no rebuild.
+  - **`benchmark_composition`** holds an index benchmark's weights at each annual
+    period end, copied from its `.bmk`, for `PORT-GIPS-G03`. The existing
+    `benchmark_component` cannot: each of its rows names a `.port` instrument or
+    another benchmark.
+  - **`benchmark_level_restatement`** logs each benchmark level a later import
+    changed, with the reason. Append-only.
+  - `pt migrate` applies it, and `pt export` carries both tables.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added

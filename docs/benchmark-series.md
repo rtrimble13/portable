@@ -79,5 +79,9 @@ make it specific (`"60/40 ACWI TR / US Agg TR, monthly rebalanced"`, not
    `Cash (0%)` with its date and reason, as `PORT-GIPS-G04` requires.
 3. `pert` sets each return beside the benchmark's return over the same period.
 
-Steps 1 and 2 are the commands still to build. They wait for the first real
-file, so that its shape decides any detail this page leaves open.
+Steps 2 and 3 are built (ADR 0050, phase 3): `pt benchmark assign`, and the
+benchmark and active return in `pert twr` and `pert periods`. Step 1 is built
+for an index made by `bmk`, `pt benchmark import FILE.bmk`
+([docs/bmk-format.md](bmk-format.md)). For a JSON file in this format it
+waits for the first real one, so that its shape decides any detail this page
+leaves open.

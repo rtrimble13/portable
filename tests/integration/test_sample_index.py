@@ -92,12 +92,14 @@ def test_the_sample_reads_validates_and_is_current(tmp_path: Path) -> None:
     errors = sorted(_validator("bmk-levels-1.0.json").iter_errors(levels), key=str)
     assert not errors, [e.message for e in errors[:5]]
     rows = levels["data"]["rows"]
-    assert (rows[0]["date"], rows[-1]["date"], len(rows)) == ("2025-01-02", "2025-06-30", 122)
+    assert (rows[0]["date"], rows[-1]["date"], len(rows)) == ("2025-01-02", "2025-12-31", 250)
     assert [r["date"] for r in rows if r["reconstitution"]] == ["2025-01-02", "2025-04-01"]
     assert [r["date"] for r in rows if r["rebalance"]] == [
         "2025-01-02",
         "2025-03-31",
         "2025-04-01",
+        "2025-06-30",
+        "2025-09-30",
     ]
     assert _bmk(tmp_path, copy, "validate").ok().data["problems"] == 0
 

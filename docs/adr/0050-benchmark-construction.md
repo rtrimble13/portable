@@ -1,6 +1,6 @@
 # ADR 0050 — Benchmarks are built, not only read: a `.bmk` file holds units of securities, and its total return is computed from their prices and every distribution
 
-- **Status:** Accepted (owner, 2026-11-27): questions 1–4 and 6–10 as recommended, question 5 from fafnir's daily market cap, `duk mc`. Phases 1 and 2 implemented 2026-11-27, released in 0.4.0; phase 3 to come. See Owner's answers and As built
+- **Status:** Accepted (owner, 2026-11-27): questions 1–4 and 6–10 as recommended, question 5 from fafnir's daily market cap, `duk mc`. Phases 1 and 2 implemented 2026-11-27, released in 0.4.0. Phase 3's decisions accepted 2026-11-29 and implemented, released in 0.5.0. See Owner's answers, As built, Phase 3 decisions and As built, phase 3
 - **Date:** 2026-11-27
 - **Milestone:** v0.2, issue 6 (P1)
 - **Governs:** `PORT-GIPS-G01` (total return only), `G02` (a benchmark or a stated reason), `G03` (a blend is a stored object with an explicit rebalancing rule), `G04` (changes disclosed), `G05` (periodicity and withholding), `J04` (theoretical is never linked to actual); `CLAUDE.md` invariants 1, 3, 6, 9 and 10
@@ -415,6 +415,105 @@ left open, or differs from it:
     once that is allowed for. The fake `duk` the unit tests use answers
     `mc` in the shape the real one does. `scripts/rehearse_index.py`
     repeats the rehearsal: eight checks, all passing on 2026-11-27.
+
+## Phase 3 decisions (owner, 2026-11-29)
+
+How a portfolio is measured against a `.bmk`, as proposed and accepted:
+
+1. **Two commands.**
+   - `pt benchmark import FILE.bmk` copies the index's total-return levels
+     and its composition into the `.port`, the `.bmk` file's inputs hash
+     their source. Run again, it adds the days that are new. A level that
+     differs from the one already copied is refused unless `--restate
+     REASON`, and each restated level is logged.
+   - `pt benchmark assign NAME --effective-from D --change-type
+     prospective|retroactive --reason TEXT` makes it the portfolio's
+     benchmark from a date.
+
+   Refreshing an index's levels is not a change of benchmark, so it carries
+   no disclosure.
+2. **Schema 14, additive.**
+   - `benchmark_composition` holds the index's weights at each annual period
+     end, for `PORT-GIPS-G03`. `benchmark_component` cannot: each of its rows
+     names a `.port` instrument or another benchmark, and an index's
+     constituents are neither.
+   - `benchmark_level_restatement` logs each level restated.
+3. **A level on a day without one.**
+   - **A daily series:** the last level on or before the date, inside the
+     span its levels cover. An index does not move on a day its market is
+     shut, so a month that ends on a Saturday is measured to Friday's close,
+     exactly.
+   - **A series less frequent than daily:** only an exact date. Otherwise
+     the row has no benchmark return, and says why.
+4. **A window across a benchmark change** links each assigned benchmark's
+   return over its own days. Days with none assigned count at `Cash (0%)`.
+   Prospective and retroactive are alike here: both are effective-dated, and
+   the type decides only how long the change is disclosed.
+5. **Active return** is the portfolio's return less the benchmark's, at each
+   basis, labelled arithmetic. For a period of a year or more, the annualized
+   active return is the difference of the two annualized returns. A period
+   under a year is never annualized (`PORT-GIPS-B07`).
+6. **How long a change is disclosed** (`PORT-GIPS-G04`):
+   - a prospective change, while the report holds returns from before it;
+   - a retroactive change, for at least a year from the day it was recorded,
+     and while the report covers its effective date.
+
+   The periodicity is disclosed if it is less frequent than monthly, and
+   whether the series is net of withholding always (`PORT-GIPS-G05`). A
+   `bmk` index is gross.
+7. **Output.** `pert twr` and `pert periods` gain the benchmark and active
+   return, as new majors: `twr-3.0` and `periods-2.0`.
+8. **Deferred:** the warning in `pt allocation drift` when the policy
+   benchmark's weights differ from the targets (answer 9). It needs the
+   index's constituents mapped to the portfolio's classes, which is its own
+   item.
+
+## As built, phase 3 (2026-11-29)
+
+Where the code settles what the decisions above left open:
+
+1. **What an import copies.** The benchmark is named as the index is and
+   sourced `bmk`, and each level `bmk:<inputs hash>`. It records the rebalance
+   rule in effect at the index's last level, for instance `cap-weighted,
+   quarterly`, and gross of withholding. A level the index no longer has is
+   refused even with `--restate`, since nothing removes a benchmark level. A
+   composition already stored that the index now gives differently needs
+   `--restate` too. The index must be built from its current inputs, and is
+   opened read-only.
+2. **The composition** is the index's weights at its last session on or
+   before each fiscal year end its levels span, by ticker. A span that holds
+   no year end keeps none.
+3. **An assignment needs a level before its first day**, since its first
+   day's return runs from the close before. A price-only benchmark, an
+   unknown name, a second benchmark on one date, and an empty reason are
+   each refused.
+4. **A daily series is read only inside its span.** A period ending after
+   the index's last level has no benchmark return, and says so
+   (`PT-E-BENCHMARK-LEVEL-MISSING`), rather than taking the last level.
+5. **An account's return has no benchmark.** A benchmark is assigned to the
+   portfolio. An account's return carries `PT-E-BENCHMARK-PORTFOLIO-ONLY` in
+   its place, so it is never set beside the portfolio's benchmark by
+   default.
+6. **The retroactive rule**, as decision 6 reads: disclosed while the report
+   holds days on or after its effective date, and either less than a year
+   has passed since it was recorded, counted to the report's as-of date, or
+   the report covers the date itself. A report ending before any change
+   discloses none.
+7. **Labels.** The benchmark's return is method `index`, basis
+   `total_return`, labelled with each benchmark's name in turn
+   (`Cash (0%) then …`). The active return is method `active`, at the
+   portfolio's basis, period and flags, so it is supplemental or estimated
+   exactly when the portfolio's return is.
+8. **The sample portfolio is benchmarked against the sample index.**
+   `examples/sample.bmk` runs through 2025-12-31, the portfolio's last day,
+   and the portfolio's generator builds it, imports it and assigns it from
+   2025-01-03, its first return. The generator builds the index itself
+   rather than reading the committed file, so the portfolio never depends on
+   a stale one. Its inputs are deterministic, so the levels' source is the
+   committed index's hash, which a test checks.
+   `tests/integration/test_benchmark_cli.py` checks the benchmark return by
+   hand from the index's levels. Before 2025, the sample's returns are set
+   beside `Cash (0%)`, and the table says so.
 
 ## Consequences
 

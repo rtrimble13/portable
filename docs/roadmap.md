@@ -187,8 +187,12 @@ Then:
      indexes from fafnir or files. Caps come from `duk mc`. Every dividend is
      reinvested and audited, and a schedule guards against a missing one
      ([docs/bmk-format.md](bmk-format.md)).
-   - *Phase 3 to come*: `pt benchmark assign` from a `.bmk`, and the
-     benchmark and active return in `pert twr` and `pert periods`.
+   - *Phase 3 done*: `pt benchmark import` copies a `.bmk` into a portfolio
+     and `pt benchmark assign` makes it the portfolio's benchmark. `pert twr`
+     and `pert periods` set the benchmark and active return beside every
+     return (`twr-3.0`, `periods-2.0`).
+   - *Deferred*: the warning in `pt allocation drift` when the policy
+     benchmark's weights differ from the targets.
 7. **Money-weighted return (XIRR)** (issue 4) — annualized since-inception,
    daily external cash flows, Newton with a bisection fallback, and an explicit
    refusal on pathological flow patterns rather than a plausible root.

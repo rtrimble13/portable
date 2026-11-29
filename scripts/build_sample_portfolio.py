@@ -20,7 +20,10 @@ every path that is easy to get wrong:
   account-vs-portfolio flow distinction can be checked;
 * a **wrong trade, reversed, and re-entered**, so the audit trail can be
   checked to show all three;
-* a taxable account, a tax-deferred account, and one with a margin loan.
+* a taxable account, a tax-deferred account, and one with a margin loan;
+* a **benchmark**, the sample index (`scripts/build_sample_index.py`), built
+  here, imported and assigned from its first return in 2025, so the returns
+  before it are set beside Cash (0%) and the change is disclosed (ADR 0050).
 
 It is priced and valued, so that `pert twr` runs on it with nothing run first:
 a price on every day a return needs one (``PRICE_RUNS`` says which and why),
@@ -41,12 +44,15 @@ from __future__ import annotations
 
 import argparse
 import csv
+import importlib.util
 import sqlite3
 import sys
+import tempfile
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -78,10 +84,15 @@ from portable_core.domain.models import (  # noqa: E402
     TaxRateSchedule,
     Transaction,
 )
-from portable_core.persistence.connection import open_portfolio, transaction  # noqa: E402
+from portable_core.persistence.connection import (  # noqa: E402
+    open_index,
+    open_portfolio,
+    transaction,
+)
+from portable_core.persistence.index_repositories import IndexRepositories  # noqa: E402
 from portable_core.persistence.repositories import Repositories  # noqa: E402
 from portable_core.schema import migrations as M  # noqa: E402
-from portable_core.services import allocation, snapshots  # noqa: E402
+from portable_core.services import allocation, benchmarks, periods, snapshots  # noqa: E402
 from portable_core.services.cash_flow import classify  # noqa: E402
 from portable_core.services.replay import ReplayEngine  # noqa: E402
 
@@ -109,6 +120,10 @@ INCEPTION = date(2021, 1, 4)
 
 #: The last day the fixture values. The ledger's last row is dated here.
 LAST_DAY = date(2025, 12, 31)
+
+#: The sample index is the benchmark from its first return (ADR 0050, phase 3):
+#: its levels begin on 2025-01-02, so the first day it covers is the next.
+BENCHMARK_FROM = date(2025, 1, 3)
 
 # ── the price path ───────────────────────────────────────────────────────────
 #
@@ -459,6 +474,17 @@ def _write_prices_csv(path: Path, rows: list[tuple[str, date, Decimal]]) -> None
         writer.writerow(["symbol", "date", "price", "source", "valuation_level"])
         for symbol, on, value in sorted(rows):
             writer.writerow([symbol, on.isoformat(), str(value), "example", 1])
+
+
+def _sample_index() -> Any:
+    """`scripts/build_sample_index.py`, loaded from beside this script."""
+    spec = importlib.util.spec_from_file_location(
+        "build_sample_index", Path(__file__).resolve().with_name("build_sample_index.py")
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) -> dict[str, int]:
@@ -1134,6 +1160,32 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
     if incomplete:
         raise SystemExit(f"incomplete on a valuation day: {incomplete}")
 
+    # The benchmark: the sample index, built here as `scripts/build_sample_index.py`
+    # builds `examples/sample.bmk`, so the portfolio never depends on a committed
+    # file that may be stale. Its inputs are deterministic, so its hash is the
+    # committed index's. Imported and assigned as `pt benchmark import` and
+    # `pt benchmark assign` would.
+    with tempfile.TemporaryDirectory() as scratch:
+        index_path = Path(scratch) / "sample.bmk"
+        _sample_index().build(index_path)
+        index_con = open_index(index_path, read_only=True)
+        try:
+            with transaction(con):
+                imported = benchmarks.import_index(
+                    repos,
+                    IndexRepositories(index_con),
+                    year_end=periods.fiscal_year_end(repos),
+                )
+                benchmarks.assign(
+                    repos,
+                    imported.benchmark.name,
+                    effective_from=BENCHMARK_FROM,
+                    change_type="prospective",
+                    reason="The sample's equity index, from its first return.",
+                )
+        finally:
+            index_con.close()
+
     if prices_csv is not None:
         _write_prices_csv(prices_csv, price_rows)
 
@@ -1145,6 +1197,7 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
         "dispositions": replay.dispositions_created,
         "prices": len(price_rows),
         "snapshots": len(built),
+        "benchmark_levels": imported.added,
     }
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()

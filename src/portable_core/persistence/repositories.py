@@ -2490,6 +2490,104 @@ class BenchmarkRepository(_Repository):
         )
         return int(cursor.lastrowid or 0)
 
+    def levels(self, benchmark_id: int) -> dict[date, tuple[Decimal, str]]:
+        """A benchmark's levels by date, each with its source."""
+        return {
+            date.fromisoformat(r["level_date"]): (
+                mappers.to_decimal(r["level"]),
+                str(r["source"]),
+            )
+            for r in self.con.execute(
+                "SELECT level_date, level, source FROM benchmark_level WHERE benchmark_id = ? "
+                "ORDER BY level_date",
+                (benchmark_id,),
+            )
+        }
+
+    def put_level(
+        self, benchmark_id: int, on: date, level: Decimal, *, source: str, replace: bool = False
+    ) -> None:
+        verb = "INSERT OR REPLACE" if replace else "INSERT"
+        self.con.execute(
+            f"{verb} INTO benchmark_level (benchmark_id, level_date, level, source, as_of) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (benchmark_id, on.isoformat(), to_text(level), source, self.clock.stamp()),
+        )
+
+    def log_level_restatement(
+        self,
+        benchmark_id: int,
+        on: date,
+        old: tuple[Decimal, str],
+        new: tuple[Decimal, str],
+        reason: str,
+    ) -> None:
+        self.con.execute(
+            "INSERT INTO benchmark_level_restatement (benchmark_id, level_date, old_level, "
+            "new_level, old_source, new_source, reason, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                benchmark_id,
+                on.isoformat(),
+                to_text(old[0]),
+                to_text(new[0]),
+                old[1],
+                new[1],
+                reason,
+                self.clock.stamp(),
+            ),
+        )
+
+    def level_restatements(self, benchmark_id: int) -> list[dict[str, Any]]:
+        return [
+            dict(r)
+            for r in self.con.execute(
+                "SELECT * FROM benchmark_level_restatement WHERE benchmark_id = ? "
+                "ORDER BY restatement_id",
+                (benchmark_id,),
+            )
+        ]
+
+    def composition(self, benchmark_id: int) -> dict[date, dict[str, Decimal]]:
+        """Each date's weights, by constituent."""
+        found: dict[date, dict[str, Decimal]] = {}
+        for r in self.con.execute(
+            "SELECT as_of, constituent, weight FROM benchmark_composition "
+            "WHERE benchmark_id = ? ORDER BY as_of, constituent",
+            (benchmark_id,),
+        ):
+            found.setdefault(date.fromisoformat(r["as_of"]), {})[str(r["constituent"])] = (
+                mappers.to_decimal(r["weight"])
+            )
+        return found
+
+    def put_composition(
+        self, benchmark_id: int, on: date, weights: dict[str, Decimal], *, source: str
+    ) -> None:
+        """Replace one date's weights."""
+        self.con.execute(
+            "DELETE FROM benchmark_composition WHERE benchmark_id = ? AND as_of = ?",
+            (benchmark_id, on.isoformat()),
+        )
+        self.con.executemany(
+            "INSERT INTO benchmark_composition (benchmark_id, as_of, constituent, weight, "
+            "source) VALUES (?, ?, ?, ?, ?)",
+            [
+                (benchmark_id, on.isoformat(), name, to_text(weight), source)
+                for name, weight in sorted(weights.items())
+            ],
+        )
+
+    def assignment_rows(self) -> list[dict[str, Any]]:
+        """Every assignment row, with when it was recorded (for G04's timing)."""
+        return [
+            dict(r)
+            for r in self.con.execute(
+                "SELECT pb.*, b.name FROM portfolio_benchmark pb JOIN benchmark b "
+                "USING (benchmark_id) ORDER BY pb.effective_from, pb.id"
+            )
+        ]
+
     def assignments(self) -> list[tuple[date, Benchmark, str, str]]:
         """Every assignment: its date, the benchmark, the change type and reason, by date."""
         return [
@@ -2713,6 +2811,9 @@ class Repositories:
         "benchmark",
         "benchmark_component",
         "benchmark_level",
+        # ADR 0050: an index benchmark's composition, and its restated levels.
+        "benchmark_composition",
+        "benchmark_level_restatement",
         "portfolio_benchmark",
         "return_policy",
         "allocation_policy",

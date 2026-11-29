@@ -95,11 +95,17 @@ def open_portfolio(
     )
 
 
-def open_index(path: Path | str, *, must_exist: bool = True) -> sqlite3.Connection:
-    """Open a `.bmk` index file, configured exactly as a `.port` is (ADR 0050)."""
+def open_index(
+    path: Path | str, *, must_exist: bool = True, read_only: bool = False
+) -> sqlite3.Connection:
+    """Open a `.bmk` index file, configured exactly as a `.port` is (ADR 0050).
+
+    *read_only* is how `pt benchmark import` reads one: it copies from the
+    index and never writes to it.
+    """
     return _open(
         path,
-        read_only=False,
+        read_only=read_only,
         must_exist=must_exist,
         noun="index",
         remedy="Create it with `bmk init {path}` or check --bmk / PORTABLE_BMK.",

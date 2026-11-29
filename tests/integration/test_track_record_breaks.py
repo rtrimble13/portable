@@ -90,7 +90,7 @@ def _twr(
     scope = ("--account", level) if level is not None else ()
     payload = run_pert("--port", port, "twr", *window, *scope, expect=expect).json()
     if expect == 0:
-        errors = sorted(_validator("twr-2.0.json").iter_errors(payload), key=str)
+        errors = sorted(_validator("twr-3.0.json").iter_errors(payload), key=str)
         assert not errors, [e.message for e in errors[:5]]
     return payload
 

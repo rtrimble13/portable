@@ -31,8 +31,16 @@ from portable_core.formatters import (
     Table,
     rate,
 )
+from portable_core.services import benchmarks
+from portable_core.services.benchmarks import BenchmarkReturn
 from portable_core.services.returns import time_weighted_return
 from portable_pert import state
+from portable_pert.commands._benchmark import (
+    ACTIVE_NOTE,
+    active_value,
+    benchmark_data,
+    benchmark_value,
+)
 
 __all__ = [
     "BASES_NOTE",
@@ -208,7 +216,19 @@ def twr(
             staleness_days=int(ctx.config.get("staleness_tolerance_days", 5)),
             estimate=limit,
         )
-        return _render(result, daily=daily, portfolio=ctx.portfolio_name())
+        # ADR 0050, phase 3: the benchmark over exactly the days the return
+        # covers, and what must be disclosed about it (PORT-GIPS-G02, G04, G05).
+        assignments = benchmarks.history(repos)
+        beside = benchmarks.beside(repos, result, assignments=assignments)
+        disclosed = benchmarks.disclosures(
+            repos,
+            [beside],
+            first=result.start,
+            last=result.end,
+            as_of=result.requested_end,
+            assignments=assignments,
+        )
+        return _render(result, beside, disclosed, daily=daily, portfolio=ctx.portfolio_name())
 
     state.dispatch(action)
 
@@ -228,7 +248,14 @@ def _value(result: TimeWeightedReturn, basis: Basis) -> ReturnValue:
     )
 
 
-def _render(result: TimeWeightedReturn, *, daily: bool, portfolio: str | None) -> CommandResult:
+def _render(
+    result: TimeWeightedReturn,
+    beside: BenchmarkReturn,
+    disclosed: tuple[str, ...],
+    *,
+    daily: bool,
+    portfolio: str | None,
+) -> CommandResult:
     disclosures = result.disclosures
     combined = not disclosures.external_fees
     shown = [
@@ -242,11 +269,21 @@ def _render(result: TimeWeightedReturn, *, daily: bool, portfolio: str | None) -
                 else BASIS_LABELS[basis]
             ),
             "return": _value(result, basis),
+            "active": _active(result, basis, beside),
         }
         for basis in shown
     ]
+    rows.append(
+        {
+            "basis": f"Benchmark: {beside.label}" if beside.label else "Benchmark: none",
+            "return": (
+                benchmark_value(beside, beside.value) if beside.value is not None else None
+            ),
+            "active": None,
+        }
+    )
 
-    notes = _notes(result)
+    notes = _notes(result, beside, disclosed)
     data: dict[str, Any] = {
         "level": str(result.level),
         "account": result.account,
@@ -264,6 +301,11 @@ def _render(result: TimeWeightedReturn, *, daily: bool, portfolio: str | None) -
             "nothing_held_after": _span(result.nothing_held_after),
         },
         "returns": [_value(result, basis) for basis in BASES],
+        # ADR 0050, phase 3, decisions 5 and 7.
+        "benchmark": {**benchmark_data(beside), "disclosures": list(disclosed)},
+        "active_returns": [
+            {"basis": str(basis), "active": _active(result, basis, beside)} for basis in BASES
+        ],
         "gross_equals_net_of_external_costs_only": combined,
         "subperiods": {
             "daily": result.count(ReturnMethod.DAILY),
@@ -298,6 +340,7 @@ def _render(result: TimeWeightedReturn, *, daily: bool, portfolio: str | None) -
             columns=(
                 Column("basis", "Basis", ColumnKind.TEXT),
                 Column("return", "Return", ColumnKind.RETURN),
+                Column("active", "Active (arithmetic)", ColumnKind.RETURN),
             ),
             rows=tuple(rows),
             title=(
@@ -316,7 +359,7 @@ def _render(result: TimeWeightedReturn, *, daily: bool, portfolio: str | None) -
         as_of=result.requested_end,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="twr-2.0.json",
+        schema_ref="twr-3.0.json",
     )
 
 
@@ -327,7 +370,17 @@ def _span(days: tuple[date, date] | None) -> dict[str, str] | None:
     return {"from": first.isoformat(), "to": last.isoformat()}
 
 
-def _notes(result: TimeWeightedReturn) -> tuple[str, ...]:
+def _active(
+    result: TimeWeightedReturn, basis: Basis, beside: BenchmarkReturn
+) -> ReturnValue | None:
+    if beside.value is None:
+        return None
+    return active_value(_value(result, basis), beside.value)
+
+
+def _notes(
+    result: TimeWeightedReturn, beside: BenchmarkReturn, disclosed: tuple[str, ...]
+) -> tuple[str, ...]:
     """What a reader needs beside the number, generated from the result."""
     disclosures = result.disclosures
     notes = [
@@ -390,4 +443,10 @@ def _notes(result: TimeWeightedReturn) -> tuple[str, ...]:
         )
     if disclosures.reclaimable_withholding:
         notes.append("Reclaimable withholding tax is not accrued.")
+    # PORT-GIPS-G02: a benchmark beside the return, or the reason there is none.
+    if beside.refusal is not None:
+        notes.append(f"No benchmark return: {beside.refusal.message}.")
+    else:
+        notes.append(ACTIVE_NOTE)
+    notes.extend(disclosed)
     return tuple(notes)

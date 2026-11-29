@@ -178,7 +178,7 @@ def test_an_estimate_is_marked_in_the_title_the_footnote_and_on_stderr(
     payload = run_pert("--port", month_end, "twr", "--to", "2024-02-05", "--estimate", "0.05",
                        "--daily").json()  # fmt: skip
     assert payload["warnings"] == [sentence]
-    schema = _validator("twr-2.0.json")
+    schema = _validator("twr-3.0.json")
     errors = sorted(schema.iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
 
@@ -370,7 +370,7 @@ def test_each_period_is_estimated_or_not_on_its_own(
     plain = run_pert("--port", large_inflow, "periods", "--to", "2024-02-05").json()
     payload = run_pert("--port", large_inflow, "periods", "--to", "2024-02-05", "--estimate",
                        "0.05").json()  # fmt: skip
-    schema = _validator("periods-1.0.json")
+    schema = _validator("periods-2.0.json")
     errors = sorted(schema.iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     index = next(n for n, r in enumerate(payload["data"]["summary"]) if r["estimate"])
