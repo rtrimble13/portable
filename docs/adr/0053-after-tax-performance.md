@@ -1,0 +1,316 @@
+# ADR 0053 — After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it
+
+- **Status:** Proposed (2026-11-30)
+- **Date:** 2026-11-30
+- **Milestone:** v0.2, issue 10 (P2); roadmap item 12
+- **Governs:** the USIPC After-Tax Performance Standards (revised effective 1 January 2011), not GIPS; `PORT-GIPS-H08` (supplemental information); `docs/gips-standard.md` §7.1; `CLAUDE.md` invariants 1, 6, 9 and 10, and its traps on wash sales, return of capital and tax advice
+- **Depends on:** [ADR 0011](0011-tax-estimation-boundary.md) (what the tax engine computes, estimates and refuses), [ADR 0037](0037-wash-sales.md) (wash sales), [ADR 0039](0039-return-of-capital-reduces-basis-in-replay.md) (return of capital), [ADR 0040](0040-time-weighted-return.md) (daily sub-periods and Modified Dietz), [ADR 0045](0045-multi-period-returns.md) (`pert periods`), [ADR 0052](0052-one-page-summary.md) (the summary's supplemental section)
+- **Supersedes:** issue 10's "post-liquidation" return and its acceptance criterion "post-liquidation ≤ pre-liquidation whenever there are unrealized gains" (§3)
+
+## Context
+
+### The standard, read from its text
+
+After-tax performance is outside GIPS: it was removed at the 2010 edition and
+handed to the US country sponsor (`docs/gips-standard.md` §7.1). The
+governing text is the **USIPC After-Tax Performance Standards**, read for
+this ADR from CFA Institute's copy on 2026-11-30
+([gipsstandards.org](https://www.gipsstandards.org/wp-content/uploads/2024/10/usipc-after-tax-performance-standards.pdf)).
+The provisions that decide a number:
+
+| Provision | It says |
+|---|---|
+| A.1.a | Firms **must** use a realized-basis **"pre-liquidation"** method: the after-tax Modified Dietz, the after-tax linked IRR, or the after-tax daily valuation method. Each subtracts **realized taxes** from the period's gain, for example `(End − Start − Realized Taxes) / Start`. |
+| A.1.b | The tax liability or benefit **must be recognized in the same period as the taxable event**. Daily valuation may account for it on the day of the event, or at month end. |
+| A.1.c | Taxes on **interest must be recognized on an accrual basis**. |
+| B.1.e | Taxes on **dividends should be** recognized on an accrual basis. |
+| A.1.d | Taxes count **whether paid from the portfolio or from outside it**. |
+| A.1.e | Use **consistently** either "anticipated tax rates" or the maximum federal (or federal, state and local) rates. |
+| A.1.f | Use the **tax rates in effect for the period**. |
+| A.1.h | **"Each portfolio … must be given full credit for net realized losses,"** assumed to be offset by gains later or elsewhere. |
+| A.3.c, A.3.d, A.3.e | Disclose the lot-relief convention, the calculation method (with the sentence "The after-tax returns shown are subject to the limitations of the specific calculation methodology applied."), and the rates used. |
+| A.4.c.b | After-tax returns must be identified as gross-of-fees or net-of-fees. |
+| A.4.e | Report the **unrealized capital gains as a percentage of assets** at each annual period end. |
+| A.4.f | Report the **dollar-weighted tax rate on ordinary income** (interest and dividends), to one decimal place. |
+| A.4.h | The three-year annualized σ, from monthly returns, of the after-tax returns and the benchmark. |
+| B.3.a | A method other than pre-liquidation may be shown **only in addition**, with its assumptions disclosed. |
+| B.3.b | Where realized losses exceed realized gains, the **percentage benefit of tax-loss harvesting** is recommended. |
+
+The guidance (Appendix A, C.i) also settles issue 10's "post-liquidation"
+return. The **mark-to-liquidation** method values the portfolio at both ends
+net of the tax due if everything were sold then. The mutual-fund
+"post-liquidation" return is its special case for a portfolio started with
+cash, and it "**cannot be linked for multiple periods** because doing so
+would create duplicate taxation of the same events," and "**cannot sensibly be
+applied** … when the portfolio is created with securities rather than cash."
+The owner's portfolio was created with securities: its positions entered by
+in-kind transfer with their own basis (ADR 0015, ADR 0017).
+
+### What `portable` already has
+
+- **Realized gains**, wash-sale adjusted across every account (ADR 0037),
+  each with its holding period at disposition, so the short- or long-term
+  rate is known.
+- **Each account's effective-dated rate schedule**: short- and long-term
+  federal, state, the net investment income tax, and a qualified-dividend
+  rate. A missing schedule is `PT-E-TAX-NO-RATE-SCHEDULE`, never zero
+  (ADR 0011).
+- **A tax estimate on gains** in `services/tax.py`. It credits a loss as a
+  negative tax at the account's rate, which is A.1.h's full credit. It
+  combines rates as federal + state + NIIT, a plain sum. It does not tax
+  income.
+- **Income in the ledger by type**: interest, coupons, dividends with
+  `is_qualified`, and short- and long-term fund gain distributions. Return
+  of capital reduces basis and is not income (ADR 0039).
+- **Accrued interest and ex-date dividends inside each valuation snapshot**,
+  so the before-tax return already recognizes income on an accrual basis
+  (ADR 0040, ADR 0041).
+- **Daily sub-periods, and Modified Dietz across gaps**: both are methods
+  A.1.a names.
+- **Account types**: taxable, tax-deferred and tax-exempt.
+
+### The traps
+
+Each of these gives a plausible, wrong after-tax return.
+
+- **A loss credited at zero, or carried forward.** A.1.h requires full
+  credit when realized. Netting losses against a year's gains instead, or
+  applying the $3,000 limit, follows the tax return, not the standard, and
+  understates the return in a year of harvested losses.
+- **Income untaxed.** Taxing only realized gains overstates the after-tax
+  return by the full tax on interest and dividends, every year.
+- **Tax recognized when it is paid.** Tax paid in April for last year's
+  gains, taken in April, moves it across a period boundary (A.1.b).
+- **A rate that is not the one in force.** A rate change applied backwards
+  restates last year (A.1.f).
+- **Every coupon taxed by the state.** Treasury interest is exempt from state
+  income tax, and municipal interest from federal. A schedule's state rate
+  applied to a Treasury coupon is a wrong number, and nothing in the rate
+  schedule says which income is exempt.
+- **A dividend of unknown character taxed as qualified.** It understates the
+  tax. Taxed as ordinary, it overstates it. Either way it is a guess.
+- **Post-liquidation linked across periods.** Each period's liquidation tax
+  is charged again in the next, so the linked return double-counts it.
+- **A sheltered account taxed.** An IRA's sale owes nothing now. Taxing it
+  pre-liquidation is wrong. Ignoring the tax on withdrawal is a choice, and
+  must be stated.
+
+## Decision
+
+### 1. The pre-liquidation return
+
+**`pert after-tax`**, at the portfolio or one account, over the same periods
+as `pert periods` (ADR 0045): to-date, trailing, since inception, and every
+fiscal year. Each sub-period of the walk gains a realized-tax term:
+
+- **Daily sub-periods:** `(End − Start − Flows − Realized Taxes) / Start`,
+  A.1.a's daily valuation method.
+- **Modified Dietz sub-periods,** across unpriced days:
+  `(End − Start − Σ Flows − Realized Taxes) / (Start + Σ wᵢ Fᵢ)`, A.1.a's.
+
+They are linked as the before-tax sub-periods are. Linking is valid because
+a pre-liquidation tax is charged once, in the period of its event (the
+guidance, Appendix A, C.i).
+
+**Taxes are a deduction from the return, not a cash flow.** They are not in
+the ledger, and A.1.d counts them however they are paid. The before-tax
+return is unchanged.
+
+### 2. What is taxed, at what rate, and when
+
+Every tax is **recognized on the day of its taxable event** (A.1.b), in the
+sub-period that contains it.
+
+| Event | Taxable on | Rate (from the schedule in force that day, A.1.f) |
+|---|---|---|
+| Realized gain or loss | the trade date | short- or long-term federal by holding period, + state + NIIT, as `services/tax.py` estimates it. A loss is a negative tax, credited in full (A.1.h). Wash sales as ADR 0037 decides. |
+| Fund capital-gain distribution | the ex-date | short- or long-term, by its type |
+| Qualified dividend | the ex-date (B.1.e) | the qualified-dividend rate, else long-term, + state + NIIT |
+| Non-qualified dividend | the ex-date | short-term federal (the ordinary rate) + state + NIIT |
+| Interest and coupons | as accrued (A.1.c): each day's change in accrued interest, plus interest received that day, less accrued interest bought that day | ordinary + state + NIIT, subject to §4 |
+| Return of capital | never | none: it reduces basis (ADR 0039) |
+
+**One rate combination**, the plain sum `pt tax` uses, so that a gain's
+after-tax figure and its `pt tax` estimate agree. The USIPC guidance's
+"anticipated tax rate" allows for state tax being deductible against
+federal (`federal + state × (1 − federal)`). That is question 2.
+
+**The schedules are the "anticipated tax rates"** of A.1.e: the owner sets
+them, for the owner's own circumstances, and they are used consistently.
+Disclosed as such (A.3.e).
+
+### 3. Mark-to-liquidation, in addition
+
+**Not post-liquidation.** Issue 10 asked for a post-liquidation return. The
+standard's own guidance says it cannot be linked across periods and
+overstates the tax for a portfolio begun with securities, which this one
+was. **Mark-to-liquidation** answers the same question, "what if I sold
+everything?", without either defect, and the standard permits it in addition
+(B.3.a).
+
+- **Liquidation value:** market value, less the tax that would be due on
+  every open lot's unrealized gain if sold that day, at the rate its holding
+  period would then have. A lot with an unrealized loss reduces that tax, in
+  full (A.1.h). A sheltered account's liquidation value is its market value.
+- **The return:** A.1.a's formulas, with liquidation values in place of
+  market values. Inflows and outflows count at their liquidation value: cash
+  at face, and securities transferred in net of their embedded tax.
+- **Monthly, by Modified Dietz between month ends.** Liquidation value needs
+  every lot's basis on the day, which is the state as of a past date
+  (ADR 0021). A month end is enough for a figure shown in addition, and the
+  output says so.
+
+Issue 10's acceptance criterion, "post-liquidation ≤ pre-liquidation
+whenever there are unrealized gains", is withdrawn: it is false for
+mark-to-liquidation. The guidance's own example shows 30.7% against 28.2%:
+the liquidation value's smaller denominator outweighs the larger embedded
+tax. The test is an identity instead (Test obligations).
+
+### 4. What must be declared, or refuses
+
+- **No rate schedule in force on a taxable event's day:**
+  `PT-E-TAX-NO-RATE-SCHEDULE`, as `pt tax` refuses (ADR 0011).
+- **A dividend whose `is_qualified` is unknown:** refused, naming it, until
+  it is declared. It is never assumed either way.
+- **Interest exempt from state or federal tax:** see question 4. Until it is
+  declared, the after-tax return of a portfolio holding a Treasury or a
+  municipal bond is refused, naming the instrument. Taxing its coupons at the
+  full rate would be a silently wrong number.
+
+### 5. Sheltered accounts
+
+**A tax-deferred or tax-exempt account owes no tax inside it**, pre-liquidation
+or mark-to-liquidation. Its after-tax return is its before-tax return. At
+portfolio level its value is in the total and its gains untaxed. Tax on a
+withdrawal from an IRA is outside the period's return and is not modelled.
+The output says both, on every report where a sheltered account takes part.
+
+### 6. The basis
+
+**Net-of-fees** (A.4.c.b): the after-tax return is what the owner keeps.
+Investment management fees are treated as **not deductible**, and the output
+says so. Whether they are deductible is a question of current tax law for an
+individual, which `portable` does not decide.
+
+### 7. Beside the returns
+
+As of each fiscal year end:
+- **unrealized capital gains as a percentage of the portfolio's value**
+  (A.4.e), from the open lots;
+- **the dollar-weighted tax rate on ordinary income** (A.4.f), from the taxes
+  §2 computes on interest and non-qualified dividends;
+- **the percentage benefit of tax-loss harvesting**, in a year whose realized
+  losses exceed its realized gains (B.3.b), with the guidance's formula: the
+  tax value of the net losses over the average of beginning and ending value.
+
+### 8. Output
+
+- **`pert after-tax`**, with a new output schema `after-tax-1.0`: the
+  periods, each with the pre-liquidation return (cumulative, and annualized
+  over more than a year) and the mark-to-liquidation return, the realized
+  taxes by kind, and §7's figures.
+- **Every return is supplemental** (`PORT-GIPS-H08`): `is_supplemental`
+  true, and SUPPLEMENTAL on its face. Method `twr`, and a new basis label,
+  `after_tax_pre_liquidation` or `after_tax_mark_to_liquidation`, so neither
+  can be read as a GIPS basis.
+- **`pert summary`'s supplemental section** gains the pre-liquidation
+  return since inception and over the latest fiscal year (ADR 0052, answer 4).
+- **Every after-tax report states:**
+  - the USIPC method sentence (A.3.d);
+  - the rates and that they are the owner's own (A.3.e);
+  - the lot-relief convention (A.3.c);
+  - that it is not tax advice and not a substitute for the broker's 1099-B;
+  - what wash-sale detection does not cover, the list every tax report
+    carries;
+  - §5 and §6.
+
+### 9. Not now
+
+- **After-tax benchmark returns** (B.1.b, B.4.b, recommendations): an index
+  has no investor's taxes, and the guidance's shadow portfolios are their own
+  project. The after-tax return is shown without a benchmark beside it, and
+  says so.
+- **The after-tax three-year σ** (A.4.h): `pert risk` over the after-tax
+  monthly series, through the same function (ADR 0051), when the series
+  exists. It is a requirement of the standard, so it is planned, in a later
+  phase.
+- **Bond premium amortization and discount accretion** (B.1.c, B.3.c): not
+  in the ledger. Disclosed as not modelled.
+- **Foreign tax credits** on foreign dividends: not modelled, and disclosed.
+
+## Test obligations
+
+- **The guidance's own example as a unit test:** pre-liquidation 28.2% and
+  mark-to-liquidation 30.7% from Appendix A, C.i, Example 1. The arithmetic
+  is in the test name.
+- `test_after_tax_returns_are_supplemental`, and
+  `test_after_tax_output_states_wash_sale_limitation` (issue 10).
+- **A loss credited in full** in its period, with no carryforward (A.1.h).
+- **Each taxable event on its day:** a gain, an ex-date dividend, accrued
+  interest across a month end (A.1.b, A.1.c).
+- **A rate change** taxes events on either side at their own rate (A.1.f).
+- **A sheltered account** pays nothing, and the note says so.
+- **The refusals:** no schedule, an undeclared dividend, undeclared exempt
+  interest.
+- **Mark-to-liquidation's identity:** the period's mark-to-liquidation gain
+  is the pre-liquidation gain less the change in embedded tax, for a period
+  with no flows.
+- **The realized taxes on gains agree with `pt tax`'s estimates** over the
+  same dispositions.
+
+## Open questions for the owner
+
+1. **Mark-to-liquidation in place of post-liquidation** (recommended), for
+   the reasons in §3. Or post-liquidation as issue 10 asked, shown per
+   period and never linked.
+2. **Combining rates:** the plain sum `pt tax` uses (recommended), so the two
+   agree. Or the USIPC guidance's `federal + state × (1 − federal)`, which
+   assumes state tax is deductible against federal; for many taxpayers that
+   deduction is now capped. The choice moves every after-tax return.
+3. **Income taxed on the day it is recognized** (recommended, A.1.b, A.1.c,
+   B.1.e). Or at month end, which A.1.b also permits.
+4. **Exempt interest:** a declared tax character on each interest-bearing
+   instrument, federal-exempt and state-exempt, with a refusal until it is
+   declared (recommended). That is a schema change. Or refuse any portfolio
+   holding a bond, which would refuse the sample and, likely, the real
+   portfolio.
+5. **Undeclared dividend character refuses** (recommended). Or is taxed as
+   ordinary, the higher rate, and marked: conservative but a guess.
+6. **Sheltered accounts untaxed, and the withdrawal tax out of scope**
+   (recommended). Or an after-tax return over taxable accounts only.
+7. **Net-of-fees, fees not deductible** (recommended).
+8. **Phasing:**
+   - **Phase 1:** pre-liquidation, §2's taxes, the refusals, §7, and the
+     summary.
+   - **Phase 2:** mark-to-liquidation.
+   - **Phase 3:** the after-tax three-year σ.
+
+   Recommended: three phases, checking in before any schema change (question
+   4).
+
+## Consequences
+
+- **A new command and schema**, `pert after-tax` and `after-tax-1.0`: a
+  minor release.
+- **Possibly schema 16** (question 4).
+- **`services/tax.py` gains income**, at the same rates and combination as
+  gains, and the rate lookup is shared.
+- **Issue 10** is rewritten to match: mark-to-liquidation in place of
+  post-liquidation, and its acceptance criterion replaced.
+- **`docs/tax-methodology.md`** gains a section on after-tax returns, and
+  **`docs/gips-standard.md` §7.1** cites the provisions read here.
+
+## Alternatives considered
+
+- **Post-liquidation, as issue 10 asked.** The standard's guidance gives two
+  defects, and the second applies directly to a portfolio begun by in-kind
+  transfer.
+- **Losses netted within the tax year, with the $3,000 limit and
+  carryforward.** That is the tax return, not the return the standard
+  defines, and A.1.h forbids it.
+- **Taxes as cash flows out of the portfolio.** They are not in the ledger.
+  Inventing them would change the before-tax return too, and A.1.d counts
+  them wherever they are paid.
+- **The maximum federal rates** (A.1.e's alternative). They suit a composite
+  of many clients; for one owner with their own schedules, the anticipated
+  rates are the truer figure.
