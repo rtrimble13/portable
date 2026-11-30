@@ -15,7 +15,7 @@ from decimal import Decimal
 import pytest
 
 from portable_core.disclaimer import GIPS_DISCLAIMER
-from portable_core.errors import GipsRefusalError
+from portable_core.errors import GipsRefusalError, UsageError
 from portable_core.formatters import (
     Column,
     ColumnKind,
@@ -475,3 +475,49 @@ def test_port_gips_b07_binds_the_machine_formats_too() -> None:
         with pytest.raises(GipsRefusalError) as refused:
             machine_format(annualized)
         assert refused.value.code == "PT-E-GIPS-ANNUALIZE-SUB-YEAR"
+
+
+# ── a page of sections (ADR 0052) ────────────────────────────────────────────
+
+
+def _page() -> CommandResult:
+    def section(title: str, value: str) -> Table:
+        return Table(
+            columns=(Column("name", "Name"), Column("value", "Value", ColumnKind.RATE)),
+            rows=({"name": title.lower(), "value": Decimal(value)},),
+            title=title,
+            footnotes=(f"{title} footnote.",),
+        )
+
+    return CommandResult(
+        command="summary",
+        sections=(section("First", "0.01"), section("Second", "0.02")),
+        notes=("A note for the page.",),
+        disclaimer=GIPS_DISCLAIMER,
+    )
+
+
+@pytest.mark.parametrize("fmt", [OutputFormat.TABLE, OutputFormat.MARKDOWN])
+def test_sections_render_in_order_with_their_footnotes_then_the_page_notes(
+    fmt: OutputFormat,
+) -> None:
+    text = _render(_page(), fmt)
+    order = [
+        text.index(marker)
+        for marker in (
+            "First",
+            "1.00%",
+            "First footnote.",
+            "Second",
+            "2.00%",
+            "Second footnote.",
+            "A note for the page.",
+            "Returns are calculated",
+        )
+    ]
+    assert order == sorted(order)
+
+
+def test_a_page_of_sections_is_not_one_csv() -> None:
+    with pytest.raises(UsageError, match="several tables"):
+        _render(_page(), OutputFormat.CSV)

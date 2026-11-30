@@ -133,3 +133,10 @@ class CommandResult:
     #: holds every row's full detail for a machine, sets this False. `json`
     #: always carries `data`, and `csv` never renders it beside a table.
     human_data: bool = True
+    #: Further titled tables, rendered in order after `table` in `table` and
+    #: `markdown`: a page of several sections (ADR 0052). `json` carries
+    #: `data` alone, and `csv` refuses a result with sections, since several
+    #: tables are not one CSV.
+    sections: tuple[Table, ...] = ()
+    #: Notes for the whole page, rendered after every table.
+    notes: tuple[str, ...] = ()

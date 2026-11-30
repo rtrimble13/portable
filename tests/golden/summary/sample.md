@@ -1,0 +1,116 @@
+### Returns, net-of-fees, through 2025-12-31: annualized over more than a year, otherwise cumulative
+
+| Period | From | To | Net-of-fees | Benchmark | Active (arithmetic) | Ending value | Accounts |
+|:---|:---|:---|---:|---:|---:|---:|---:|
+| Month to date | 2025-12-01 | 2025-12-31 | 65.7 bps (TWR, net-of-fees) | 21.7 bps (INDEX, total-return) | 43.9 bps (ACTIVE, net-of-fees) | 819,681.51 | 3 |
+| Quarter to date | 2025-10-01 | 2025-12-31 | 1.85% (TWR, net-of-fees) | 3.28% (INDEX, total-return) | -1.43% (ACTIVE, net-of-fees) | 819,681.51 | 3 |
+| Year to date | 2025-01-01 | 2025-12-31 | 1.51% (TWR, net-of-fees) | 14.36% (INDEX, total-return) | -12.85% (ACTIVE, net-of-fees) | 819,681.51 | 3 |
+| 1 year | 2025-01-01 | 2025-12-31 | 1.51% (TWR, net-of-fees) | 14.36% (INDEX, total-return) | -12.85% (ACTIVE, net-of-fees) | 819,681.51 | 3 |
+| 3 years | 2023-01-01 | 2025-12-31 | 11.12% (TWR, net-of-fees, annualized) | 4.58% (INDEX, total-return, annualized) | 6.54% (ACTIVE, net-of-fees, annualized) | 819,681.51 | 3 |
+| 5 years [1] | 2021-01-01 | 2025-12-31 | — | — | — | — | — |
+| 10 years [2] | 2016-01-01 | 2025-12-31 | — | — | — | — | — |
+| Since inception | 2021-01-04 | 2025-12-31 | 6.78% (TWR, net-of-fees, annualized) | 2.73% (INDEX, total-return, annualized) | 4.05% (ACTIVE, net-of-fees, annualized) | 819,681.51 | 3 |
+| 2021 [3] | 2021-01-04 | 2021-12-31 | 15.41% (TWR, net-of-fees) | 0.00% (INDEX, total-return) | 15.41% (ACTIVE, net-of-fees) | 542,423.11 | 3 |
+| 2022 | 2022-01-01 | 2022-12-31 | -12.38% (TWR, net-of-fees) | 0.00% (INDEX, total-return) | -12.38% (ACTIVE, net-of-fees) | 481,467.26 | 3 |
+| 2023 | 2023-01-01 | 2023-12-31 | 16.13% (TWR, net-of-fees) | 0.00% (INDEX, total-return) | 16.13% (ACTIVE, net-of-fees) | 702,373.63 | 3 |
+| 2024 | 2024-01-01 | 2024-12-31 | 16.38% (TWR, net-of-fees) | 0.00% (INDEX, total-return) | 16.38% (ACTIVE, net-of-fees) | 825,537.16 | 3 |
+| 2025 | 2025-01-01 | 2025-12-31 | 1.51% (TWR, net-of-fees) | 14.36% (INDEX, total-return) | -12.85% (ACTIVE, net-of-fees) | 819,681.51 | 3 |
+
+> Time-weighted, from daily sub-periods linked geometrically, with Modified Dietz across unpriced days within a month. Inflows count from the start of their day and outflows from its end.
+> A period under a year is cumulative and never annualized (PORT-GIPS-B07). A year is counted by anniversary.
+> Transaction costs and fund expenses inside NAV are deducted at every basis; net-of-fees deducts custody and other internal management costs; gross-of-fees adds back external management fees too. Other administrative costs reduce only the supplemental net-of-all-costs figure.
+> Margin interest is a financing cost, deducted at every basis.
+> Active return is the portfolio's return less the benchmark's, arithmetic, at each basis. Annualized, it is the difference of the two annualized returns. The benchmark is an index: theoretical, set beside the portfolio's returns and never linked onto them.
+> Before 2025-01-03, no benchmark was assigned, and those days are set beside Cash (0%), a return of exactly zero, not a market's (ADR 0030).
+> Example cap-weighted five, quarterly: A generated demonstration index: five fictional stocks, cap-weighted, rebalanced quarterly, with a split, quarterly dividends, a free float and a reconstitution. A custom index built by `bmk`, cap-weighted, quarterly, total return with every dividend reinvested at its ex-date close.
+> Example cap-weighted five, quarterly is gross of withholding taxes.
+> Benchmark changed on 2025-01-03 from Cash (0%) to Example cap-weighted five, quarterly (prospective): The sample's equity index, from its first return.
+> Each row's disclosures -- large flows, estimated and stale prices, level-5 value, the benchmark's levels -- are in --format json.
+> [1] 5 years: the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.
+> [2] 10 years: the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.
+> [3] 2021 is partial: it starts at inception, 2021-01-04 to 2021-12-31, of 2021-01-01 to 2021-12-31 (PORT-GIPS-H02).
+
+### Risk figures, portfolio, gross-of-fees, through 2025-12-31
+
+| Period | As of | Months | Std dev, 3 yr | Benchmark std dev | Sharpe | Benchmark Sharpe | Max drawdown | Benchmark max drawdown |
+|:---|:---|---:|---:|---:|---:|---:|---:|---:|
+| 2021 [1] | 2021-12-31 | 11 | — | — | — | — | — | — |
+| 2022 [2] | 2022-12-31 | 23 | — | — | — | — | — | — |
+| 2023 [3] | 2023-12-31 | 35 | — | — | — | — | — | — |
+| 2024 [4] | 2024-12-31 | 36 | 3.98% | 0.00% | 0.47 | -9.49 | -12.36% | 0.00% |
+| 2025 [5] | 2025-12-31 | 36 | 2.36% | 2.28% | 2.54 | -0.14 | -2.97% | 0.00% |
+| Since inception [6] | 2025-12-31 | — | — | — | — | — | -12.36% | 0.00% |
+
+> Every figure is computed at gross-of-fees (PORT-GIPS-F04).
+> Standard deviation: the sample deviation (n - 1) of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12), for the portfolio and for the benchmark over the same months (PORT-GIPS-F01, F03). A month counts only if it is whole and measured: the first month of a track record is partial and never counts.
+> Maximum drawdown: from month-end closes, the largest fall of the cumulative return from a peak to a later trough, over each row's 36 months and since inception. The benchmark's is read at the same closes.
+> Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free rate, over the sample deviation of those excess returns, from the same 36 months, for the portfolio and for the benchmark against the same rate (PORT-GIPS-F03, F05).
+> Risk-free rate from 2021-01-04: Example T-bills (BILL), total return: A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested. A total-return index built by `bmk`, every distribution reinvested. A fund's return is net of its expenses, so the rate is understated by them and every Sharpe ratio over it overstated. Levels from bmk:e2d6794668d850bb6991330bfb3d75c81e3a5d9501641dd4c6442ad06a0dc796. Assigned: T-bills: what holding nothing at risk would have earned.
+> The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
+> Every month's return, and why each month did or did not count, is in --format json.
+> [1] 2021: 11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
+> [2] 2022: 23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
+> [3] 2023: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
+> [4] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.
+> [5] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.
+> [6] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.
+
+### Allocation on 2025-12-31, against the policy from 2021-01-04, of 819,681.51 at market value
+
+| Class | Target | Band ± | Weight | Difference | Status |
+|:---|---:|---:|---:|---:|:---|
+| cash | 35.00% | 3.00% | 38.67% | 3.67% | above |
+| us_equity | 55.00% | 5.00% | 55.25% | 24.9 bps | inside |
+| us_treasury | 10.00% | 5.00% | 6.08% | -3.92% | inside |
+
+> Outside its band: cash.
+
+### Valuation: the share of value at level 5
+
+| Valued | On | Level-5 value | Share of the total |
+|:---|:---|---:|---:|
+| Latest fiscal year end | 2025-12-31 | 0.00 | 0.00% |
+| As of 2025-12-31 | 2025-12-31 | 0.00 | 0.00% |
+
+> Level 5: valued on unobservable inputs, or at zero for want of a market price (ADR 0028). Shown even at 0%, which is information, where a missing row is not (PORT-GIPS-H05).
+
+### In addition: the money-weighted return since inception, 2021-01-04 to 2025-12-31
+
+| Basis | Money-weighted | Time-weighted, the same days |
+|:---|---:|---:|
+| Net-of-fees | 7.22% (MWR, net-of-fees, annualized) | 6.78% (TWR, net-of-fees, annualized) |
+
+> Money-weighted: the one rate at which the money paid in, compounded to the end, comes to what was taken out and what is left. It counts when the deposits and withdrawals were made, so it is the owner's own result. The time-weighted return removes that timing and measures the investments. Neither replaces the other, and the money-weighted return is never shown alone (PORT-GIPS-C01).
+> Inflows count from the start of their day and outflows from its end, for both. A year is counted by anniversary.
+> Since inception: the track record begins on 2021-01-04.
+> Annualized over 4 year(s) and 362 day(s).
+> 9 external flow(s). The rate is the only one: compounded at it, the money paid in never fell below what was taken out before the end (ADR 0046 §3). Lowest, net-of-fees, at the end of 2021-01-03.
+> The time-weighted return bridges unpriced days in 65 sub-period(s) by Modified Dietz, within a month and with no large flow inside.
+
+### Supplemental information
+
+| Period | From | To | Net of all costs |
+|:---|:---|:---|---:|
+| Since inception | 2021-01-04 | 2025-12-31 | 6.78% (TWR, net-of-all-costs, annualized, SUPPLEMENTAL) |
+| 2025 | 2025-01-01 | 2025-12-31 | 1.51% (TWR, net-of-all-costs, SUPPLEMENTAL) |
+
+> Supplemental information (PORT-GIPS-H08): net of all costs deducts every cost, administrative ones included. It is not one of the return bases GIPS recognises, and is kept apart from them.
+
+> Each section is what its own command gives on the same date: `pert periods`, `pert risk`, `pt allocation drift` and `pert mwr`. Each note is printed once, under the first section that carries it.
+
+**Warnings**
+- 5 years: PT-E-PERIOD-OUTSIDE-RECORD: the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04
+- 10 years: PT-E-PERIOD-OUTSIDE-RECORD: the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04
+- The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
+
+---
+
+> Returns are calculated using methodology modelled on the Global Investment
+> Performance Standards (2020 edition), published by CFA Institute. This is
+> not a claim of compliance with the GIPS standards, and this report has not
+> been prepared in accordance with them. GIPS compliance is an entity-wide
+> assertion requiring firm- or asset-owner-wide policies, records, and
+> independent verification as best practice; it cannot be made for a single
+> portfolio or by an individual. GIPS® is a registered trademark of CFA
+> Institute. CFA Institute does not endorse or promote this tool, nor does it
+> warrant the accuracy or quality of its output.
