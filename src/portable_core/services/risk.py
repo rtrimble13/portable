@@ -13,7 +13,11 @@ over one series of dates (``PORT-GIPS-F03``):
 * **Maximum drawdown** is read at month ends by default, or at every
   valuation day (§5). Daily applies to drawdown only.
 
-Gross-of-fees by default (``PORT-GIPS-F04``). The Sharpe ratio is phase 2.
+* **The Sharpe ratio** is sqrt(12) x the mean excess return over the sample
+  deviation of the excess returns, over the same 36 months, against the
+  risk-free index assigned (§3, §4). With none assigned, it is null.
+
+Gross-of-fees by default (``PORT-GIPS-F04``).
 """
 
 from __future__ import annotations
@@ -27,12 +31,18 @@ from decimal import Decimal
 from typing import Final
 
 from portable_core.domain.dates import month_end
-from portable_core.domain.enums import FlowLevel
-from portable_core.domain.models import Account
+from portable_core.domain.enums import BenchmarkReturnType, FlowLevel
+from portable_core.domain.models import Account, Benchmark
 from portable_core.domain.periods import FiscalYearEnd, TrackRecord, shift_years
 from portable_core.domain.returns import Basis, TimeWeightedReturn
 from portable_core.errors import GipsRefusalError, PortableError, ValidationError
-from portable_core.errors.kinds import E_GIPS_RISK_PERIODICITY, E_RISK_TOO_FEW_MONTHS
+from portable_core.errors.kinds import (
+    E_GIPS_RISK_PERIODICITY,
+    E_RISK_FREE_ASSIGNMENT,
+    E_RISK_NO_RISK_FREE,
+    E_RISK_SHARPE_UNDEFINED,
+    E_RISK_TOO_FEW_MONTHS,
+)
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import benchmarks, returns
 from portable_core.services.benchmarks import BenchmarkReturn, LevelCache
@@ -44,12 +54,17 @@ __all__ = [
     "Drawdown",
     "Month",
     "Periodicity",
+    "RiskFree",
     "RiskReport",
     "RiskRow",
     "Series",
     "Side",
     "annualized_deviation",
+    "annualized_sharpe",
+    "assign_risk_free",
     "max_drawdown",
+    "risk_free_history",
+    "risk_free_return",
     "risk_report",
 ]
 
@@ -179,6 +194,136 @@ def max_drawdown(series: Series) -> Drawdown:
     )
 
 
+def annualized_sharpe(excess: Sequence[Decimal]) -> Decimal:
+    """sqrt(12) x the mean of monthly *excess* returns over their sample deviation. ADR 0051 §4.
+
+    The deviation of the excess returns, as Sharpe defined the ex-post ratio
+    (1994), not of the portfolio's own (answer 1 to the open questions).
+
+    Raises:
+        ValidationError: the excess returns do not vary, so no ratio is defined.
+    """
+    with decimal.localcontext(RETURN_CONTEXT):
+        count = Decimal(len(excess))
+        mean = sum(excess, _ZERO) / count
+        variance = sum(((value - mean) ** 2 for value in excess), _ZERO) / (count - 1)
+        if not variance:
+            raise ValidationError(
+                "the excess returns are the same every month, so no Sharpe ratio is defined",
+                code=E_RISK_SHARPE_UNDEFINED,
+                remedy="A ratio over a deviation of zero would be infinite, or 0/0.",
+            )
+        return _TWELVE.sqrt() * mean / variance.sqrt()
+
+
+# ── the risk-free rate ───────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class RiskFree:
+    """The portfolio's risk-free rate from one date, until the next assignment."""
+
+    effective_from: date
+    series: Benchmark
+    reason: str
+
+
+def risk_free_history(repos: Repositories) -> list[RiskFree]:
+    """Every risk-free assignment, in date order. ADR 0051 §3."""
+    return [
+        RiskFree(effective_from, series, reason)
+        for effective_from, series, reason in repos.benchmarks.risk_free_assignments()
+    ]
+
+
+def assign_risk_free(
+    repos: Repositories, name: str, *, effective_from: date, reason: str
+) -> RiskFree:
+    """Make the imported series *name* the risk-free rate from *effective_from*. ADR 0051 §3.
+
+    Raises:
+        ValidationError: the portfolio holds no series *name*; it is price-only,
+            when a T-bill fund's distributions are nearly the whole of its
+            return; it has no level before *effective_from*; the reason is
+            empty; or another rate takes effect that day.
+    """
+    series = repos.benchmarks.by_name(name)
+
+    def refuse(message: str, remedy: str) -> ValidationError:
+        return ValidationError(message, code=E_RISK_FREE_ASSIGNMENT, remedy=remedy, series=name)
+
+    if series is None:
+        raise refuse(
+            f"the portfolio holds no series {name!r}",
+            "Build the rate's index with `bmk` and copy it in with `pt benchmark import`.",
+        )
+    if series.return_type is BenchmarkReturnType.PRICE_ONLY:
+        raise refuse(
+            f"{name} is a price-only series",
+            "A T-bill fund's return is nearly all distributions. The rate is its total "
+            "return, every distribution reinvested.",
+        )
+    if not reason.strip():
+        raise refuse(
+            "a risk-free rate needs a reason",
+            "It is disclosed beside every Sharpe ratio (PORT-GIPS-F05). Give --reason.",
+        )
+    levels = sorted(repos.benchmarks.levels(series.benchmark_id))
+    if not levels or levels[0] >= effective_from:
+        raise refuse(
+            f"{name} has no level before {effective_from.isoformat()}, so it has no "
+            "return over the first day it would cover",
+            f"Its levels begin on {levels[0].isoformat()}: assign it from a later day."
+            if levels
+            else "Import its levels first: `pt benchmark import FILE.bmk`.",
+        )
+    if any(rf.effective_from == effective_from for rf in risk_free_history(repos)):
+        raise refuse(
+            f"a risk-free rate is already assigned from {effective_from.isoformat()}",
+            "One date takes one rate.",
+        )
+    repos.benchmarks.assign_risk_free(series.benchmark_id, effective_from, reason=reason)
+    return RiskFree(effective_from, series, reason)
+
+
+def risk_free_return(
+    repos: Repositories,
+    *,
+    after: date,
+    through: date,
+    history: Sequence[RiskFree],
+    cache: LevelCache | None = None,
+) -> BenchmarkReturn:
+    """The rate's return from the close of *after* to the close of *through*.
+
+    Read and linked as a benchmark is (ADR 0050, phase 3, decisions 3 and 4).
+    Days before the first assignment have no rate, and the window has none:
+    there is no default (ADR 0051 §3).
+    """
+    if not history or after + _DAY < history[0].effective_from:
+        refusal = ValidationError(
+            (
+                "no risk-free rate is assigned"
+                if not history
+                else f"no risk-free rate is assigned before "
+                f"{history[0].effective_from.isoformat()}"
+            )
+            + f", and the period runs from {(after + _DAY).isoformat()}",
+            code=E_RISK_NO_RISK_FREE,
+            remedy=(
+                "A Sharpe ratio is never computed over an assumed 0%. Build a T-bill "
+                "index with `bmk`, `pt benchmark import` it, and `pt risk-free assign` it."
+            ),
+        )
+        return BenchmarkReturn(after, through, None, (), refusal)
+    assignments = [
+        benchmarks.Assignment(rf.effective_from, rf.series, rf.reason) for rf in history
+    ]
+    return benchmarks.window_return(
+        repos, after=after, through=through, assignments=assignments, cache=cache
+    )
+
+
 # ── the months ───────────────────────────────────────────────────────────────
 
 
@@ -285,6 +430,8 @@ class Side:
     deviation_refusal: PortableError | None
     drawdown: Drawdown | None
     drawdown_refusal: PortableError | None
+    sharpe: Decimal | None = None
+    sharpe_refusal: PortableError | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,6 +480,10 @@ class RiskReport:
     since_inception: SinceInception | None
     #: What must be said about the benchmarks the figures used (ADR 0050).
     benchmark_disclosures: tuple[str, ...]
+    #: Each risk-free rate a Sharpe ratio was computed over (PORT-GIPS-F05).
+    risk_free: tuple[RiskFree, ...] = ()
+    #: Each of them named in full, as the report must name it.
+    risk_free_disclosures: tuple[str, ...] = ()
 
 
 def risk_report(
@@ -371,8 +522,18 @@ def risk_report(
     months = tuple(
         _months(walked, records, estimate=estimate, assignments=assignments, cache=cache)
     )
+    risk_free = risk_free_history(repos)
     context = _Context(
-        walked, records, months, basis, drawdown, estimate, assignments, cache, fiscal
+        walked,
+        records,
+        months,
+        basis,
+        drawdown,
+        estimate,
+        assignments,
+        cache,
+        fiscal,
+        risk_free,
     )
     rows = tuple(
         context.row(label, end, annual) for label, end, annual in _ends(fiscal, months)
@@ -384,6 +545,14 @@ def risk_report(
         if month.benchmark is not None and month.result is not None
     ]
     measured = [month.result for month in months if month.result is not None]
+    earliest = min((row.first for row in rows), default=through)
+    # The rates in force over any row, each until the next takes over.
+    in_force = tuple(
+        rf
+        for index, rf in enumerate(risk_free)
+        if rf.effective_from <= through
+        and (index + 1 == len(risk_free) or risk_free[index + 1].effective_from > earliest)
+    )
     return RiskReport(
         level=walked.level,
         account=account.name if account is not None else None,
@@ -406,7 +575,36 @@ def risk_report(
             if measured
             else ()
         ),
+        risk_free=in_force,
+        risk_free_disclosures=_risk_free_notes(repos, in_force),
     )
+
+
+def _risk_free_notes(repos: Repositories, rates: Sequence[RiskFree]) -> tuple[str, ...]:
+    """Each rate named in full, as ``PORT-GIPS-F05`` requires: never "the risk-free rate"."""
+    if not rates:
+        return (
+            "No risk-free rate is assigned, so no Sharpe ratio is shown: it is never "
+            "computed over an assumed 0% (ADR 0051). `pt risk-free assign` assigns one.",
+        )
+    notes = []
+    for rf in rates:
+        sources = sorted(
+            {source for _, source in repos.benchmarks.levels(rf.series.benchmark_id).values()}
+        )
+        text = (
+            f"Risk-free rate from {rf.effective_from.isoformat()}: {rf.series.name}: "
+            f"{rf.series.description.rstrip('. ')}."
+        )
+        if rf.series.source == benchmarks.BMK_SOURCE:
+            text += (
+                " A total-return index built by `bmk`, every distribution reinvested. A "
+                "fund's return is net of its expenses, so the rate is understated by them "
+                "and every Sharpe ratio over it overstated."
+            )
+        text += f" Levels from {', '.join(sources)}. Assigned: {rf.reason}"
+        notes.append(text)
+    return tuple(notes)
 
 
 def _ends(fiscal: FiscalYearEnd, months: Sequence[Month]) -> Iterator[tuple[str, date, bool]]:
@@ -431,6 +629,7 @@ class _Context:
     assignments: Sequence[benchmarks.Assignment]
     cache: LevelCache
     fiscal: FiscalYearEnd
+    risk_free: Sequence[RiskFree]
 
     def row(self, label: str, end: date, annual: bool) -> RiskRow:
         stop = next(i for i, month in enumerate(self.months) if month.last == end)
@@ -444,7 +643,7 @@ class _Context:
         run.reverse()
         if len(run) < MONTHS:
             why = self._too_few(end, window, run)
-            refused = Side(None, why, None, why)
+            refused = Side(None, why, None, why, None, why)
             return RiskRow(
                 label, end, annual, first, len(run), False, refused, refused,
                 self._f02(end, why),
@@ -456,6 +655,9 @@ class _Context:
             require_parity(portfolio, benchmark)
         portfolio_drawdown, portfolio_dd_refusal, bench_dd, bench_dd_refusal = self._drawdowns(
             portfolio, benchmark, missing, first, end
+        )
+        sharpe, sharpe_refusal, bench_sharpe, bench_sharpe_refusal = self._sharpes(
+            run, portfolio, benchmark, missing
         )
         return RiskRow(
             label=label,
@@ -469,12 +671,16 @@ class _Context:
                 None,
                 portfolio_drawdown,
                 portfolio_dd_refusal,
+                sharpe,
+                sharpe_refusal,
             ),
             benchmark=Side(
                 annualized_deviation(benchmark.values) if benchmark is not None else None,
                 missing,
                 bench_dd,
                 bench_dd_refusal,
+                bench_sharpe,
+                bench_sharpe_refusal,
             ),
             disclosure=None,
         )
@@ -498,6 +704,45 @@ class _Context:
         estimated = any(m.result is not None and m.result.is_estimated for m in current)
         drawdowns = self._drawdowns(portfolio, benchmark, missing, record.inception, last)
         return SinceInception(record.inception, last, estimated, *drawdowns)
+
+    # ── the Sharpe ratio ────────────────────────────────────────────────────
+
+    def _sharpes(
+        self,
+        run: Sequence[Month],
+        portfolio: Series,
+        benchmark: Series | None,
+        missing: PortableError | None,
+    ) -> tuple[Decimal | None, PortableError | None, Decimal | None, PortableError | None]:
+        """Each side's ratio over the same months and the same rate (PORT-GIPS-F03)."""
+        rates: list[Decimal] = []
+        for month in run:
+            assert month.result is not None
+            rate = risk_free_return(
+                self.walked.repos,
+                after=month.result.start - _DAY,
+                through=month.result.end,
+                history=self.risk_free,
+                cache=self.cache,
+            )
+            if rate.value is None:
+                assert rate.refusal is not None
+                return None, rate.refusal, None, rate.refusal
+            rates.append(rate.value)
+
+        def ratio(series: Series) -> tuple[Decimal | None, PortableError | None]:
+            with decimal.localcontext(RETURN_CONTEXT):
+                excess = [
+                    value - rate for value, rate in zip(series.values, rates, strict=True)
+                ]
+            try:
+                return annualized_sharpe(excess), None
+            except PortableError as refusal:
+                return None, refusal
+
+        mine = ratio(portfolio)
+        theirs = ratio(benchmark) if benchmark is not None else (None, missing)
+        return (*mine, *theirs)
 
     # ── the series ──────────────────────────────────────────────────────────
 

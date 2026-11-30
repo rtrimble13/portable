@@ -1,6 +1,6 @@
 # ADR 0051 — Risk figures: a three-year standard deviation from 36 calendar-month returns, Sharpe against a risk-free index built by `bmk`, and drawdown
 
-- **Status:** Accepted (owner, 2026-11-30): the review's six questions as answered below, and the seven open questions as recommended. See Owner's answers to the open questions
+- **Status:** Implemented (2026-11-30), released in 0.6.0. Accepted by the owner the same day: the review's six questions as answered below, and the seven open questions as recommended. See Owner's answers to the open questions, and As built
 - **Date:** 2026-11-29
 - **Milestone:** v0.2, issue 7 (P1); roadmap item 10
 - **Governs:** `PORT-GIPS-F01` (the three-year annualized standard deviation, from monthly returns, of the portfolio and its benchmark), `F02` (disclosed when 36 monthly returns are unavailable), `F03` (matched periodicity and method), `F04` (the return basis risk figures use), `F05` (the risk-free rate named), `B07` (nothing under a year annualized); `CLAUDE.md` invariants 1, 3, 6, 9 and 10
@@ -331,6 +331,46 @@ confirmed that σ and the Sharpe ratio are annualized (§2, §4):
 6. **A new command**, `pert risk`.
 7. **Two phases**, checking in before schema 15. Both ship in one release,
    so `risk-1.0` is published whole.
+
+## As built (2026-11-30)
+
+Both phases, in one release. Where the code settles what the text above
+left open, or differs from it:
+
+1. **A whole month** is one whose track record began on or before its first
+   calendar day and ran to its last. §1 said a record must hold a value at
+   the previous month's close. A record that begins on the 1st, funded at
+   the start of that day, holds the whole month too, so it counts. The test
+   is the one `pert periods` makes for a partial row (ADR 0045).
+2. **Three annual periods** (`PORT-GIPS-F02`) are counted as fiscal year ends
+   the record holds, not anniversaries. A record begun on 2021-01-04 holds
+   three by 2023-12-31, and the disclosure is made there. Read that way, it
+   is made more often, never less.
+3. **Every fiscal year end the months reach has a row**, with its figures or
+   the reason for each null, not only those with 36 months. The latest month
+   end has a row when it is not a fiscal year end.
+4. **The rate over a month** is read at the same month-end closes as the
+   benchmark, and linked across a change of rate as a benchmark is. A month
+   with no rate assigned leaves both sides' Sharpe ratio null
+   (`PT-E-RISK-NO-RISK-FREE`). Excess returns that never vary have no ratio
+   (`PT-E-RISK-SHARPE-UNDEFINED`).
+5. **A ratio is shown to two places** in the table, through a new column
+   kind, `ratio`, in `formatters/`. JSON and CSV carry it whole.
+6. **`pt risk-free assign` and `show`.** No change type: `PORT-GIPS-G04`'s
+   prospective and retroactive apply to benchmarks. The rate in force over
+   each row is named in full beside every ratio, with its levels' source hash.
+7. **The sample's risk-free index** is fictional, since no vendor's price is
+   committed: `examples/sample_rf.bmk`, a T-bill fund, BILL, closing at
+   100.00 on every weekday of a fictional calendar and distributing a twelfth
+   of a yearly rate each month, 0.05% in 2021 and 4-5% from 2023. The
+   portfolio's generator builds it, imports it and assigns it from
+   inception. Its 2024 benchmark Sharpe ratio, −9.49, is the sample's Cash
+   (0%) benchmark before 2025 against a positive rate: the arithmetic is
+   right, and the benchmark disclosure says why.
+8. **Rehearsed on fafnir** (`scripts/rehearse_index.py`): a BIL index built
+   through `bmk`, 2024-01-02 to 2025-06-30, matched BIL's closes and its 17
+   distributions compounded by hand from `duk` within 9e-33, and `duk ph
+   --adj` within its rounding.
 
 ## Consequences
 

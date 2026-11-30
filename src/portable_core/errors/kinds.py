@@ -183,6 +183,13 @@ E_RISK_TOO_FEW_MONTHS: Final = "PT-E-RISK-TOO-FEW-MONTHS"
 #: ADR 0051, PORT-GIPS-F03. A risk figure's portfolio and benchmark series
 #: read at different periodicities or over different periods.
 E_GIPS_RISK_PERIODICITY: Final = "PT-E-GIPS-RISK-PERIODICITY"
+#: ADR 0051, phase 2. A Sharpe ratio over days with no risk-free rate
+#: assigned: null, never computed over 0%.
+E_RISK_NO_RISK_FREE: Final = "PT-E-RISK-NO-RISK-FREE"
+#: ADR 0051, phase 2. A risk-free assignment that cannot be made.
+E_RISK_FREE_ASSIGNMENT: Final = "PT-E-RISK-FREE-ASSIGNMENT"
+#: ADR 0051, phase 2. Excess returns that do not vary, so no ratio is defined.
+E_RISK_SHARPE_UNDEFINED: Final = "PT-E-RISK-SHARPE-UNDEFINED"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -323,6 +330,9 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_BENCHMARK_PORTFOLIO_ONLY,
     E_RISK_TOO_FEW_MONTHS,
     E_GIPS_RISK_PERIODICITY,
+    E_RISK_NO_RISK_FREE,
+    E_RISK_FREE_ASSIGNMENT,
+    E_RISK_SHARPE_UNDEFINED,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

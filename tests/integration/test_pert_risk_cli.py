@@ -238,3 +238,98 @@ def test_the_latest_month_end_is_a_row_of_its_own(run_pert: CliRunner, sample: s
         False,
     )
     assert month_end(date.fromisoformat(latest["as_of"])) == date(2025, 10, 31)
+
+
+# ── the Sharpe ratio (phase 2) ───────────────────────────────────────────────
+
+SAMPLE_RF = ROOT / "examples" / "sample_rf.bmk"
+
+
+def _rf(on: date) -> Decimal:
+    """The sample rate's level at the close of *on*: its last on or before."""
+    with closing(sqlite3.connect(SAMPLE_RF)) as con:
+        (level,) = con.execute(
+            "SELECT total_return_level FROM level WHERE level_date <= ? "
+            "ORDER BY level_date DESC LIMIT 1",
+            (on.isoformat(),),
+        ).fetchone()
+    return Decimal(level)
+
+
+def test_the_sharpe_ratio_by_hand_from_the_two_index_files(
+    run_pert: CliRunner, sample: str, repos: Repositories
+) -> None:
+    """2025's row: each month's TWR less the rate's month, sqrt(12) x mean over stdev."""
+    row = next(r for r in _risk(run_pert, sample)["rows"] if r["label"] == "2025")
+    months = _months(date(2025, 12, 31), 36)
+    with localcontext(RETURN_CONTEXT):
+        rates = [_rf(last) / _rf(first - timedelta(days=1)) - 1 for first, last in months]
+        excess = [
+            time_weighted_return(repos, start=first, end=last, staleness_days=5).return_for(
+                Basis.GROSS_OF_FEES
+            )
+            - rate
+            for (first, last), rate in zip(months, rates, strict=True)
+        ]
+        reference = Decimal(12).sqrt() * statistics.mean(excess) / statistics.stdev(excess)
+        assert abs(Decimal(row["portfolio"]["sharpe"]) - reference) < Decimal("1e-28")
+
+
+@pytest.mark.gips
+def test_risk_free_rate_named_in_output(run_pert: CliRunner, sample: str) -> None:
+    """PORT-GIPS-F05: the rate's name, what it holds, its source hash, beside every ratio."""
+    data = _risk(run_pert, sample)
+    (rate,) = data["risk_free"]
+    assert rate["name"] == "Example T-bills (BILL), total return"
+    assert rate["source"] == "bmk"
+    (named,) = data["risk_free_disclosures"]
+    with closing(sqlite3.connect(SAMPLE_RF)) as con:
+        (inputs,) = con.execute("SELECT inputs_hash FROM build").fetchone()
+    assert f"bmk:{inputs}" in named
+    assert "net of its expenses" in named
+    table = run_pert("--port", sample, "--as-of", "2025-12-31", "risk", fmt="table").stdout
+    assert named in table
+
+
+def test_no_rate_no_ratio(run_pert: CliRunner, sample: str) -> None:
+    """ADR 0051 §3: never computed over an assumed 0%."""
+    with closing(sqlite3.connect(sample)) as con:
+        con.execute("DELETE FROM risk_free_assignment")
+        con.commit()
+    data = _risk(run_pert, sample)
+    measured = [r for r in data["rows"] if r["portfolio"]["deviation"] is not None]
+    assert measured
+    for row in measured:
+        for side in ("portfolio", "benchmark"):
+            assert row[side]["sharpe"] is None
+            assert row[side]["sharpe_refusal"]["code"] == "PT-E-RISK-NO-RISK-FREE"
+    assert data["risk_free"] == []
+    assert data["risk_free_disclosures"][0].startswith("No risk-free rate is assigned")
+
+
+def test_pt_risk_free_assign_refuses_what_cannot_stand(
+    portfolio: Path, run_pt: CliRunner
+) -> None:
+    port = str(portfolio)
+    refused = run_pt(
+        "--port", port, "risk-free", "assign", "Nope", "--effective-from", "2025-01-02",
+        "--reason", "x", "--yes", expect=4,
+    )  # fmt: skip
+    assert refused.json()["error"]["code"] == "PT-E-RISK-FREE-ASSIGNMENT"
+
+    run_pt("--port", port, "benchmark", "import", str(SAMPLE_RF), "--yes").ok()
+    name = "Example T-bills (BILL), total return"
+    early = run_pt(
+        "--port", port, "risk-free", "assign", name, "--effective-from", "2020-12-31",
+        "--reason", "x", "--yes", expect=4,
+    )  # fmt: skip
+    assert "no level before 2020-12-31" in early.json()["error"]["message"]
+
+    run_pt(
+        "--port", port, "risk-free", "assign", name, "--effective-from", "2021-01-04",
+        "--reason", "Cash alternative", "--yes",
+    ).ok()  # fmt: skip
+    shown = run_pt("--port", port, "--as-of", "2025-12-31", "risk-free", "show").data
+    assert shown["in_effect"] == name
+    # The rate is not the benchmark.
+    assert run_pt("--port", port, "benchmark", "show").data["in_effect"] == "Cash (0%)"

@@ -23,7 +23,9 @@ every path that is easy to get wrong:
 * a taxable account, a tax-deferred account, and one with a margin loan;
 * a **benchmark**, the sample index (`scripts/build_sample_index.py`), built
   here, imported and assigned from its first return in 2025, so the returns
-  before it are set beside Cash (0%) and the change is disclosed (ADR 0050).
+  before it are set beside Cash (0%) and the change is disclosed (ADR 0050);
+* a **risk-free rate**, a fictional T-bill index built the same way and
+  assigned from inception, so `pert risk` shows a Sharpe ratio (ADR 0051).
 
 It is priced and valued, so that `pert twr` runs on it with nothing run first:
 a price on every day a return needs one (``PRICE_RUNS`` says which and why),
@@ -92,7 +94,13 @@ from portable_core.persistence.connection import (  # noqa: E402
 from portable_core.persistence.index_repositories import IndexRepositories  # noqa: E402
 from portable_core.persistence.repositories import Repositories  # noqa: E402
 from portable_core.schema import migrations as M  # noqa: E402
-from portable_core.services import allocation, benchmarks, periods, snapshots  # noqa: E402
+from portable_core.services import (  # noqa: E402
+    allocation,
+    benchmarks,
+    periods,
+    risk,
+    snapshots,
+)
 from portable_core.services.cash_flow import classify  # noqa: E402
 from portable_core.services.replay import ReplayEngine  # noqa: E402
 
@@ -1165,16 +1173,22 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
     # file that may be stale. Its inputs are deterministic, so its hash is the
     # committed index's. Imported and assigned as `pt benchmark import` and
     # `pt benchmark assign` would.
+    #
+    # The risk-free rate likewise (ADR 0051): the sample's fictional T-bill
+    # index, `examples/sample_rf.bmk`, from inception.
+    generator = _sample_index()
     with tempfile.TemporaryDirectory() as scratch:
         index_path = Path(scratch) / "sample.bmk"
-        _sample_index().build(index_path)
+        rf_path = Path(scratch) / "sample_rf.bmk"
+        generator.build(index_path)
+        generator.build_risk_free(rf_path)
         index_con = open_index(index_path, read_only=True)
+        rf_con = open_index(rf_path, read_only=True)
         try:
             with transaction(con):
+                year_end = periods.fiscal_year_end(repos)
                 imported = benchmarks.import_index(
-                    repos,
-                    IndexRepositories(index_con),
-                    year_end=periods.fiscal_year_end(repos),
+                    repos, IndexRepositories(index_con), year_end=year_end
                 )
                 benchmarks.assign(
                     repos,
@@ -1183,8 +1197,18 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
                     change_type="prospective",
                     reason="The sample's equity index, from its first return.",
                 )
+                rate = benchmarks.import_index(
+                    repos, IndexRepositories(rf_con), year_end=year_end
+                )
+                risk.assign_risk_free(
+                    repos,
+                    rate.benchmark.name,
+                    effective_from=INCEPTION,
+                    reason="T-bills: what holding nothing at risk would have earned.",
+                )
         finally:
             index_con.close()
+            rf_con.close()
 
     if prices_csv is not None:
         _write_prices_csv(prices_csv, price_rows)
@@ -1198,6 +1222,7 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
         "prices": len(price_rows),
         "snapshots": len(built),
         "benchmark_levels": imported.added,
+        "risk_free_levels": rate.added,
     }
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()

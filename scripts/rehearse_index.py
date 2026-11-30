@@ -11,7 +11,8 @@ result beside a reference computed here from `duk` directly:
 * **Price return.** Over each quarter between rebalances, the price level's
   change must equal the units held times `duk ph --exact` closes, to the last
   digit.
-* **Total return.** AAPL alone and XOM alone, never rebalanced. The
+* **Total return.** AAPL alone, XOM alone, and BIL alone, the T-bill fund
+  ADR 0051 builds its risk-free index from, never rebalanced. The
   total-return level must equal the raw closes and `duk ca` dividends
   compounded by hand, reinvested at the ex-date close as `bmk` does
   (ADR 0050, answer 4): `(close + dividend) / previous close`.
@@ -64,7 +65,8 @@ CONTEXT = decimal.Context(prec=34, rounding=ROUND_HALF_EVEN)
 EXACT = D("1e-25")
 BASE, THROUGH = date(2024, 1, 2), date(2025, 6, 30)
 CAP_MEMBERS = ("AAPL", "MSFT", "XOM", "JPM")
-ALONE = ("AAPL", "XOM")
+#: BIL, a T-bill fund paying monthly, is the risk-free index ADR 0051 builds.
+ALONE = ("AAPL", "XOM", "BIL")
 REFUSED = (("AAPL", "SPY"), ("AAPL", "GOOG"))
 REPO = Path(__file__).resolve().parents[1]
 

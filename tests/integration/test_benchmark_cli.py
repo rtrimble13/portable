@@ -76,7 +76,9 @@ def test_the_sample_is_benchmarked_against_the_committed_sample_index(
         copied = {
             day: (level, source)
             for day, level, source in port.execute(
-                "SELECT level_date, level, source FROM benchmark_level"
+                "SELECT l.level_date, l.level, l.source FROM benchmark_level l "
+                "JOIN benchmark USING (benchmark_id) WHERE name = ?",
+                (INDEX,),
             )
         }
     assert {day: level for day, (level, _) in copied.items()} == levels

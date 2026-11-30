@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rtrimble13/portable/schemas/risk-1.0.json",
   "title": "pert risk",
-  "description": "The three-year standard deviation and maximum drawdown of the portfolio and its benchmark (ADR 0051).\n\nThe disclaimer is required and non-empty (docs/gips-standard.md §9.3). Every figure is computed at one basis, `basis`, gross-of-fees by default (PORT-GIPS-F04). The standard deviation is the sample deviation of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12) (PORT-GIPS-F01); the benchmark's is computed the same way over the same months (PORT-GIPS-F03). A row is each fiscal year end, and the latest month end. A figure is a value or null with its refusal, never both and never neither, and the schema enforces it (PORT-GIPS-F02). `months` carries every calendar month's return at the basis, and whether it counted and why not.",
+  "description": "The three-year standard deviation and maximum drawdown of the portfolio and its benchmark (ADR 0051).\n\nThe disclaimer is required and non-empty (docs/gips-standard.md §9.3). Every figure is computed at one basis, `basis`, gross-of-fees by default (PORT-GIPS-F04). The standard deviation is the sample deviation of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12) (PORT-GIPS-F01); the benchmark's is computed the same way over the same months (PORT-GIPS-F03). The Sharpe ratio is sqrt(12) x the mean monthly excess return over the risk-free rate, over the sample deviation of the excess returns, from the same 36 months; the rate is named in `risk_free` and `risk_free_disclosures` (PORT-GIPS-F05), and with none assigned every ratio is null, never computed over 0%. A row is each fiscal year end, and the latest month end. A figure is a value or null with its refusal, never both and never neither, and the schema enforces it (PORT-GIPS-F02). `months` carries every calendar month's return at the basis, and whether it counted and why not.",
   "allOf": [
     {
       "$ref": "envelope-1.0.json"
@@ -35,7 +35,10 @@
         "rows",
         "since_inception",
         "months",
-        "benchmark_disclosures"
+        "benchmark_disclosures",
+        "sharpe",
+        "risk_free",
+        "risk_free_disclosures"
       ],
       "properties": {
         "level": {
@@ -123,6 +126,73 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "sharpe": {
+          "type": "object",
+          "required": [
+            "excess_over",
+            "deviation_of",
+            "statistic",
+            "annualized_by"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "excess_over": {
+              "const": "risk_free_rate"
+            },
+            "deviation_of": {
+              "const": "excess_returns"
+            },
+            "statistic": {
+              "const": "sample"
+            },
+            "annualized_by": {
+              "const": "sqrt(12)"
+            }
+          }
+        },
+        "risk_free": {
+          "description": "Each risk-free rate a Sharpe ratio was computed over, in date order (PORT-GIPS-F05). Empty when none is assigned, and then every Sharpe ratio is null with PT-E-RISK-NO-RISK-FREE.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "effective_from",
+              "name",
+              "description",
+              "source",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "effective_from": {
+                "$ref": "#/$defs/date"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "risk_free_disclosures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
         }
       }
     }
@@ -225,7 +295,9 @@
         "deviation",
         "deviation_refusal",
         "drawdown",
-        "drawdown_refusal"
+        "drawdown_refusal",
+        "sharpe",
+        "sharpe_refusal"
       ],
       "additionalProperties": false,
       "properties": {
@@ -260,6 +332,26 @@
           ]
         },
         "drawdown_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "sharpe": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "sharpe_refusal": {
           "anyOf": [
             {
               "type": "null"
@@ -312,6 +404,29 @@
           "else": {
             "properties": {
               "drawdown_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sharpe": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sharpe_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sharpe_refusal": {
                 "type": "null"
               }
             }

@@ -241,6 +241,29 @@ time-weighted return over the same days beside it.
   time-weighted return is marked on its own, and `twr.estimate` is
   `twr-2.0`'s estimate object.
 
+`pert risk` (`risk-1.0`, ADR 0051) carries the three-year standard
+deviation, the Sharpe ratio and maximum drawdown, for the portfolio and its
+benchmark.
+
+- **The rows.** Each fiscal year end the months reach, then the latest month
+  end, each over the 36 calendar months to it. `months_counted` is the run
+  of whole, measured months ending there.
+- **A value or its reason, never both and never neither,** for each figure
+  of each side: `deviation` and `deviation_refusal`, `sharpe` and
+  `sharpe_refusal`, `drawdown` and `drawdown_refusal`. The schema enforces
+  the pairing, and that a row with 36 months has the portfolio's deviation.
+  A row without 36 has `PT-E-RISK-TOO-FEW-MONTHS`, and its `disclosure` where
+  `PORT-GIPS-F02` asks for one.
+- **How each is computed** travels with it: `deviation` (sample, monthly, 36,
+  `sqrt(12)`), `sharpe` (excess over the risk-free rate, the deviation of the
+  excess returns), `basis` (gross-of-fees by default, `F04`) and
+  `drawdown_periodicity`.
+- **The rate.** `risk_free` lists each rate a ratio was computed over, and
+  `risk_free_disclosures` names each in full (`F05`). With none assigned,
+  every ratio is null with `PT-E-RISK-NO-RISK-FREE`.
+- **The months.** `months` holds every calendar month's return at the basis,
+  the benchmark's, whether it counted, and why not.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

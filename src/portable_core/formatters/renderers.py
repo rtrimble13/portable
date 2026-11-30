@@ -41,6 +41,7 @@ _NUMERIC_KINDS = frozenset(
         ColumnKind.RATE,
         ColumnKind.INTEGER,
         ColumnKind.RETURN,
+        ColumnKind.RATIO,
     }
 )
 

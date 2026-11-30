@@ -17,6 +17,14 @@ quarterly, over the sample portfolio's last year:
 
 Prices move in a straight line in sessions with a fixed wobble. There is no
 randomness: a reader can recompute any close from :func:`close`.
+
+`--risk-free` writes `examples/sample_rf.bmk` instead: the sample's risk-free
+rate (ADR 0051), a fictional T-bill fund, BILL, held alone and never
+rebalanced. Its close is 100.00 every session of a fictional weekday
+calendar, and it pays on the first session of each month a twelfth of a
+yearly rate that rises from 2022 as T-bill yields did, so its total return is
+its distributions alone. It is fictional because no vendor's price is
+committed.
 """
 
 from __future__ import annotations
@@ -147,7 +155,7 @@ def write_inputs(folder: Path) -> FileProvider:
     )
 
 
-def build(path: Path, *, force: bool = False) -> dict[str, int]:
+def _fresh(path: Path, *, force: bool) -> tuple[sqlite3.Connection, IndexRepositories]:
     if path.exists():
         if not force:
             raise SystemExit(f"{path} exists. Pass --force to regenerate.")
@@ -156,11 +164,27 @@ def build(path: Path, *, force: bool = False) -> dict[str, int]:
         extra = path.with_name(path.name + suffix)
         if extra.exists():
             extra.unlink()
-
     con = open_index(path, must_exist=False)
     con.execute("PRAGMA secure_delete = ON")
     bmk_schema.initialise(con, clock=CLOCK, applied_by=f"portable {STAMPED_VERSION}")
-    repos = IndexRepositories(con, clock=CLOCK)
+    return con, IndexRepositories(con, clock=CLOCK)
+
+
+def _counts(con: sqlite3.Connection, repos: IndexRepositories) -> dict[str, int]:
+    counts = {
+        "sessions": len(repos.trading_days()),
+        "securities": len(repos.securities()),
+        "levels": len(repos.levels()),
+        "reinvestments": len(repos.reinvestments()),
+        "market_caps": len(repos.market_caps()),
+    }
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    con.close()
+    return counts
+
+
+def build(path: Path, *, force: bool = False) -> dict[str, int]:
+    con, repos = _fresh(path, force=force)
     with tempfile.TemporaryDirectory() as scratch:
         provider = write_inputs(Path(scratch))
         with transaction(con):
@@ -211,25 +235,134 @@ def build(path: Path, *, force: bool = False) -> dict[str, int]:
             )
             built_by = f"portable {STAMPED_VERSION}"
             index_construction.build(repos, through=None, built_by=built_by)
-    counts = {
-        "sessions": len(repos.trading_days()),
-        "securities": len(repos.securities()),
-        "levels": len(repos.levels()),
-        "reinvestments": len(repos.reinvestments()),
-        "market_caps": len(repos.market_caps()),
-    }
-    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    con.close()
-    return counts
+    return _counts(con, repos)
+
+
+# ── the sample's risk-free rate (ADR 0051) ───────────────────────────────────
+
+RF_NAME = "Example T-bills (BILL), total return"
+RF_BASE = date(2020, 12, 31)
+RF_CLOSE = D("100.00")
+#: The yearly rate BILL distributes a twelfth of each month: low through
+#: 2021, rising through 2022, and near 5% after, as T-bill yields were.
+RF_RATES = {
+    2020: D("0.0010"),
+    2021: D("0.0005"),
+    2022: D("0.0200"),
+    2023: D("0.0500"),
+    2024: D("0.0520"),
+    2025: D("0.0430"),
+}
+
+
+def rf_sessions() -> list[date]:
+    """Every weekday of the fictional calendar, from a year before the base date."""
+    days, on = [], date(2020, 1, 1)
+    while on <= LAST:
+        if on.weekday() < 5:
+            days.append(on)
+        on += timedelta(days=1)
+    return days
+
+
+def rf_dividends() -> list[tuple[date, Decimal]]:
+    """The first session of each month, a twelfth of that year's rate on 100.00."""
+    paid: list[tuple[date, Decimal]] = []
+    seen: set[tuple[int, int]] = set()
+    for on in rf_sessions():
+        if (on.year, on.month) in seen:
+            continue
+        seen.add((on.year, on.month))
+        with money_context():
+            paid.append((on, (RF_CLOSE * RF_RATES[on.year] / 12).quantize(D("0.0001"))))
+    return paid
+
+
+def write_rf_inputs(folder: Path) -> FileProvider:
+    days = rf_sessions()
+    (folder / "calendar.csv").write_text(
+        "exchange,date\n" + "".join(f"XEXA,{d.isoformat()}\n" for d in days), encoding="utf-8"
+    )
+    (folder / "prices.csv").write_text(
+        "symbol,date,price\n" + "".join(f"BILL,{d.isoformat()},{RF_CLOSE}\n" for d in days),
+        encoding="utf-8",
+    )
+    (folder / "actions.csv").write_text(
+        "symbol,action_type,ex_date,split_numerator,split_denominator,cash_amount\n"
+        + "".join(
+            f"BILL,cash_dividend,{ex.isoformat()},,,{paid}\n" for ex, paid in rf_dividends()
+        ),
+        encoding="utf-8",
+    )
+    return FileProvider(
+        price_file=folder / "prices.csv",
+        action_file=folder / "actions.csv",
+        calendar_file=folder / "calendar.csv",
+    )
+
+
+def build_risk_free(path: Path, *, force: bool = False) -> dict[str, int]:
+    con, repos = _fresh(path, force=force)
+    with tempfile.TemporaryDirectory() as scratch:
+        provider = write_rf_inputs(Path(scratch))
+        with transaction(con):
+            index_definition.create(
+                repos,
+                IndexMeta(
+                    index_name=RF_NAME,
+                    description=(
+                        "A generated demonstration risk-free rate: a fictional T-bill "
+                        "fund held alone, every monthly distribution reinvested"
+                    ),
+                    base_date=RF_BASE,
+                    base_level=D(100),
+                    currency="USD",
+                    calendar="XEXA",
+                ),
+                version=STAMPED_VERSION,
+                schema_version=bmk_schema.CURRENT_BMK_SCHEMA_VERSION,
+            )
+            bill = index_definition.add_security(
+                repos,
+                SyntheticSecurity(
+                    security_id=0,
+                    symbol="BILL",
+                    security_type=SecurityType.EQUITY,
+                    source="example",
+                    name="Example T-Bill Fund",
+                    issuer_key="EXAMPLE-BILL",
+                ),
+            )
+            repos.add_symbol(bill, "BILL", date.min, None, "example")
+            index_definition.set_methodology(
+                repos, RF_BASE, Weighting.CUSTOM, RebalanceRule.NEVER, note="One fund."
+            )
+            index_definition.reconstitute(repos, RF_BASE, [Member(bill, weight=D(1))])
+            index_inputs.refresh(repos, provider, through=LAST)
+            index_definition.accept_proposals(
+                repos, index_definition.propose_schedules(repos), source="file"
+            )
+            index_construction.build(
+                repos, through=None, built_by=f"portable {STAMPED_VERSION}"
+            )
+    return _counts(con, repos)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--out", type=Path, default=REPO_ROOT / "examples" / "sample.bmk")
+    parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument(
+        "--risk-free",
+        action="store_true",
+        help="Write the sample's risk-free index (sample_rf.bmk) instead.",
+    )
     args = parser.parse_args()
+    if args.out is None:
+        name = "sample_rf.bmk" if args.risk_free else "sample.bmk"
+        args.out = REPO_ROOT / "examples" / name
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = build(args.out, force=args.force)
+    counts = (build_risk_free if args.risk_free else build)(args.out, force=args.force)
     print(f"wrote {args.out}")
     for key in sorted(counts):
         print(f"  {key}: {counts[key]}")

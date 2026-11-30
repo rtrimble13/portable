@@ -1,4 +1,4 @@
-"""`pert risk` -- the three-year standard deviation and drawdown. ADR 0051.
+"""`pert risk` -- the three-year standard deviation, Sharpe ratio and drawdown. ADR 0051.
 
 Thin: it resolves the date, the account, the basis and the drawdown's
 periodicity, calls :func:`portable_core.services.risk.risk_report`, and lays
@@ -44,6 +44,14 @@ DEVIATION_NOTE = (
 )
 
 
+SHARPE_NOTE = (
+    "Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free "
+    "rate, over the sample deviation of those excess returns, from the same 36 "
+    "months, for the portfolio and for the benchmark against the same rate "
+    "(PORT-GIPS-F03, F05)."
+)
+
+
 def risk(
     basis: Annotated[
         str,
@@ -75,13 +83,17 @@ def risk(
         str | None, typer.Option("--estimate", metavar="MAX_SHARE", help=ESTIMATE_HELP)
     ] = None,
 ) -> None:
-    """Three-year standard deviation and maximum drawdown, beside the benchmark's.
+    """Three-year standard deviation, Sharpe ratio and maximum drawdown, beside the benchmark's.
 
     As of each fiscal year end, and of the last month end on or before
     --as-of, over the 36 calendar months to it. Each figure is computed the
     same way for the portfolio and its benchmark, over the same months.
     Where 36 consecutive whole, measured months are not available, the figure
     is empty with its reason, never zero.
+
+    The Sharpe ratio is over the risk-free rate `pt risk-free assign` set,
+    named in full beside it. With none assigned, there is no ratio: it is
+    never computed over an assumed 0%.
 
     Gross-of-fees by default. Maximum drawdown is also shown since inception,
     with the peak, the trough and the recovery.
@@ -142,6 +154,8 @@ def _side(side: Side) -> dict[str, Any]:
         "deviation_refusal": _refusal(side.deviation_refusal),
         "drawdown": _drawdown(side.drawdown),
         "drawdown_refusal": _refusal(side.drawdown_refusal),
+        "sharpe": side.sharpe,
+        "sharpe_refusal": _refusal(side.sharpe_refusal),
     }
 
 
@@ -175,6 +189,23 @@ def _data(report: RiskReport) -> dict[str, Any]:
             "months": MONTHS,
             "annualized_by": "sqrt(12)",
         },
+        "sharpe": {
+            "excess_over": "risk_free_rate",
+            "deviation_of": "excess_returns",
+            "statistic": "sample",
+            "annualized_by": "sqrt(12)",
+        },
+        "risk_free": [
+            {
+                "effective_from": rf.effective_from.isoformat(),
+                "name": rf.series.name,
+                "description": rf.series.description,
+                "source": rf.series.source,
+                "reason": rf.reason,
+            }
+            for rf in report.risk_free
+        ],
+        "risk_free_disclosures": list(report.risk_free_disclosures),
         "drawdown_periodicity": str(report.drawdown_periodicity),
         "rows": [_row_data(row) for row in report.rows],
         "since_inception": (
@@ -234,6 +265,9 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
         bench = row.benchmark.deviation_refusal
         if bench is not None and why is None and bench.code != "PT-E-BENCHMARK-PORTFOLIO-ONLY":
             label += mark(f"{row.label}, no benchmark figure: {bench.message}.")
+        sharpe = row.portfolio.sharpe_refusal
+        if why is None and sharpe is not None and sharpe.code != "PT-E-RISK-NO-RISK-FREE":
+            label += mark(f"{row.label}, no Sharpe ratio: {sharpe.message}.")
         if row.portfolio.drawdown is not None:
             label += mark(f"{row.label}: {_drawdown_text(row.portfolio.drawdown)}")
         rows.append(
@@ -243,6 +277,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "months": row.months_counted,
                 "deviation": row.portfolio.deviation,
                 "benchmark_deviation": row.benchmark.deviation,
+                "sharpe": row.portfolio.sharpe,
+                "benchmark_sharpe": row.benchmark.sharpe,
                 "drawdown": _depth(row.portfolio.drawdown),
                 "benchmark_drawdown": _depth(row.benchmark.drawdown),
             }
@@ -255,8 +291,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
         elif since.portfolio is not None:
             label += mark(
                 f"Since inception, {since.first.isoformat()} to {since.last.isoformat()}: "
-                f"{_drawdown_text(since.portfolio)} The standard deviation is a "
-                "three-year figure only."
+                f"{_drawdown_text(since.portfolio)} The standard deviation and the "
+                "Sharpe ratio are three-year figures only."
             )
         rows.append(
             {
@@ -265,6 +301,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "months": None,
                 "deviation": None,
                 "benchmark_deviation": None,
+                "sharpe": None,
+                "benchmark_sharpe": None,
                 "drawdown": _depth(since.portfolio),
                 "benchmark_drawdown": _depth(since.benchmark),
             }
@@ -280,6 +318,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 Column("months", "Months", ColumnKind.INTEGER),
                 Column("deviation", "Std dev, 3 yr", ColumnKind.RATE),
                 Column("benchmark_deviation", "Benchmark std dev", ColumnKind.RATE),
+                Column("sharpe", "Sharpe", ColumnKind.RATIO),
+                Column("benchmark_sharpe", "Benchmark Sharpe", ColumnKind.RATIO),
                 Column("drawdown", "Max drawdown", ColumnKind.RATE),
                 Column("benchmark_drawdown", "Benchmark max drawdown", ColumnKind.RATE),
             ),
@@ -352,6 +392,8 @@ def _general_notes(report: RiskReport) -> list[str]:
             "trough. The benchmark's is read at the same days. The standard deviation "
             "is monthly whatever --drawdown says."
         )
+    notes.append(SHARPE_NOTE)
+    notes.extend(report.risk_free_disclosures)
     refused = [
         side.deviation_refusal
         for row in report.rows

@@ -18,6 +18,61 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- **`pert risk`: the three-year standard deviation, the Sharpe ratio and
+  maximum drawdown** (issue 7, [ADR 0051](docs/adr/0051-risk-figures.md)),
+  for the portfolio and its benchmark, as of each fiscal year end and the
+  latest month end. `risk-1.0` is its JSON.
+  - **The standard deviation** is the sample deviation of 36 consecutive
+    calendar-month time-weighted returns, × √12, never daily returns scaled
+    by √252 (`PORT-GIPS-F01`). A month counts only if it is whole and
+    measured, so a partial first month, an unmeasured one, or an estimate
+    without `--estimate` ends the run. Without 36, the figure is null with
+    its reason and, where the record holds three annual periods, the
+    disclosure `PORT-GIPS-F02` requires, never zero.
+  - **The benchmark's** comes from the same months through the same
+    function. A series read at other dates raises (`PORT-GIPS-F03`).
+  - **The Sharpe ratio** is √12 × the mean monthly excess return over the
+    sample deviation of the excess returns, against the risk-free rate,
+    which is named in full beside it (`PORT-GIPS-F05`). With none assigned,
+    there is no ratio: it is never computed over an assumed 0%.
+  - **Maximum drawdown** is monthly by default and daily with
+    `--drawdown daily`, with its peak, trough and recovery, over each row's
+    months and since inception.
+  - **Gross-of-fees** by default, `--basis` to choose another, and stated
+    on every report (`PORT-GIPS-F04`).
+  - The monthly series is computed from the same walk every return is,
+    not stored; `docs/gips-standard.md`'s `F01` data note is amended to say
+    so.
+- **`pt risk-free assign` and `pt risk-free show`.** The risk-free rate is
+  an index built by `bmk`, typically a T-bill fund held alone, copied in
+  with `pt benchmark import`. Assigning it does not make it the benchmark.
+  A price-only series, a date before its first level, and a second rate on
+  one date are refused.
+- **The sample has a risk-free rate:** `examples/sample_rf.bmk`, a
+  fictional T-bill fund, generated as `sample.bmk` is and assigned by
+  `examples/sample.port` from inception. `make fixtures` writes it.
+- **The index rehearsal checks BIL**, the T-bill fund a real risk-free
+  index is built from: its total return matched its closes and 17
+  distributions from `duk` within 1e-32.
+- **A `ratio` column kind** in `formatters/`, two places in a table and
+  whole in JSON and CSV.
+
+### Fixed
+
+- **`docs/roadmap.md` stated item 7's last sentence twice.**
+
+### Schema
+
+- **`schema_version` 14 → 15**, migration `0015_risk_free_assignment`
+  (ADR 0051, accepted by the owner). Additive: one new table and no rebuild.
+  `risk_free_assignment` says which imported index is the portfolio's
+  risk-free rate from which date, and why. `pt migrate` applies it, and
+  `pt export` carries it.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
