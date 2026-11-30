@@ -114,6 +114,17 @@ def rate(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
         return f"{(value * 100).quantize(Decimal('0.01'))}%"
 
 
+def ratio(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
+    """A dimensionless ratio, such as a Sharpe ratio, to two places.
+
+    Rounded half-even at presentation only; JSON and CSV carry it whole.
+    """
+    if value is None:
+        return null
+    with money_context():
+        return f"{value.quantize(Decimal('0.01')):,}"
+
+
 def human(value: object, kind: ColumnKind, *, null: str = NULL_TEXT) -> str:
     """Render one value for `table` or `markdown`."""
     if value is None:
@@ -129,6 +140,8 @@ def human(value: object, kind: ColumnKind, *, null: str = NULL_TEXT) -> str:
             return rate(value)  # type: ignore[arg-type]
         case ColumnKind.RETURN:
             return render_return(value)  # type: ignore[arg-type]
+        case ColumnKind.RATIO:
+            return ratio(value)  # type: ignore[arg-type]
         case ColumnKind.BOOL:
             return "yes" if value else "no"
         case ColumnKind.INTEGER:

@@ -154,6 +154,7 @@ app.add_typer(positions.lot_app, name="lot")
 app.add_typer(reporting.policy_app, name="policy")
 app.add_typer(allocation.app, name="allocation")
 app.add_typer(reporting.benchmark_app, name="benchmark")
+app.add_typer(reporting.risk_free_app, name="risk-free")
 app.add_typer(corporate_actions.app, name="ca")
 app.add_typer(options.app, name="option")
 

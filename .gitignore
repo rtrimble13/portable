@@ -223,5 +223,7 @@ __marimo__/
 *.port
 *.port-wal
 *.port-shm
+*.bmk-wal
+*.bmk-shm
 !examples/sample.port
 /htmlcov/

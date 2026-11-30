@@ -27,12 +27,13 @@ pytestmark = pytest.mark.integration
 
 GENERATOR = ROOT / "scripts" / "build_sample_index.py"
 COMMITTED = ROOT / "examples" / "sample.bmk"
-REMEDY = "Run `make fixtures` and commit examples/sample.bmk."
+COMMITTED_RF = ROOT / "examples" / "sample_rf.bmk"
+REMEDY = "Run `make fixtures` and commit examples/sample.bmk and examples/sample_rf.bmk."
 
 
-def _build(out: Path) -> Path:
+def _build(out: Path, *flags: str) -> Path:
     completed = subprocess.run(
-        [sys.executable, str(GENERATOR), "--out", str(out), "--force"],
+        [sys.executable, str(GENERATOR), "--out", str(out), "--force", *flags],
         capture_output=True,
         encoding="utf-8",
         check=False,
@@ -83,6 +84,30 @@ def test_two_builds_are_byte_identical(tmp_path: Path) -> None:
 def test_the_committed_sample_is_what_a_fresh_build_writes(tmp_path: Path) -> None:
     fresh = _build(tmp_path / "fresh.bmk")
     assert _body(COMMITTED) == _body(fresh), REMEDY
+
+
+def test_the_committed_risk_free_index_is_what_a_fresh_build_writes(tmp_path: Path) -> None:
+    """ADR 0051: the sample's T-bill index, generated twice, and as committed."""
+    first = _build(tmp_path / "a.bmk", "--risk-free")
+    second = _build(tmp_path / "b.bmk", "--risk-free")
+    assert first.read_bytes() == second.read_bytes()
+    assert _body(COMMITTED_RF) == _body(first), REMEDY
+
+
+def test_the_risk_free_index_is_its_distributions_by_hand(tmp_path: Path) -> None:
+    """BILL closes at 100.00 every session, so a month's return is what it paid / 100.
+
+    March 2023 holds one distribution, 100 x 5.00% / 12 = 0.4167, ex 2023-03-01.
+    """
+    copy = tmp_path / "rf.bmk"
+    shutil.copyfile(COMMITTED_RF, copy)
+    levels = {
+        r["date"]: D(r["total_return_level"])
+        for r in _bmk(tmp_path, copy, "levels").ok().json()["data"]["rows"]
+    }
+    with localcontext() as ctx:
+        ctx.prec = 34
+        assert levels["2023-03-31"] / levels["2023-02-28"] - 1 == D("0.4167") / D(100)
 
 
 def test_the_sample_reads_validates_and_is_current(tmp_path: Path) -> None:

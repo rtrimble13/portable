@@ -32,6 +32,7 @@ from portable_core.services import (
     cash_flow,
     periods,
     restatement,
+    risk,
     wash_sales,
 )
 from portable_core.services import holdings as holdings_service
@@ -48,6 +49,9 @@ from portable_pt.commands._shared import dispatch, money_arg, price_line_row, re
 
 policy_app = typer.Typer(help="Return policy thresholds.", no_args_is_help=True)
 benchmark_app = typer.Typer(help="The benchmark returns are set beside.", no_args_is_help=True)
+risk_free_app = typer.Typer(
+    help="The risk-free rate a Sharpe ratio is computed over (ADR 0051).", no_args_is_help=True
+)
 
 ZERO = Decimal("0.00")
 
@@ -1895,6 +1899,85 @@ def assign_benchmark(
                 "disclosure": made.disclosure,
             },
             warnings=(made.disclosure,),
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@risk_free_app.command(name="assign")
+def assign_risk_free(
+    name: Annotated[str, typer.Argument(help="The series, as `pt benchmark import` named it.")],
+    effective_from: Annotated[str, typer.Option("--effective-from", help="Its first day.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why, as it will be disclosed.")],
+) -> None:
+    """Make an imported index the portfolio's risk-free rate from a date (ADR 0051).
+
+    The rate is a total-return index built by `bmk`, typically a T-bill fund
+    held alone, copied in with `pt benchmark import`. It is named in full
+    beside every Sharpe ratio (PORT-GIPS-F05). It needs a level on or before
+    the close before its first day. Assigning it does not make it the
+    benchmark. With no rate assigned, `pert risk` shows no Sharpe ratio.
+    """
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        first = resolve_date(effective_from, ctx, what="--effective-from")
+        with ctx.write():
+            made = risk.assign_risk_free(repos, name, effective_from=first, reason=reason)
+        return CommandResult(
+            command="risk-free assign",
+            data={
+                "series": made.series.name,
+                "effective_from": made.effective_from.isoformat(),
+                "reason": made.reason,
+            },
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@risk_free_app.command(name="show")
+def show_risk_free() -> None:
+    """The risk-free rate in effect, and its history (ADR 0051)."""
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        timeline = risk.risk_free_history(repos)
+        current = [rf for rf in timeline if rf.effective_from <= ctx.as_of]
+        return CommandResult(
+            command="risk-free show",
+            table=Table(
+                columns=(
+                    Column("effective_from", "Effective From", ColumnKind.DATE),
+                    Column("series", "Series"),
+                    Column("reason", "Reason"),
+                ),
+                rows=tuple(
+                    {
+                        "effective_from": rf.effective_from.isoformat(),
+                        "series": rf.series.name,
+                        "reason": rf.reason,
+                    }
+                    for rf in timeline
+                ),
+                title="Risk-free rate history",
+                footnotes=(
+                    ()
+                    if timeline
+                    else (
+                        "No risk-free rate is assigned, so `pert risk` shows no Sharpe "
+                        "ratio. It is never computed over an assumed 0%.",
+                    )
+                ),
+            ),
+            data={
+                "as_of": ctx.as_of.isoformat(),
+                "in_effect": current[-1].series.name if current else None,
+            },
             portfolio=ctx.portfolio_name(),
         )
 

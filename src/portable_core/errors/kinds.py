@@ -177,6 +177,19 @@ E_BENCHMARK_LEVEL_MISSING: Final = "PT-E-BENCHMARK-LEVEL-MISSING"
 #: ADR 0050, phase 3. An account's return, set beside no benchmark: a
 #: benchmark is assigned to the portfolio, not to an account.
 E_BENCHMARK_PORTFOLIO_ONLY: Final = "PT-E-BENCHMARK-PORTFOLIO-ONLY"
+#: ADR 0051. Fewer than 36 consecutive whole, measured months, so no
+#: three-year figure (PORT-GIPS-F02).
+E_RISK_TOO_FEW_MONTHS: Final = "PT-E-RISK-TOO-FEW-MONTHS"
+#: ADR 0051, PORT-GIPS-F03. A risk figure's portfolio and benchmark series
+#: read at different periodicities or over different periods.
+E_GIPS_RISK_PERIODICITY: Final = "PT-E-GIPS-RISK-PERIODICITY"
+#: ADR 0051, phase 2. A Sharpe ratio over days with no risk-free rate
+#: assigned: null, never computed over 0%.
+E_RISK_NO_RISK_FREE: Final = "PT-E-RISK-NO-RISK-FREE"
+#: ADR 0051, phase 2. A risk-free assignment that cannot be made.
+E_RISK_FREE_ASSIGNMENT: Final = "PT-E-RISK-FREE-ASSIGNMENT"
+#: ADR 0051, phase 2. Excess returns that do not vary, so no ratio is defined.
+E_RISK_SHARPE_UNDEFINED: Final = "PT-E-RISK-SHARPE-UNDEFINED"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -315,6 +328,11 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_BENCHMARK_ASSIGNMENT,
     E_BENCHMARK_LEVEL_MISSING,
     E_BENCHMARK_PORTFOLIO_ONLY,
+    E_RISK_TOO_FEW_MONTHS,
+    E_GIPS_RISK_PERIODICITY,
+    E_RISK_NO_RISK_FREE,
+    E_RISK_FREE_ASSIGNMENT,
+    E_RISK_SHARPE_UNDEFINED,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

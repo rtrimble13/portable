@@ -17,7 +17,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_pert import state
-from portable_pert.commands import mwr, periods, twr
+from portable_pert.commands import mwr, periods, risk, twr
 
 app = typer.Typer(
     name="pert",
@@ -26,7 +26,9 @@ app = typer.Typer(
         "stores.\n\n"
         "Time-weighted returns lead (PORT-GIPS-B01). Built so far: `pert twr`, "
         "`pert periods`, and `pert mwr`, the money-weighted return beside the "
-        "time-weighted. Benchmarks, risk and attribution are planned for milestone v0.2 "
+        "time-weighted, and `pert risk`, the three-year standard deviation and drawdown. "
+        "The benchmark and active return stand beside each return. Attribution is "
+        "planned for milestone v1.0 "
         "(docs/roadmap.md).\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
@@ -85,3 +87,4 @@ def main(
 app.command("twr")(twr.twr)
 app.command("periods")(periods.periods)
 app.command("mwr")(mwr.mwr)
+app.command("risk")(risk.risk)

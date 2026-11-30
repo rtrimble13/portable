@@ -47,6 +47,8 @@ class ColumnKind(StrEnum):
     INTEGER = "integer"
     BOOL = "bool"
     RETURN = "return"
+    #: A dimensionless ratio, such as a Sharpe ratio: two places (ADR 0051).
+    RATIO = "ratio"
 
 
 @dataclass(frozen=True, slots=True)

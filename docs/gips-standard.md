@@ -600,7 +600,7 @@ For a self-managed portfolio with no external manager, gross-of-fees and net-of-
 2. Annualise by ×√12.
 3. Compute the **benchmark's** σ the same way, from the same 36 months, and present both.
 4. The trigger is *monthly returns being available*, not the fund having a three-year history per se.
-**Data model** — a monthly return series must be materialised and rebuildable, not recomputed ad hoc.
+**Data model** — the monthly series is computed from the same walk every return is, as calendar-month windows of `pert twr`, not stored ([ADR 0051](adr/0051-risk-figures.md), answer 1). The provision asks for the figure from monthly returns, not for storage, and the series is a pure function of the ledger and the stored snapshots, which are already kept and checked (ADR 0024). The same inputs give the same bytes. A month counts only if it is whole and measured, and 36 must be consecutive.
 **Test** — `test_stddev_from_monthly_returns`: assert against a hand-computed 36-month series; assert a daily-based σ is *not* what is reported. `test_stddev_benchmark_same_basis`.
 
 ---

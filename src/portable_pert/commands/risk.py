@@ -1,0 +1,412 @@
+"""`pert risk` -- the three-year standard deviation, Sharpe ratio and drawdown. ADR 0051.
+
+Thin: it resolves the date, the account, the basis and the drawdown's
+periodicity, calls :func:`portable_core.services.risk.risk_report`, and lays
+the rows out. Which months count, every figure and every reason there is
+none are decided in the service.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+import typer
+
+from portable_core.disclaimer import GIPS_DISCLAIMER
+from portable_core.domain.returns import BASES, Basis
+from portable_core.errors import PortableError, UsageError
+from portable_core.formatters import Column, ColumnKind, CommandResult, Table
+from portable_core.services.risk import (
+    MONTHS,
+    Drawdown,
+    Periodicity,
+    RiskReport,
+    RiskRow,
+    Side,
+    risk_report,
+)
+from portable_pert import state
+from portable_pert.commands.twr import (
+    BASIS_LABELS,
+    ESTIMATE_HELP,
+    FLOW_TIMING,
+    estimate_limit,
+)
+
+__all__ = ["risk"]
+
+DEVIATION_NOTE = (
+    f"Standard deviation: the sample deviation (n - 1) of {MONTHS} consecutive "
+    "calendar-month time-weighted returns, annualized by sqrt(12), for the "
+    "portfolio and for the benchmark over the same months (PORT-GIPS-F01, F03). "
+    "A month counts only if it is whole and measured: the first month of a track "
+    "record is partial and never counts."
+)
+
+
+SHARPE_NOTE = (
+    "Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free "
+    "rate, over the sample deviation of those excess returns, from the same 36 "
+    "months, for the portfolio and for the benchmark against the same rate "
+    "(PORT-GIPS-F03, F05)."
+)
+
+
+def risk(
+    basis: Annotated[
+        str,
+        typer.Option(
+            "--basis",
+            help=(
+                "The basis every figure is computed at: gross_of_fees (the default, "
+                "PORT-GIPS-F04), net_of_external_costs_only, net_of_fees or "
+                "net_of_all_costs."
+            ),
+        ),
+    ] = str(Basis.GROSS_OF_FEES),
+    drawdown: Annotated[
+        str,
+        typer.Option(
+            "--drawdown",
+            help=(
+                "monthly (the default): read at month-end closes. daily: at every "
+                "day the portfolio was valued. The standard deviation is monthly "
+                "either way."
+            ),
+        ),
+    ] = str(Periodicity.MONTHLY),
+    account: Annotated[
+        str | None,
+        typer.Option("--account", "-a", help="One account. Default: the whole portfolio."),
+    ] = None,
+    estimate: Annotated[
+        str | None, typer.Option("--estimate", metavar="MAX_SHARE", help=ESTIMATE_HELP)
+    ] = None,
+) -> None:
+    """Three-year standard deviation, Sharpe ratio and maximum drawdown, beside the benchmark's.
+
+    As of each fiscal year end, and of the last month end on or before
+    --as-of, over the 36 calendar months to it. Each figure is computed the
+    same way for the portfolio and its benchmark, over the same months.
+    Where 36 consecutive whole, measured months are not available, the figure
+    is empty with its reason, never zero.
+
+    The Sharpe ratio is over the risk-free rate `pt risk-free assign` set,
+    named in full beside it. With none assigned, there is no ratio: it is
+    never computed over an assumed 0%.
+
+    Gross-of-fees by default. Maximum drawdown is also shown since inception,
+    with the peak, the trough and the recovery.
+    """
+
+    def action() -> CommandResult:
+        limit = estimate_limit(estimate)
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        target = repos.accounts.resolve(account) if account else None
+        report = risk_report(
+            repos,
+            as_of=ctx.as_of,
+            account=target,
+            staleness_days=int(ctx.config.get("staleness_tolerance_days", 5)),
+            basis=_choice(Basis, basis, "--basis", BASES),
+            drawdown=_choice(Periodicity, drawdown, "--drawdown", tuple(Periodicity)),
+            estimate=limit,
+        )
+        return _render(report, portfolio=ctx.portfolio_name())
+
+    state.dispatch(action)
+
+
+def _choice(kind: Any, text: str, flag: str, allowed: Any) -> Any:
+    try:
+        return kind(text)
+    except ValueError:
+        raise UsageError(
+            f"{flag} must be one of {', '.join(str(a) for a in allowed)}, got {text!r}",
+            value=text,
+        ) from None
+
+
+# ── JSON ─────────────────────────────────────────────────────────────────────
+
+
+def _refusal(error: PortableError | None) -> dict[str, Any] | None:
+    return error.to_dict() if error is not None else None
+
+
+def _drawdown(found: Drawdown | None) -> dict[str, Any] | None:
+    if found is None:
+        return None
+    return {
+        "depth": found.depth,
+        "peak": found.peak.isoformat() if found.peak else None,
+        "trough": found.trough.isoformat() if found.trough else None,
+        "recovery": found.recovery.isoformat() if found.recovery else None,
+        "periodicity": str(found.periodicity),
+        "points": found.points,
+    }
+
+
+def _side(side: Side) -> dict[str, Any]:
+    return {
+        "deviation": side.deviation,
+        "deviation_refusal": _refusal(side.deviation_refusal),
+        "drawdown": _drawdown(side.drawdown),
+        "drawdown_refusal": _refusal(side.drawdown_refusal),
+        "sharpe": side.sharpe,
+        "sharpe_refusal": _refusal(side.sharpe_refusal),
+    }
+
+
+def _row_data(row: RiskRow) -> dict[str, Any]:
+    return {
+        "label": row.label,
+        "as_of": row.as_of.isoformat(),
+        "is_annual_period_end": row.is_annual,
+        "from": row.first.isoformat(),
+        "months_counted": row.months_counted,
+        "is_estimated": row.is_estimated,
+        "portfolio": _side(row.portfolio),
+        "benchmark": _side(row.benchmark),
+        "disclosure": row.disclosure,
+    }
+
+
+def _data(report: RiskReport) -> dict[str, Any]:
+    since = report.since_inception
+    return {
+        "level": str(report.level),
+        "account": report.account,
+        "through": report.through.isoformat(),
+        "basis": str(report.basis),
+        "method": "twr",
+        "flow_timing": FLOW_TIMING,
+        "fiscal_year_end": str(report.fiscal_year_end),
+        "deviation": {
+            "statistic": "sample",
+            "periodicity": str(Periodicity.MONTHLY),
+            "months": MONTHS,
+            "annualized_by": "sqrt(12)",
+        },
+        "sharpe": {
+            "excess_over": "risk_free_rate",
+            "deviation_of": "excess_returns",
+            "statistic": "sample",
+            "annualized_by": "sqrt(12)",
+        },
+        "risk_free": [
+            {
+                "effective_from": rf.effective_from.isoformat(),
+                "name": rf.series.name,
+                "description": rf.series.description,
+                "source": rf.series.source,
+                "reason": rf.reason,
+            }
+            for rf in report.risk_free
+        ],
+        "risk_free_disclosures": list(report.risk_free_disclosures),
+        "drawdown_periodicity": str(report.drawdown_periodicity),
+        "rows": [_row_data(row) for row in report.rows],
+        "since_inception": (
+            None
+            if since is None
+            else {
+                "from": since.first.isoformat(),
+                "to": since.last.isoformat(),
+                "is_estimated": since.is_estimated,
+                "portfolio": _drawdown(since.portfolio),
+                "portfolio_refusal": _refusal(since.portfolio_refusal),
+                "benchmark": _drawdown(since.benchmark),
+                "benchmark_refusal": _refusal(since.benchmark_refusal),
+            }
+        ),
+        "months": [
+            {
+                "from": month.first.isoformat(),
+                "to": month.last.isoformat(),
+                "counts": month.counts,
+                "why_not": None if month.counts else month.why_not,
+                "partial": list(month.partial),
+                "return": (
+                    month.result.return_for(report.basis) if month.result is not None else None
+                ),
+                "is_estimated": month.result.is_estimated
+                if month.result is not None
+                else False,
+                "benchmark_return": (
+                    month.benchmark.value if month.benchmark is not None else None
+                ),
+            }
+            for month in report.months
+        ],
+        "benchmark_disclosures": list(report.benchmark_disclosures),
+    }
+
+
+# ── the table ────────────────────────────────────────────────────────────────
+
+
+def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
+    notes: list[str] = []
+
+    def mark(text: str) -> str:
+        notes.append(text)
+        return f" [{len(notes)}]"
+
+    rows: list[dict[str, Any]] = []
+    for row in report.rows:
+        label = row.label
+        if row.is_estimated:
+            label += mark(f"{row.label}: ESTIMATED, over at least one carried price.")
+        why = row.portfolio.deviation_refusal
+        if why is not None:
+            label += mark(f"{row.label}: {why.message}.")
+        bench = row.benchmark.deviation_refusal
+        if bench is not None and why is None and bench.code != "PT-E-BENCHMARK-PORTFOLIO-ONLY":
+            label += mark(f"{row.label}, no benchmark figure: {bench.message}.")
+        sharpe = row.portfolio.sharpe_refusal
+        if why is None and sharpe is not None and sharpe.code != "PT-E-RISK-NO-RISK-FREE":
+            label += mark(f"{row.label}, no Sharpe ratio: {sharpe.message}.")
+        if row.portfolio.drawdown is not None:
+            label += mark(f"{row.label}: {_drawdown_text(row.portfolio.drawdown)}")
+        rows.append(
+            {
+                "period": label,
+                "as_of": row.as_of,
+                "months": row.months_counted,
+                "deviation": row.portfolio.deviation,
+                "benchmark_deviation": row.benchmark.deviation,
+                "sharpe": row.portfolio.sharpe,
+                "benchmark_sharpe": row.benchmark.sharpe,
+                "drawdown": _depth(row.portfolio.drawdown),
+                "benchmark_drawdown": _depth(row.benchmark.drawdown),
+            }
+        )
+    since = report.since_inception
+    if since is not None:
+        label = "Since inception"
+        if since.portfolio_refusal is not None:
+            label += mark(f"Since inception: {since.portfolio_refusal.message}.")
+        elif since.portfolio is not None:
+            label += mark(
+                f"Since inception, {since.first.isoformat()} to {since.last.isoformat()}: "
+                f"{_drawdown_text(since.portfolio)} The standard deviation and the "
+                "Sharpe ratio are three-year figures only."
+            )
+        rows.append(
+            {
+                "period": label,
+                "as_of": since.last,
+                "months": None,
+                "deviation": None,
+                "benchmark_deviation": None,
+                "sharpe": None,
+                "benchmark_sharpe": None,
+                "drawdown": _depth(since.portfolio),
+                "benchmark_drawdown": _depth(since.benchmark),
+            }
+        )
+
+    scope = report.account or "portfolio"
+    return CommandResult(
+        command="risk",
+        table=Table(
+            columns=(
+                Column("period", "Period", ColumnKind.TEXT),
+                Column("as_of", "As of", ColumnKind.DATE),
+                Column("months", "Months", ColumnKind.INTEGER),
+                Column("deviation", "Std dev, 3 yr", ColumnKind.RATE),
+                Column("benchmark_deviation", "Benchmark std dev", ColumnKind.RATE),
+                Column("sharpe", "Sharpe", ColumnKind.RATIO),
+                Column("benchmark_sharpe", "Benchmark Sharpe", ColumnKind.RATIO),
+                Column("drawdown", "Max drawdown", ColumnKind.RATE),
+                Column("benchmark_drawdown", "Benchmark max drawdown", ColumnKind.RATE),
+            ),
+            rows=tuple(rows),
+            title=(
+                (
+                    "ESTIMATED where marked: risk figures"
+                    if _estimated(report)
+                    else "Risk figures"
+                )
+                + f", {scope}, {BASIS_LABELS[report.basis].lower()}, through "
+                f"{report.through.isoformat()}"
+            ),
+            footnotes=(
+                *_general_notes(report),
+                *(f"[{n}] {t}" for n, t in enumerate(notes, 1)),
+            ),
+        ),
+        data=_data(report),
+        warnings=tuple(row.disclosure for row in report.rows if row.disclosure),
+        as_of=report.through,
+        portfolio=portfolio,
+        disclaimer=GIPS_DISCLAIMER,
+        schema_ref="risk-1.0.json",
+        human_data=False,
+    )
+
+
+def _estimated(report: RiskReport) -> bool:
+    since = report.since_inception
+    return any(row.is_estimated for row in report.rows) or (
+        since is not None and since.is_estimated
+    )
+
+
+def _depth(found: Drawdown | None) -> Any:
+    return found.depth if found is not None else None
+
+
+def _drawdown_text(found: Drawdown) -> str:
+    if found.peak is None or found.trough is None:
+        return "no fall from a peak."
+    recovered = (
+        f"recovered {found.recovery.isoformat()}"
+        if found.recovery is not None
+        else "not recovered"
+    )
+    return (
+        f"the largest fall ran from the {found.peak.isoformat()} peak to the "
+        f"{found.trough.isoformat()} trough, {recovered}."
+    )
+
+
+def _general_notes(report: RiskReport) -> list[str]:
+    basis = BASIS_LABELS[report.basis]
+    notes = [
+        f"Every figure is computed at {basis.lower()} (PORT-GIPS-F04).",
+        DEVIATION_NOTE,
+    ]
+    if report.drawdown_periodicity is Periodicity.MONTHLY:
+        notes.append(
+            "Maximum drawdown: from month-end closes, the largest fall of the cumulative "
+            "return from a peak to a later trough, over each row's 36 months and since "
+            "inception. The benchmark's is read at the same closes."
+        )
+    else:
+        notes.append(
+            "Maximum drawdown: at every day the portfolio was valued, not every trading "
+            "day, the largest fall of the cumulative return from a peak to a later "
+            "trough. The benchmark's is read at the same days. The standard deviation "
+            "is monthly whatever --drawdown says."
+        )
+    notes.append(SHARPE_NOTE)
+    notes.extend(report.risk_free_disclosures)
+    refused = [
+        side.deviation_refusal
+        for row in report.rows
+        for side in (row.benchmark,)
+        if side.deviation_refusal is not None
+    ]
+    if any(r.code == "PT-E-BENCHMARK-PORTFOLIO-ONLY" for r in refused):
+        notes.append(
+            "No benchmark figures: a benchmark is assigned to the portfolio, not to an account."
+        )
+    notes.extend(row.disclosure for row in report.rows if row.disclosure)
+    notes.extend(report.benchmark_disclosures)
+    notes.append(
+        "Every month's return, and why each month did or did not count, is in --format json."
+    )
+    return notes

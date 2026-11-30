@@ -203,10 +203,7 @@ Then:
    - It is solved for ln(1 + R) by Newton guarded by bisection.
    - It is returned only when the rate is provably the only one.
      `PORT-GIPS-C04`'s refusal on more than one sign change, which would
-     refuse nearly every real portfolio, is replaced by that proof. It replaces
-   `PORT-GIPS-C04`'s refusal on more than one sign change with a proof that
-   the rate found is the only one, since the sign-change rule would refuse
-   nearly every real portfolio.
+     refuse nearly every real portfolio, is replaced by that proof.
 8. **Policy allocation and drift** (issue 61) — an asset class on every
    instrument, an effective-dated target, and target against actual with
    bands. Proposes no trades. *Done*: `pt allocation`, in
@@ -226,6 +223,17 @@ Then:
     computed identically for the benchmark from the same months
     (`PORT-GIPS-F01`–`F03`), Sharpe, and drawdown. Sortino, information ratio,
     Treynor, Jensen's alpha, beta and M² wait until something needs them.
+    *Done*: `pert risk`, in [ADR 0051](adr/0051-risk-figures.md):
+    - the sample deviation of 36 consecutive whole, measured calendar months,
+      for the portfolio and its benchmark over the same months, or null with
+      its reason and the `F02` disclosure;
+    - the Sharpe ratio over a risk-free index built by `bmk` from a T-bill
+      fund and assigned with `pt risk-free assign`, named in full (`F05`),
+      and never computed over 0%;
+    - maximum drawdown, monthly or daily, with its peak, trough and recovery.
+
+    Gross-of-fees by default (`F04`). The monthly series is computed from
+    the walk, not stored.
 11. **A one-page summary** (issue 11) — period returns beside the benchmark,
     the risk figures, allocation, and the §9.3 disclaimer. The owner is the
     only reader, so there is no generated disclosure block.

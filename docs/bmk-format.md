@@ -162,6 +162,7 @@ reaches the warehouse, and exits 1 if one fails.
 | Total return over 18 months, six dividends each | AAPL alone; XOM alone | the `duk ph` closes and `duk ca` dividends, compounded by hand | within 1e-32 |
 | The same, against fafnir's adjusted series | AAPL alone; XOM alone | `duk ph --adj` | −1.3 and +0.9 bp |
 | A cap-weighted index holding an ETF, or a secondary share class | AAPL with SPY; AAPL with GOOG | none: `duk mc` has no cap | refused, `PT-E-INDEX-CAP-MISSING`, naming it |
+| A T-bill fund's total return, 17 monthly distributions (2026-11-30, ADR 0051) | BIL alone | the `duk ph` closes and `duk ca` distributions, compounded by hand | within 1e-32 |
 
 **The adjusted series is a different convention, not a missing dividend.**
 `duk ph --adj` compounds `close ÷ (previous close − dividend)` on an
@@ -214,3 +215,36 @@ pert periods
   - each change is disclosed for as long as `PORT-GIPS-G04` requires.
 
 Long-short factor portfolios are built as two long-only legs (answer 7).
+
+## As a portfolio's risk-free rate
+
+ADR 0051. A Sharpe ratio is computed over a risk-free rate, and `bmk` builds
+one as it builds a benchmark: a T-bill fund held alone, never rebalanced,
+every monthly distribution reinvested. fafnir holds BIL from 2007 and SGOV
+from 2020. A fund's return is net of its expenses, about 0.14% a year for
+BIL, so the rate is understated by that much, and the report says so.
+
+```bash
+bmk init rf.bmk --name "US T-bills, 1-3 month (BIL), total return" \
+    --description "SPDR Bloomberg 1-3 Month T-Bill ETF, every distribution reinvested" \
+    --base-date 2020-12-31
+export PORTABLE_BMK=rf.bmk PORTABLE_SOURCE=fafnir
+bmk --as-of 2020-12-31 security add BIL
+bmk methodology set --weighting custom --rebalance never --effective-from 2020-12-31
+bmk reconstitute BIL=1 --effective-date 2020-12-31
+bmk refresh --through 2025-12-31
+bmk schedule propose
+bmk schedule accept
+bmk build
+pt benchmark import rf.bmk --yes
+pt risk-free assign "US T-bills, 1-3 month (BIL), total return" \
+    --effective-from 2021-01-04 --reason "The cash alternative" --yes
+pert risk
+```
+
+Assigning it as the risk-free rate does not make it the benchmark. With no
+rate assigned, `pert risk` shows no Sharpe ratio, and says why.
+
+`examples/sample_rf.bmk` is the sample's: a fictional T-bill fund on a
+fictional weekday calendar, closing at 100.00 and paying a twelfth of a yearly
+rate each month. `examples/sample.port` assigns it from inception.

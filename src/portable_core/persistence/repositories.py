@@ -2588,6 +2588,29 @@ class BenchmarkRepository(_Repository):
             )
         ]
 
+    def assign_risk_free(self, benchmark_id: int, effective_from: date, *, reason: str) -> int:
+        """Make *benchmark_id*'s levels the risk-free rate from *effective_from* (ADR 0051)."""
+        cursor = self.con.execute(
+            "INSERT INTO risk_free_assignment (benchmark_id, effective_from, reason, "
+            "created_at) VALUES (?, ?, ?, ?)",
+            (benchmark_id, effective_from.isoformat(), reason, self.clock.stamp()),
+        )
+        return int(cursor.lastrowid or 0)
+
+    def risk_free_assignments(self) -> list[tuple[date, Benchmark, str]]:
+        """Every risk-free assignment: its date, the series and the reason, by date."""
+        return [
+            (
+                date.fromisoformat(r["effective_from"]),
+                mappers.to_benchmark(r),
+                str(r["reason"]),
+            )
+            for r in self.con.execute(
+                "SELECT rf.effective_from, rf.reason, b.* FROM risk_free_assignment rf "
+                "JOIN benchmark b USING (benchmark_id) ORDER BY rf.effective_from"
+            )
+        ]
+
     def assignments(self) -> list[tuple[date, Benchmark, str, str]]:
         """Every assignment: its date, the benchmark, the change type and reason, by date."""
         return [
@@ -2815,6 +2838,8 @@ class Repositories:
         "benchmark_composition",
         "benchmark_level_restatement",
         "portfolio_benchmark",
+        # ADR 0051: which index is the risk-free rate.
+        "risk_free_assignment",
         "return_policy",
         "allocation_policy",
         "allocation_target",
