@@ -264,6 +264,25 @@ benchmark.
 - **The months.** `months` holds every calendar month's return at the basis,
   the benchmark's, whether it counted, and why not.
 
+`pert summary` (`summary-1.0`, ADR 0052) is one page for the portfolio.
+
+- **Each section is its command's object.** `returns` holds `periods-2.0`
+  rows, `risk` is `risk-1.0`'s data, `allocation`'s classes are
+  `allocation-drift-1.0` rows, and `money_weighted` holds `mwr-1.0`'s two
+  values over the same days.
+- **A section or its refusal.** `risk`, `allocation` and `money_weighted`
+  are each null exactly when their `*_refusal` says why. The schema
+  enforces the pairing. Only the returns section refuses the whole page.
+- **`valuation`** holds the level-5 share at the latest fiscal year end and
+  at `--as-of`: zero is `"0"`, and null only beside its refusal
+  (`PORT-GIPS-H05`).
+- **`supplemental`** holds only returns marked supplemental
+  (`PORT-GIPS-H08`).
+- **`notes`** is every note on the page, each once.
+- **`csv` is refused:** the page is several tables. In `table` and
+  `markdown` the sections are titled tables in order, with the notes and the
+  disclaimer once.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

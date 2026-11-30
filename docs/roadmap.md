@@ -236,7 +236,13 @@ Then:
     the walk, not stored.
 11. **A one-page summary** (issue 11) — period returns beside the benchmark,
     the risk figures, allocation, and the §9.3 disclaimer. The owner is the
-    only reader, so there is no generated disclosure block.
+    only reader, so there is no generated disclosure block. *Done*:
+    `pert summary`, in [ADR 0052](adr/0052-one-page-summary.md): returns
+    beside the benchmark and the active return, risk, allocation, the
+    level-5 share even at 0%, the money-weighted return in addition, and a
+    supplemental section. Each section is what its own command gives on the
+    same date; one that cannot be computed keeps its place with its reason,
+    and each note is printed once.
 12. **After-tax performance** (issue 10, P2) — following the **USIPC After-Tax
     Performance Standards**, not GIPS, which removed after-tax at the 2010
     edition. Always supplemental information.

@@ -1,0 +1,5102 @@
+{
+  "$schema": "summary-1.0.json",
+  "as_of": "2025-12-31",
+  "command": "summary",
+  "data": {
+    "allocation": {
+      "as_of": "2025-12-31",
+      "classes": [
+        {
+          "asset_class": "cash",
+          "band": "0.03",
+          "difference": "0.0367063318288099483908085226907217",
+          "status": "above",
+          "target": "0.35",
+          "value": "316976.03",
+          "weight": "0.3867063318288099483908085226907217"
+        },
+        {
+          "asset_class": "us_equity",
+          "band": "0.05",
+          "difference": "0.0024895273043306783875117544130037",
+          "status": "inside",
+          "target": "0.55",
+          "value": "452865.45",
+          "weight": "0.5524895273043306783875117544130037"
+        },
+        {
+          "asset_class": "us_treasury",
+          "band": "0.05",
+          "difference": "-0.03919585913314062677832027710372532",
+          "status": "inside",
+          "target": "0.10",
+          "value": "49840.03",
+          "weight": "0.06080414086685937322167972289627468"
+        }
+      ],
+      "is_estimated": false,
+      "policy_effective_from": "2021-01-04",
+      "total_market_value": "819681.51",
+      "unclassified": []
+    },
+    "allocation_refusal": null,
+    "as_of": "2025-12-31",
+    "level": "portfolio",
+    "money_weighted": {
+      "basis": "net_of_fees",
+      "from": "2021-01-04",
+      "is_annualized": true,
+      "is_since_inception": true,
+      "mwr": {
+        "basis": "net_of_fees",
+        "is_annualized": true,
+        "is_estimated": false,
+        "is_supplemental": false,
+        "method": "mwr",
+        "period_days": 1823,
+        "period_end": "2025-12-31",
+        "period_start": "2021-01-03",
+        "value": "0.072172670695145262465257898865467"
+      },
+      "to": "2025-12-31",
+      "twr": {
+        "basis": "net_of_fees",
+        "is_annualized": true,
+        "is_estimated": false,
+        "is_supplemental": false,
+        "method": "twr",
+        "period_days": 1823,
+        "period_end": "2025-12-31",
+        "period_start": "2021-01-03",
+        "value": "0.067796155955219538860245349771737"
+      }
+    },
+    "money_weighted_refusal": null,
+    "notes": [
+      "Time-weighted, from daily sub-periods linked geometrically, with Modified Dietz across unpriced days within a month. Inflows count from the start of their day and outflows from its end.",
+      "A period under a year is cumulative and never annualized (PORT-GIPS-B07). A year is counted by anniversary.",
+      "Transaction costs and fund expenses inside NAV are deducted at every basis; net-of-fees deducts custody and other internal management costs; gross-of-fees adds back external management fees too. Other administrative costs reduce only the supplemental net-of-all-costs figure.",
+      "Margin interest is a financing cost, deducted at every basis.",
+      "Active return is the portfolio's return less the benchmark's, arithmetic, at each basis. Annualized, it is the difference of the two annualized returns. The benchmark is an index: theoretical, set beside the portfolio's returns and never linked onto them.",
+      "Before 2025-01-03, no benchmark was assigned, and those days are set beside Cash (0%), a return of exactly zero, not a market's (ADR 0030).",
+      "Example cap-weighted five, quarterly: A generated demonstration index: five fictional stocks, cap-weighted, rebalanced quarterly, with a split, quarterly dividends, a free float and a reconstitution. A custom index built by `bmk`, cap-weighted, quarterly, total return with every dividend reinvested at its ex-date close.",
+      "Example cap-weighted five, quarterly is gross of withholding taxes.",
+      "Benchmark changed on 2025-01-03 from Cash (0%) to Example cap-weighted five, quarterly (prospective): The sample's equity index, from its first return.",
+      "Each row's disclosures -- large flows, estimated and stale prices, level-5 value, the benchmark's levels -- are in --format json.",
+      "[1] 5 years: the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.",
+      "[2] 10 years: the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04.",
+      "[3] 2021 is partial: it starts at inception, 2021-01-04 to 2021-12-31, of 2021-01-01 to 2021-12-31 (PORT-GIPS-H02).",
+      "Every figure is computed at gross-of-fees (PORT-GIPS-F04).",
+      "Standard deviation: the sample deviation (n - 1) of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12), for the portfolio and for the benchmark over the same months (PORT-GIPS-F01, F03). A month counts only if it is whole and measured: the first month of a track record is partial and never counts.",
+      "Maximum drawdown: from month-end closes, the largest fall of the cumulative return from a peak to a later trough, over each row's 36 months and since inception. The benchmark's is read at the same closes.",
+      "Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free rate, over the sample deviation of those excess returns, from the same 36 months, for the portfolio and for the benchmark against the same rate (PORT-GIPS-F03, F05).",
+      "Risk-free rate from 2021-01-04: Example T-bills (BILL), total return: A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested. A total-return index built by `bmk`, every distribution reinvested. A fund's return is net of its expenses, so the rate is understated by them and every Sharpe ratio over it overstated. Levels from bmk:e2d6794668d850bb6991330bfb3d75c81e3a5d9501641dd4c6442ad06a0dc796. Assigned: T-bills: what holding nothing at risk would have earned.",
+      "The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
+      "Every month's return, and why each month did or did not count, is in --format json.",
+      "[1] 2021: 11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
+      "[2] 2022: 23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
+      "[3] 2023: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
+      "[4] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.",
+      "[5] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.",
+      "[6] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.",
+      "Outside its band: cash.",
+      "Level 5: valued on unobservable inputs, or at zero for want of a market price (ADR 0028). Shown even at 0%, which is information, where a missing row is not (PORT-GIPS-H05).",
+      "Money-weighted: the one rate at which the money paid in, compounded to the end, comes to what was taken out and what is left. It counts when the deposits and withdrawals were made, so it is the owner's own result. The time-weighted return removes that timing and measures the investments. Neither replaces the other, and the money-weighted return is never shown alone (PORT-GIPS-C01).",
+      "Inflows count from the start of their day and outflows from its end, for both. A year is counted by anniversary.",
+      "Since inception: the track record begins on 2021-01-04.",
+      "Annualized over 4 year(s) and 362 day(s).",
+      "9 external flow(s). The rate is the only one: compounded at it, the money paid in never fell below what was taken out before the end (ADR 0046 §3). Lowest, net-of-fees, at the end of 2021-01-03.",
+      "The time-weighted return bridges unpriced days in 65 sub-period(s) by Modified Dietz, within a month and with no large flow inside.",
+      "Supplemental information (PORT-GIPS-H08): net of all costs deducts every cost, administrative ones included. It is not one of the return bases GIPS recognises, and is kept apart from them."
+    ],
+    "returns": {
+      "account": null,
+      "basis": "net_of_fees",
+      "benchmark_disclosures": [
+        "Before 2025-01-03, no benchmark was assigned, and those days are set beside Cash (0%), a return of exactly zero, not a market's (ADR 0030).",
+        "Example cap-weighted five, quarterly: A generated demonstration index: five fictional stocks, cap-weighted, rebalanced quarterly, with a split, quarterly dividends, a free float and a reconstitution. A custom index built by `bmk`, cap-weighted, quarterly, total return with every dividend reinvested at its ex-date close.",
+        "Example cap-weighted five, quarterly is gross of withholding taxes.",
+        "Benchmark changed on 2025-01-03 from Cash (0%) to Example cap-weighted five, quarterly (prospective): The sample's equity index, from its first return."
+      ],
+      "fiscal_year_end": "12-31",
+      "fiscal_years": [
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": null,
+            "label": "Cash (0%)",
+            "not_annualized": {
+              "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+              "context": {
+                "after": "2021-01-03",
+                "requirement": "PORT-GIPS-B07",
+                "through": "2021-12-31"
+              },
+              "exit_code": 4,
+              "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+              "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+            },
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 362,
+              "period_end": "2021-12-31",
+              "period_start": "2021-01-03",
+              "value": "0"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2021-01-04",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2021-12-31"
+              }
+            ]
+          },
+          "days": 362,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [
+              "2021-01-04"
+            ],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2021-01-30",
+              "2021-01-31",
+              "2021-02-01",
+              "2021-02-02",
+              "2021-02-03",
+              "2021-02-27",
+              "2021-02-28",
+              "2021-03-01",
+              "2021-03-02",
+              "2021-03-03",
+              "2021-04-01",
+              "2021-04-02",
+              "2021-04-03",
+              "2021-04-04",
+              "2021-04-05",
+              "2021-05-01",
+              "2021-05-02",
+              "2021-05-03",
+              "2021-05-04",
+              "2021-05-05",
+              "2021-05-29",
+              "2021-05-30",
+              "2021-05-31",
+              "2021-06-01",
+              "2021-06-02",
+              "2021-07-01",
+              "2021-07-02",
+              "2021-07-03",
+              "2021-07-04",
+              "2021-07-05",
+              "2021-07-31",
+              "2021-08-01",
+              "2021-08-02",
+              "2021-08-03",
+              "2021-08-04",
+              "2021-09-01",
+              "2021-09-02",
+              "2021-09-03",
+              "2021-09-04",
+              "2021-09-05",
+              "2021-10-01",
+              "2021-10-02",
+              "2021-10-03",
+              "2021-10-04",
+              "2021-10-05",
+              "2021-10-30",
+              "2021-10-31",
+              "2021-11-01",
+              "2021-11-02",
+              "2021-11-03",
+              "2021-12-01",
+              "2021-12-02",
+              "2021-12-03",
+              "2021-12-04",
+              "2021-12-05"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2021-12-31",
+          "ending_value": "542423.11",
+          "estimate": null,
+          "kind": "fiscal_year",
+          "label": "2021",
+          "partial": [
+            "inception"
+          ],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2021-01-01",
+            "to": "2021-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "annualized": null,
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2021-01-03",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2021-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "annualized": null,
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2021-01-03",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2021-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "annualized": null,
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2021-01-03",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2021-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "annualized": null,
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 362,
+                "period_end": "2021-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.154091723404255319148936170212768"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2021-01-03",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2021-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2021-01-03 to 2021-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            }
+          ],
+          "start": "2021-01-04",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "0"
+            },
+            "label": "Cash (0%)",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2022-12-31",
+              "period_start": "2021-12-31",
+              "value": "0"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2022-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2022-12-31"
+              }
+            ]
+          },
+          "days": 365,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2022-01-01",
+              "2022-01-02",
+              "2022-01-03",
+              "2022-01-04",
+              "2022-01-05",
+              "2022-01-15",
+              "2022-01-16",
+              "2022-01-17",
+              "2022-01-18",
+              "2022-01-19",
+              "2022-02-01",
+              "2022-02-02",
+              "2022-02-03",
+              "2022-02-04",
+              "2022-02-05",
+              "2022-03-01",
+              "2022-03-02",
+              "2022-03-03",
+              "2022-03-04",
+              "2022-03-05",
+              "2022-04-01",
+              "2022-04-02",
+              "2022-04-03",
+              "2022-04-04",
+              "2022-04-05",
+              "2022-04-30",
+              "2022-05-01",
+              "2022-05-02",
+              "2022-05-03",
+              "2022-05-04",
+              "2022-06-01",
+              "2022-06-02",
+              "2022-06-03",
+              "2022-06-04",
+              "2022-06-05",
+              "2022-07-01",
+              "2022-07-02",
+              "2022-07-03",
+              "2022-07-04",
+              "2022-07-05",
+              "2022-07-30",
+              "2022-07-31",
+              "2022-08-01",
+              "2022-08-02",
+              "2022-08-03",
+              "2022-09-01",
+              "2022-09-02",
+              "2022-09-03",
+              "2022-09-04",
+              "2022-09-05",
+              "2022-10-01",
+              "2022-10-02",
+              "2022-10-03",
+              "2022-10-04",
+              "2022-10-05",
+              "2022-11-01",
+              "2022-11-02",
+              "2022-11-03",
+              "2022-11-04",
+              "2022-11-05",
+              "2022-12-01",
+              "2022-12-02",
+              "2022-12-03",
+              "2022-12-04",
+              "2022-12-05",
+              "2022-12-31"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2022-12-31",
+          "ending_value": "481467.26",
+          "estimate": null,
+          "kind": "fiscal_year",
+          "label": "2022",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2022-01-01",
+            "to": "2022-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1235638707839162210800664742262954"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2022-12-31",
+                "period_start": "2021-12-31",
+                "value": "-0.1237687775570207246299977617905847"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2022-01-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0"
+            },
+            "label": "Cash (0%)",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2023-12-31",
+              "period_start": "2022-12-31",
+              "value": "0"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2023-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2023-12-31"
+              }
+            ]
+          },
+          "days": 365,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [
+              "2023-03-01"
+            ],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2023-01-01",
+              "2023-01-02",
+              "2023-01-03",
+              "2023-01-04",
+              "2023-01-14",
+              "2023-01-15",
+              "2023-01-16",
+              "2023-01-17",
+              "2023-01-18",
+              "2023-02-01",
+              "2023-02-02",
+              "2023-02-03",
+              "2023-02-04",
+              "2023-02-05",
+              "2023-03-02",
+              "2023-03-03",
+              "2023-03-04",
+              "2023-03-05",
+              "2023-03-06",
+              "2023-04-01",
+              "2023-04-02",
+              "2023-04-03",
+              "2023-04-04",
+              "2023-04-05",
+              "2023-04-29",
+              "2023-04-30",
+              "2023-05-01",
+              "2023-05-02",
+              "2023-05-03",
+              "2023-06-01",
+              "2023-06-02",
+              "2023-06-03",
+              "2023-06-04",
+              "2023-06-05",
+              "2023-06-16",
+              "2023-06-17",
+              "2023-06-18",
+              "2023-06-19",
+              "2023-06-20",
+              "2023-07-01",
+              "2023-07-02",
+              "2023-07-03",
+              "2023-07-04",
+              "2023-07-05",
+              "2023-08-01",
+              "2023-08-02",
+              "2023-08-03",
+              "2023-08-04",
+              "2023-08-05",
+              "2023-09-01",
+              "2023-09-02",
+              "2023-09-03",
+              "2023-09-04",
+              "2023-09-05",
+              "2023-09-30",
+              "2023-10-01",
+              "2023-10-02",
+              "2023-10-03",
+              "2023-10-04",
+              "2023-11-01",
+              "2023-11-02",
+              "2023-11-03",
+              "2023-11-04",
+              "2023-11-05",
+              "2023-12-01",
+              "2023-12-02",
+              "2023-12-03",
+              "2023-12-04",
+              "2023-12-05",
+              "2023-12-30",
+              "2023-12-31"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2023-12-31",
+          "ending_value": "702373.63",
+          "estimate": null,
+          "kind": "fiscal_year",
+          "label": "2023",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2023-01-01",
+            "to": "2023-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2023-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.161335166791142328975878086711903"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2023-01-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0"
+            },
+            "label": "Cash (0%)",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 366,
+              "period_end": "2024-12-31",
+              "period_start": "2023-12-31",
+              "value": "0"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2024-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2024-12-31"
+              }
+            ]
+          },
+          "days": 366,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2024-01-01",
+              "2024-01-02",
+              "2024-01-03",
+              "2024-01-13",
+              "2024-01-14",
+              "2024-01-15",
+              "2024-01-16",
+              "2024-01-17",
+              "2024-02-01",
+              "2024-02-02",
+              "2024-02-03",
+              "2024-02-04",
+              "2024-02-05",
+              "2024-03-01",
+              "2024-03-02",
+              "2024-03-03",
+              "2024-03-04",
+              "2024-03-05",
+              "2024-03-29",
+              "2024-03-30",
+              "2024-03-31",
+              "2024-04-02",
+              "2024-04-03",
+              "2024-04-04",
+              "2024-04-05",
+              "2024-04-06",
+              "2024-05-01",
+              "2024-05-02",
+              "2024-05-03",
+              "2024-05-04",
+              "2024-05-05",
+              "2024-06-01",
+              "2024-06-02",
+              "2024-06-03",
+              "2024-06-04",
+              "2024-06-05",
+              "2024-06-29",
+              "2024-06-30",
+              "2024-07-01",
+              "2024-07-02",
+              "2024-07-03",
+              "2024-08-01",
+              "2024-08-02",
+              "2024-08-03",
+              "2024-08-04",
+              "2024-08-05",
+              "2024-08-31",
+              "2024-09-01",
+              "2024-09-02",
+              "2024-09-04",
+              "2024-09-05",
+              "2024-09-06",
+              "2024-09-07",
+              "2024-09-08",
+              "2024-10-01",
+              "2024-10-02",
+              "2024-10-03",
+              "2024-10-04",
+              "2024-10-05",
+              "2024-11-01",
+              "2024-11-02",
+              "2024-11-03",
+              "2024-11-04",
+              "2024-11-05",
+              "2024-11-30",
+              "2024-12-01",
+              "2024-12-02",
+              "2024-12-03",
+              "2024-12-04"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2024-12-31",
+          "ending_value": "825537.16",
+          "estimate": null,
+          "kind": "fiscal_year",
+          "label": "2024",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2024-01-01",
+            "to": "2024-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 366,
+                "period_end": "2024-12-31",
+                "period_start": "2023-12-31",
+                "value": "0.163791420280121830204456834408134"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2024-01-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "label": "Cash (0%) then Example cap-weighted five, quarterly",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2025-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2025-01-02"
+              },
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-01-03",
+                "is_default": false,
+                "return": "0.143642698397415862254566074603509",
+                "start_level": {
+                  "date": "2025-01-02",
+                  "level": "1000"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 365,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": true,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2025-01-01",
+              "2025-01-02",
+              "2025-01-03",
+              "2025-01-04",
+              "2025-01-05",
+              "2025-01-16",
+              "2025-01-17",
+              "2025-01-18",
+              "2025-01-19",
+              "2025-01-20",
+              "2025-02-01",
+              "2025-02-02",
+              "2025-02-03",
+              "2025-02-04",
+              "2025-02-05",
+              "2025-03-01",
+              "2025-03-02",
+              "2025-03-03",
+              "2025-03-04",
+              "2025-03-05",
+              "2025-04-01",
+              "2025-04-02",
+              "2025-04-03",
+              "2025-04-04",
+              "2025-04-05",
+              "2025-05-01",
+              "2025-05-02",
+              "2025-05-03",
+              "2025-05-04",
+              "2025-05-05",
+              "2025-05-31",
+              "2025-06-01",
+              "2025-06-02",
+              "2025-06-03",
+              "2025-06-04",
+              "2025-07-01",
+              "2025-07-02",
+              "2025-07-03",
+              "2025-07-04",
+              "2025-07-05",
+              "2025-08-01",
+              "2025-08-02",
+              "2025-08-03",
+              "2025-08-04",
+              "2025-08-05",
+              "2025-08-30",
+              "2025-08-31",
+              "2025-09-01",
+              "2025-09-02",
+              "2025-09-03",
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "fiscal_year",
+          "label": "2025",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2025-01-01",
+          "years": null
+        }
+      ],
+      "flow_timing": "inflows at the start of the day, outflows at the end",
+      "level": "portfolio",
+      "method": "twr",
+      "summary": [
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": null,
+            "label": "Example cap-weighted five, quarterly",
+            "not_annualized": {
+              "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+              "context": {
+                "after": "2025-11-30",
+                "requirement": "PORT-GIPS-B07",
+                "through": "2025-12-31"
+              },
+              "exit_code": 4,
+              "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+              "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+            },
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 31,
+              "period_end": "2025-12-31",
+              "period_start": "2025-11-30",
+              "value": "0.002174325500575138846263981563513"
+            },
+            "segments": [
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-12-01",
+                "is_default": false,
+                "return": "0.002174325500575138846263981563513",
+                "start_level": {
+                  "date": "2025-11-28",
+                  "level": "1141.161441973859004013596921658617"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 31,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "month_to_date",
+          "label": "Month to date",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2025-12-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.004391426160360285514028914678830"
+              },
+              "annualized": null,
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.006565751660935424360292896242343"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-11-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.004391426160360285514028914678830"
+              },
+              "annualized": null,
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.006565751660935424360292896242343"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-11-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.004391426160360285514028914678830"
+              },
+              "annualized": null,
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.006565751660935424360292896242343"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-11-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.004391426160360285514028914678830"
+              },
+              "annualized": null,
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 31,
+                "period_end": "2025-12-31",
+                "period_start": "2025-11-30",
+                "value": "0.006565751660935424360292896242343"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-11-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-11-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            }
+          ],
+          "start": "2025-12-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": null,
+            "label": "Example cap-weighted five, quarterly",
+            "not_annualized": {
+              "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+              "context": {
+                "after": "2025-09-30",
+                "requirement": "PORT-GIPS-B07",
+                "through": "2025-12-31"
+              },
+              "exit_code": 4,
+              "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+              "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+            },
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 92,
+              "period_end": "2025-12-31",
+              "period_start": "2025-09-30",
+              "value": "0.032824877343619533258177099040686"
+            },
+            "segments": [
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-10-01",
+                "is_default": false,
+                "return": "0.032824877343619533258177099040686",
+                "start_level": {
+                  "date": "2025-09-30",
+                  "level": "1107.295848003598561447946344133158"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 92,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": false,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "quarter_to_date",
+          "label": "Quarter to date",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2025-10-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "-0.014345274432638025298822372174823"
+              },
+              "annualized": null,
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "0.018479602910981507959354726865863"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-09-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "-0.014345274432638025298822372174823"
+              },
+              "annualized": null,
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "0.018479602910981507959354726865863"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-09-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "-0.014345274432638025298822372174823"
+              },
+              "annualized": null,
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "0.018479602910981507959354726865863"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-09-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            },
+            {
+              "active_annualized": null,
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "-0.014345274432638025298822372174823"
+              },
+              "annualized": null,
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 92,
+                "period_end": "2025-12-31",
+                "period_start": "2025-09-30",
+                "value": "0.018479602910981507959354726865863"
+              },
+              "not_annualized": {
+                "code": "PT-E-GIPS-ANNUALIZE-SUB-YEAR",
+                "context": {
+                  "after": "2025-09-30",
+                  "requirement": "PORT-GIPS-B07",
+                  "through": "2025-12-31"
+                },
+                "exit_code": 4,
+                "message": "cannot annualize the return from 2025-09-30 to 2025-12-31: the period is shorter than a year",
+                "remedy": "Present the cumulative return for the period instead. Annualizing a sub-year return is prohibited outright, not merely discouraged."
+              }
+            }
+          ],
+          "start": "2025-10-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "label": "Cash (0%) then Example cap-weighted five, quarterly",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2025-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2025-01-02"
+              },
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-01-03",
+                "is_default": false,
+                "return": "0.143642698397415862254566074603509",
+                "start_level": {
+                  "date": "2025-01-02",
+                  "level": "1000"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 365,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": true,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2025-01-01",
+              "2025-01-02",
+              "2025-01-03",
+              "2025-01-04",
+              "2025-01-05",
+              "2025-01-16",
+              "2025-01-17",
+              "2025-01-18",
+              "2025-01-19",
+              "2025-01-20",
+              "2025-02-01",
+              "2025-02-02",
+              "2025-02-03",
+              "2025-02-04",
+              "2025-02-05",
+              "2025-03-01",
+              "2025-03-02",
+              "2025-03-03",
+              "2025-03-04",
+              "2025-03-05",
+              "2025-04-01",
+              "2025-04-02",
+              "2025-04-03",
+              "2025-04-04",
+              "2025-04-05",
+              "2025-05-01",
+              "2025-05-02",
+              "2025-05-03",
+              "2025-05-04",
+              "2025-05-05",
+              "2025-05-31",
+              "2025-06-01",
+              "2025-06-02",
+              "2025-06-03",
+              "2025-06-04",
+              "2025-07-01",
+              "2025-07-02",
+              "2025-07-03",
+              "2025-07-04",
+              "2025-07-05",
+              "2025-08-01",
+              "2025-08-02",
+              "2025-08-03",
+              "2025-08-04",
+              "2025-08-05",
+              "2025-08-30",
+              "2025-08-31",
+              "2025-09-01",
+              "2025-09-02",
+              "2025-09-03",
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "year_to_date",
+          "label": "Year to date",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2025-01-01",
+          "years": null
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "label": "Cash (0%) then Example cap-weighted five, quarterly",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2025-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2025-01-02"
+              },
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-01-03",
+                "is_default": false,
+                "return": "0.143642698397415862254566074603509",
+                "start_level": {
+                  "date": "2025-01-02",
+                  "level": "1000"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 365,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": true,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2025-01-01",
+              "2025-01-02",
+              "2025-01-03",
+              "2025-01-04",
+              "2025-01-05",
+              "2025-01-16",
+              "2025-01-17",
+              "2025-01-18",
+              "2025-01-19",
+              "2025-01-20",
+              "2025-02-01",
+              "2025-02-02",
+              "2025-02-03",
+              "2025-02-04",
+              "2025-02-05",
+              "2025-03-01",
+              "2025-03-02",
+              "2025-03-03",
+              "2025-03-04",
+              "2025-03-05",
+              "2025-04-01",
+              "2025-04-02",
+              "2025-04-03",
+              "2025-04-04",
+              "2025-04-05",
+              "2025-05-01",
+              "2025-05-02",
+              "2025-05-03",
+              "2025-05-04",
+              "2025-05-05",
+              "2025-05-31",
+              "2025-06-01",
+              "2025-06-02",
+              "2025-06-03",
+              "2025-06-04",
+              "2025-07-01",
+              "2025-07-02",
+              "2025-07-03",
+              "2025-07-04",
+              "2025-07-05",
+              "2025-08-01",
+              "2025-08-02",
+              "2025-08-03",
+              "2025-08-04",
+              "2025-08-05",
+              "2025-08-30",
+              "2025-08-31",
+              "2025-09-01",
+              "2025-09-02",
+              "2025-09-03",
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "trailing",
+          "label": "1 year",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "-0.128526318880362680515363304455829"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.015116379517053181739202770147680"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2025-01-01",
+          "years": 1
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.045755411274322799890617449442199"
+            },
+            "label": "Cash (0%) then Example cap-weighted five, quarterly",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 1096,
+              "period_end": "2025-12-31",
+              "period_start": "2022-12-31",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2023-01-01",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2025-01-02"
+              },
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-01-03",
+                "is_default": false,
+                "return": "0.143642698397415862254566074603509",
+                "start_level": {
+                  "date": "2025-01-02",
+                  "level": "1000"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 1096,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [
+              "2023-03-01"
+            ],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": true,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2023-01-01",
+              "2023-01-02",
+              "2023-01-03",
+              "2023-01-04",
+              "2023-01-14",
+              "2023-01-15",
+              "2023-01-16",
+              "2023-01-17",
+              "2023-01-18",
+              "2023-02-01",
+              "2023-02-02",
+              "2023-02-03",
+              "2023-02-04",
+              "2023-02-05",
+              "2023-03-02",
+              "2023-03-03",
+              "2023-03-04",
+              "2023-03-05",
+              "2023-03-06",
+              "2023-04-01",
+              "2023-04-02",
+              "2023-04-03",
+              "2023-04-04",
+              "2023-04-05",
+              "2023-04-29",
+              "2023-04-30",
+              "2023-05-01",
+              "2023-05-02",
+              "2023-05-03",
+              "2023-06-01",
+              "2023-06-02",
+              "2023-06-03",
+              "2023-06-04",
+              "2023-06-05",
+              "2023-06-16",
+              "2023-06-17",
+              "2023-06-18",
+              "2023-06-19",
+              "2023-06-20",
+              "2023-07-01",
+              "2023-07-02",
+              "2023-07-03",
+              "2023-07-04",
+              "2023-07-05",
+              "2023-08-01",
+              "2023-08-02",
+              "2023-08-03",
+              "2023-08-04",
+              "2023-08-05",
+              "2023-09-01",
+              "2023-09-02",
+              "2023-09-03",
+              "2023-09-04",
+              "2023-09-05",
+              "2023-09-30",
+              "2023-10-01",
+              "2023-10-02",
+              "2023-10-03",
+              "2023-10-04",
+              "2023-11-01",
+              "2023-11-02",
+              "2023-11-03",
+              "2023-11-04",
+              "2023-11-05",
+              "2023-12-01",
+              "2023-12-02",
+              "2023-12-03",
+              "2023-12-04",
+              "2023-12-05",
+              "2023-12-30",
+              "2023-12-31",
+              "2024-01-01",
+              "2024-01-02",
+              "2024-01-03",
+              "2024-01-13",
+              "2024-01-14",
+              "2024-01-15",
+              "2024-01-16",
+              "2024-01-17",
+              "2024-02-01",
+              "2024-02-02",
+              "2024-02-03",
+              "2024-02-04",
+              "2024-02-05",
+              "2024-03-01",
+              "2024-03-02",
+              "2024-03-03",
+              "2024-03-04",
+              "2024-03-05",
+              "2024-03-29",
+              "2024-03-30",
+              "2024-03-31",
+              "2024-04-02",
+              "2024-04-03",
+              "2024-04-04",
+              "2024-04-05",
+              "2024-04-06",
+              "2024-05-01",
+              "2024-05-02",
+              "2024-05-03",
+              "2024-05-04",
+              "2024-05-05",
+              "2024-06-01",
+              "2024-06-02",
+              "2024-06-03",
+              "2024-06-04",
+              "2024-06-05",
+              "2024-06-29",
+              "2024-06-30",
+              "2024-07-01",
+              "2024-07-02",
+              "2024-07-03",
+              "2024-08-01",
+              "2024-08-02",
+              "2024-08-03",
+              "2024-08-04",
+              "2024-08-05",
+              "2024-08-31",
+              "2024-09-01",
+              "2024-09-02",
+              "2024-09-04",
+              "2024-09-05",
+              "2024-09-06",
+              "2024-09-07",
+              "2024-09-08",
+              "2024-10-01",
+              "2024-10-02",
+              "2024-10-03",
+              "2024-10-04",
+              "2024-10-05",
+              "2024-11-01",
+              "2024-11-02",
+              "2024-11-03",
+              "2024-11-04",
+              "2024-11-05",
+              "2024-11-30",
+              "2024-12-01",
+              "2024-12-02",
+              "2024-12-03",
+              "2024-12-04",
+              "2025-01-01",
+              "2025-01-02",
+              "2025-01-03",
+              "2025-01-04",
+              "2025-01-05",
+              "2025-01-16",
+              "2025-01-17",
+              "2025-01-18",
+              "2025-01-19",
+              "2025-01-20",
+              "2025-02-01",
+              "2025-02-02",
+              "2025-02-03",
+              "2025-02-04",
+              "2025-02-05",
+              "2025-03-01",
+              "2025-03-02",
+              "2025-03-03",
+              "2025-03-04",
+              "2025-03-05",
+              "2025-04-01",
+              "2025-04-02",
+              "2025-04-03",
+              "2025-04-04",
+              "2025-04-05",
+              "2025-05-01",
+              "2025-05-02",
+              "2025-05-03",
+              "2025-05-04",
+              "2025-05-05",
+              "2025-05-31",
+              "2025-06-01",
+              "2025-06-02",
+              "2025-06-03",
+              "2025-06-04",
+              "2025-07-01",
+              "2025-07-02",
+              "2025-07-03",
+              "2025-07-04",
+              "2025-07-05",
+              "2025-08-01",
+              "2025-08-02",
+              "2025-08-03",
+              "2025-08-04",
+              "2025-08-05",
+              "2025-08-30",
+              "2025-08-31",
+              "2025-09-01",
+              "2025-09-02",
+              "2025-09-03",
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "trailing",
+          "label": "3 years",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2023-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.065420593841616659581636614836617"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.228339776289181107101980164580964"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.111176005115939459472254064278816"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.371982474686596969356546239184473"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.065420593841616659581636614836617"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.228339776289181107101980164580964"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.111176005115939459472254064278816"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.371982474686596969356546239184473"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.065420593841616659581636614836617"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.228339776289181107101980164580964"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.111176005115939459472254064278816"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.371982474686596969356546239184473"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.065420593841616659581636614836617"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.228339776289181107101980164580964"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.111176005115939459472254064278816"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1096,
+                "period_end": "2025-12-31",
+                "period_start": "2022-12-31",
+                "value": "0.371982474686596969356546239184473"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2023-01-01",
+          "years": 3
+        },
+        {
+          "accounts_holding_value": null,
+          "benchmark": null,
+          "days": null,
+          "disclosures": null,
+          "end": null,
+          "ending_value": null,
+          "estimate": null,
+          "kind": "trailing",
+          "label": "5 years",
+          "partial": [],
+          "record": 0,
+          "refusal": {
+            "code": "PT-E-PERIOD-OUTSIDE-RECORD",
+            "context": {
+              "first": "2021-01-01",
+              "inception": "2021-01-04",
+              "last": "2025-12-31",
+              "termination": null
+            },
+            "exit_code": 4,
+            "message": "the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04",
+            "remedy": "A fixed-length period is shown only when the record covers all of it. Over fewer days its figure is a different number under the same label. Since inception covers the record."
+          },
+          "requested": {
+            "from": "2021-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": null,
+          "start": null,
+          "years": 5
+        },
+        {
+          "accounts_holding_value": null,
+          "benchmark": null,
+          "days": null,
+          "disclosures": null,
+          "end": null,
+          "ending_value": null,
+          "estimate": null,
+          "kind": "trailing",
+          "label": "10 years",
+          "partial": [],
+          "record": 0,
+          "refusal": {
+            "code": "PT-E-PERIOD-OUTSIDE-RECORD",
+            "context": {
+              "first": "2016-01-01",
+              "inception": "2021-01-04",
+              "last": "2025-12-31",
+              "termination": null
+            },
+            "exit_code": 4,
+            "message": "the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04",
+            "remedy": "A fixed-length period is shown only when the record covers all of it. Over fewer days its figure is a different number under the same label. Since inception covers the record."
+          },
+          "requested": {
+            "from": "2016-01-01",
+            "to": "2025-12-31"
+          },
+          "returns": null,
+          "start": null,
+          "years": 10
+        },
+        {
+          "accounts_holding_value": 3,
+          "benchmark": {
+            "annualized": {
+              "basis": "total_return",
+              "is_annualized": true,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.027252644176208477366177366885674"
+            },
+            "label": "Cash (0%) then Example cap-weighted five, quarterly",
+            "not_annualized": null,
+            "refusal": null,
+            "return": {
+              "basis": "total_return",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "index",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.143642698397415862254566074603509"
+            },
+            "segments": [
+              {
+                "benchmark": "Cash (0%)",
+                "end_level": null,
+                "from": "2021-01-04",
+                "is_default": true,
+                "return": "0",
+                "start_level": null,
+                "to": "2025-01-02"
+              },
+              {
+                "benchmark": "Example cap-weighted five, quarterly",
+                "end_level": {
+                  "date": "2025-12-31",
+                  "level": "1143.642698397415862254566074603509"
+                },
+                "from": "2025-01-03",
+                "is_default": false,
+                "return": "0.143642698397415862254566074603509",
+                "start_level": {
+                  "date": "2025-01-02",
+                  "level": "1000"
+                },
+                "to": "2025-12-31"
+              }
+            ]
+          },
+          "days": 1823,
+          "disclosures": {
+            "estimated_days": [],
+            "large_flow_days": [
+              "2021-01-04",
+              "2023-03-01"
+            ],
+            "level5_share": "0",
+            "level5_value": "0.00",
+            "margin_interest_deducted_at_every_basis": true,
+            "reclaimable_withholding_not_accrued": false,
+            "stale_price_days": [
+              "2021-01-30",
+              "2021-01-31",
+              "2021-02-01",
+              "2021-02-02",
+              "2021-02-03",
+              "2021-02-27",
+              "2021-02-28",
+              "2021-03-01",
+              "2021-03-02",
+              "2021-03-03",
+              "2021-04-01",
+              "2021-04-02",
+              "2021-04-03",
+              "2021-04-04",
+              "2021-04-05",
+              "2021-05-01",
+              "2021-05-02",
+              "2021-05-03",
+              "2021-05-04",
+              "2021-05-05",
+              "2021-05-29",
+              "2021-05-30",
+              "2021-05-31",
+              "2021-06-01",
+              "2021-06-02",
+              "2021-07-01",
+              "2021-07-02",
+              "2021-07-03",
+              "2021-07-04",
+              "2021-07-05",
+              "2021-07-31",
+              "2021-08-01",
+              "2021-08-02",
+              "2021-08-03",
+              "2021-08-04",
+              "2021-09-01",
+              "2021-09-02",
+              "2021-09-03",
+              "2021-09-04",
+              "2021-09-05",
+              "2021-10-01",
+              "2021-10-02",
+              "2021-10-03",
+              "2021-10-04",
+              "2021-10-05",
+              "2021-10-30",
+              "2021-10-31",
+              "2021-11-01",
+              "2021-11-02",
+              "2021-11-03",
+              "2021-12-01",
+              "2021-12-02",
+              "2021-12-03",
+              "2021-12-04",
+              "2021-12-05",
+              "2022-01-01",
+              "2022-01-02",
+              "2022-01-03",
+              "2022-01-04",
+              "2022-01-05",
+              "2022-01-15",
+              "2022-01-16",
+              "2022-01-17",
+              "2022-01-18",
+              "2022-01-19",
+              "2022-02-01",
+              "2022-02-02",
+              "2022-02-03",
+              "2022-02-04",
+              "2022-02-05",
+              "2022-03-01",
+              "2022-03-02",
+              "2022-03-03",
+              "2022-03-04",
+              "2022-03-05",
+              "2022-04-01",
+              "2022-04-02",
+              "2022-04-03",
+              "2022-04-04",
+              "2022-04-05",
+              "2022-04-30",
+              "2022-05-01",
+              "2022-05-02",
+              "2022-05-03",
+              "2022-05-04",
+              "2022-06-01",
+              "2022-06-02",
+              "2022-06-03",
+              "2022-06-04",
+              "2022-06-05",
+              "2022-07-01",
+              "2022-07-02",
+              "2022-07-03",
+              "2022-07-04",
+              "2022-07-05",
+              "2022-07-30",
+              "2022-07-31",
+              "2022-08-01",
+              "2022-08-02",
+              "2022-08-03",
+              "2022-09-01",
+              "2022-09-02",
+              "2022-09-03",
+              "2022-09-04",
+              "2022-09-05",
+              "2022-10-01",
+              "2022-10-02",
+              "2022-10-03",
+              "2022-10-04",
+              "2022-10-05",
+              "2022-11-01",
+              "2022-11-02",
+              "2022-11-03",
+              "2022-11-04",
+              "2022-11-05",
+              "2022-12-01",
+              "2022-12-02",
+              "2022-12-03",
+              "2022-12-04",
+              "2022-12-05",
+              "2022-12-31",
+              "2023-01-01",
+              "2023-01-02",
+              "2023-01-03",
+              "2023-01-04",
+              "2023-01-14",
+              "2023-01-15",
+              "2023-01-16",
+              "2023-01-17",
+              "2023-01-18",
+              "2023-02-01",
+              "2023-02-02",
+              "2023-02-03",
+              "2023-02-04",
+              "2023-02-05",
+              "2023-03-02",
+              "2023-03-03",
+              "2023-03-04",
+              "2023-03-05",
+              "2023-03-06",
+              "2023-04-01",
+              "2023-04-02",
+              "2023-04-03",
+              "2023-04-04",
+              "2023-04-05",
+              "2023-04-29",
+              "2023-04-30",
+              "2023-05-01",
+              "2023-05-02",
+              "2023-05-03",
+              "2023-06-01",
+              "2023-06-02",
+              "2023-06-03",
+              "2023-06-04",
+              "2023-06-05",
+              "2023-06-16",
+              "2023-06-17",
+              "2023-06-18",
+              "2023-06-19",
+              "2023-06-20",
+              "2023-07-01",
+              "2023-07-02",
+              "2023-07-03",
+              "2023-07-04",
+              "2023-07-05",
+              "2023-08-01",
+              "2023-08-02",
+              "2023-08-03",
+              "2023-08-04",
+              "2023-08-05",
+              "2023-09-01",
+              "2023-09-02",
+              "2023-09-03",
+              "2023-09-04",
+              "2023-09-05",
+              "2023-09-30",
+              "2023-10-01",
+              "2023-10-02",
+              "2023-10-03",
+              "2023-10-04",
+              "2023-11-01",
+              "2023-11-02",
+              "2023-11-03",
+              "2023-11-04",
+              "2023-11-05",
+              "2023-12-01",
+              "2023-12-02",
+              "2023-12-03",
+              "2023-12-04",
+              "2023-12-05",
+              "2023-12-30",
+              "2023-12-31",
+              "2024-01-01",
+              "2024-01-02",
+              "2024-01-03",
+              "2024-01-13",
+              "2024-01-14",
+              "2024-01-15",
+              "2024-01-16",
+              "2024-01-17",
+              "2024-02-01",
+              "2024-02-02",
+              "2024-02-03",
+              "2024-02-04",
+              "2024-02-05",
+              "2024-03-01",
+              "2024-03-02",
+              "2024-03-03",
+              "2024-03-04",
+              "2024-03-05",
+              "2024-03-29",
+              "2024-03-30",
+              "2024-03-31",
+              "2024-04-02",
+              "2024-04-03",
+              "2024-04-04",
+              "2024-04-05",
+              "2024-04-06",
+              "2024-05-01",
+              "2024-05-02",
+              "2024-05-03",
+              "2024-05-04",
+              "2024-05-05",
+              "2024-06-01",
+              "2024-06-02",
+              "2024-06-03",
+              "2024-06-04",
+              "2024-06-05",
+              "2024-06-29",
+              "2024-06-30",
+              "2024-07-01",
+              "2024-07-02",
+              "2024-07-03",
+              "2024-08-01",
+              "2024-08-02",
+              "2024-08-03",
+              "2024-08-04",
+              "2024-08-05",
+              "2024-08-31",
+              "2024-09-01",
+              "2024-09-02",
+              "2024-09-04",
+              "2024-09-05",
+              "2024-09-06",
+              "2024-09-07",
+              "2024-09-08",
+              "2024-10-01",
+              "2024-10-02",
+              "2024-10-03",
+              "2024-10-04",
+              "2024-10-05",
+              "2024-11-01",
+              "2024-11-02",
+              "2024-11-03",
+              "2024-11-04",
+              "2024-11-05",
+              "2024-11-30",
+              "2024-12-01",
+              "2024-12-02",
+              "2024-12-03",
+              "2024-12-04",
+              "2025-01-01",
+              "2025-01-02",
+              "2025-01-03",
+              "2025-01-04",
+              "2025-01-05",
+              "2025-01-16",
+              "2025-01-17",
+              "2025-01-18",
+              "2025-01-19",
+              "2025-01-20",
+              "2025-02-01",
+              "2025-02-02",
+              "2025-02-03",
+              "2025-02-04",
+              "2025-02-05",
+              "2025-03-01",
+              "2025-03-02",
+              "2025-03-03",
+              "2025-03-04",
+              "2025-03-05",
+              "2025-04-01",
+              "2025-04-02",
+              "2025-04-03",
+              "2025-04-04",
+              "2025-04-05",
+              "2025-05-01",
+              "2025-05-02",
+              "2025-05-03",
+              "2025-05-04",
+              "2025-05-05",
+              "2025-05-31",
+              "2025-06-01",
+              "2025-06-02",
+              "2025-06-03",
+              "2025-06-04",
+              "2025-07-01",
+              "2025-07-02",
+              "2025-07-03",
+              "2025-07-04",
+              "2025-07-05",
+              "2025-08-01",
+              "2025-08-02",
+              "2025-08-03",
+              "2025-08-04",
+              "2025-08-05",
+              "2025-08-30",
+              "2025-08-31",
+              "2025-09-01",
+              "2025-09-02",
+              "2025-09-03",
+              "2025-10-01",
+              "2025-10-02",
+              "2025-10-03",
+              "2025-10-04",
+              "2025-10-05",
+              "2025-11-01",
+              "2025-11-02",
+              "2025-11-03",
+              "2025-11-04",
+              "2025-11-05",
+              "2025-11-29",
+              "2025-11-30",
+              "2025-12-01",
+              "2025-12-02",
+              "2025-12-03"
+            ],
+            "unpriced_holdings": []
+          },
+          "end": "2025-12-31",
+          "ending_value": "819681.51",
+          "estimate": null,
+          "kind": "since_inception",
+          "label": "Since inception",
+          "partial": [],
+          "record": 0,
+          "refusal": null,
+          "requested": {
+            "from": "2021-01-04",
+            "to": "2025-12-31"
+          },
+          "returns": [
+            {
+              "active_annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.040543511779011061494067982886063"
+              },
+              "active_cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.243776227717040839251337483319747"
+              },
+              "annualized": {
+                "basis": "net_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.067796155955219538860245349771737"
+              },
+              "basis": "net_of_fees",
+              "cumulative": {
+                "basis": "net_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.387418926114456701505903557923256"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.040593530183163320040096328376911"
+              },
+              "active_cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.244100675794001175161791418407150"
+              },
+              "annualized": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.067846174359371797406273695262585"
+              },
+              "basis": "net_of_external_costs_only",
+              "cumulative": {
+                "basis": "net_of_external_costs_only",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.387743374191417037416357493010659"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.040593530183163320040096328376911"
+              },
+              "active_cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.244100675794001175161791418407150"
+              },
+              "annualized": {
+                "basis": "gross_of_fees",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.067846174359371797406273695262585"
+              },
+              "basis": "gross_of_fees",
+              "cumulative": {
+                "basis": "gross_of_fees",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": false,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.387743374191417037416357493010659"
+              },
+              "not_annualized": null
+            },
+            {
+              "active_annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.040543511779011061494067982886063"
+              },
+              "active_cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "active",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.243776227717040839251337483319747"
+              },
+              "annualized": {
+                "basis": "net_of_all_costs",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.067796155955219538860245349771737"
+              },
+              "basis": "net_of_all_costs",
+              "cumulative": {
+                "basis": "net_of_all_costs",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.387418926114456701505903557923256"
+              },
+              "not_annualized": null
+            }
+          ],
+          "start": "2021-01-04",
+          "years": null
+        }
+      ],
+      "through": "2025-12-31",
+      "track_records": [
+        {
+          "inception": "2021-01-04",
+          "termination": null
+        }
+      ]
+    },
+    "risk": {
+      "account": null,
+      "basis": "gross_of_fees",
+      "benchmark_disclosures": [
+        "Before 2025-01-03, no benchmark was assigned, and those days are set beside Cash (0%), a return of exactly zero, not a market's (ADR 0030).",
+        "Example cap-weighted five, quarterly: A generated demonstration index: five fictional stocks, cap-weighted, rebalanced quarterly, with a split, quarterly dividends, a free float and a reconstitution. A custom index built by `bmk`, cap-weighted, quarterly, total return with every dividend reinvested at its ex-date close.",
+        "Example cap-weighted five, quarterly is gross of withholding taxes.",
+        "Benchmark changed on 2025-01-03 from Cash (0%) to Example cap-weighted five, quarterly (prospective): The sample's equity index, from its first return."
+      ],
+      "deviation": {
+        "annualized_by": "sqrt(12)",
+        "months": 36,
+        "periodicity": "monthly",
+        "statistic": "sample"
+      },
+      "drawdown_periodicity": "monthly",
+      "fiscal_year_end": "12-31",
+      "flow_timing": "inflows at the start of the day, outflows at the end",
+      "level": "portfolio",
+      "method": "twr",
+      "months": [
+        {
+          "benchmark_return": "0",
+          "counts": false,
+          "from": "2021-01-01",
+          "is_estimated": false,
+          "partial": [
+            "inception"
+          ],
+          "return": "0.006540425531914893617021276595745",
+          "to": "2021-01-31",
+          "why_not": "it is partial: the track record began inside it"
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-02-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011362915738341147473756748415681",
+          "to": "2021-02-28",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-03-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.014440395485834973178987542049892",
+          "to": "2021-03-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-04-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012202320552746062961707686174240",
+          "to": "2021-04-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-05-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011429304206757436171966756296295",
+          "to": "2021-05-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-06-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.014332979134466769706336939721793",
+          "to": "2021-06-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-07-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011750572400192056632898031419513",
+          "to": "2021-07-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-08-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012625433751584743710295612919546",
+          "to": "2021-08-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-09-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012958977085655272548799067475127",
+          "to": "2021-09-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-10-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011193520658765551394357081453234",
+          "to": "2021-10-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-11-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012343270448732038726212952577477",
+          "to": "2021-11-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2021-12-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.013015083103383664255236951856174",
+          "to": "2021-12-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-01-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0162264751479628551418531148215111",
+          "to": "2022-01-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-02-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0119600802931661049889310896414881",
+          "to": "2022-02-28",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-03-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0093710666447354440169187462243298",
+          "to": "2022-03-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-04-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0099725959107213963203009429870506",
+          "to": "2022-04-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-05-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0109735061129599171673117479644857",
+          "to": "2022-05-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-06-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0092561259798418525014849985755636",
+          "to": "2022-06-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-07-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0102757443644070769281136948084464",
+          "to": "2022-07-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-08-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0116868833056779721972013613317309",
+          "to": "2022-08-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-09-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0095285355609323746437627136527186",
+          "to": "2022-09-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-10-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0113656029966813766795567348454005",
+          "to": "2022-10-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-11-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0109394677346301112092988374988233",
+          "to": "2022-11-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2022-12-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0095928331033162835265080910454053",
+          "to": "2022-12-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-01-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.016509732764924355927347763343913",
+          "to": "2023-01-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-02-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.014342706052968111137073877040380",
+          "to": "2023-02-28",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-03-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011444768137836831910655706027458",
+          "to": "2023-03-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-04-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.009090318585018976260621148173284",
+          "to": "2023-04-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-05-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.010705802338290998273481704637667",
+          "to": "2023-05-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-06-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012155036203047722409837173105160",
+          "to": "2023-06-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-07-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012929577939820991638242926123196",
+          "to": "2023-07-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-08-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012910870820043367990840778344614",
+          "to": "2023-08-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-09-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012947880189685528663767800981353",
+          "to": "2023-09-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-10-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012808754001973642239461055012961",
+          "to": "2023-10-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-11-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011999567757183891945599270871853",
+          "to": "2023-11-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2023-12-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012679354171790748887340944871367",
+          "to": "2023-12-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-01-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.006679757015184553657983892399751",
+          "to": "2024-01-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-02-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.008058412599861219129354002648715",
+          "to": "2024-02-29",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-03-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.015595138503581747272534806837368",
+          "to": "2024-03-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-04-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.016571375553269318419965292802840",
+          "to": "2024-04-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-05-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.015462244662033123887533214975204",
+          "to": "2024-05-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-06-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.014789941363213653873006923947615",
+          "to": "2024-06-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-07-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.013830156569396840094284164834643",
+          "to": "2024-07-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-08-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011536678723134882655828338354393",
+          "to": "2024-08-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-09-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.013279476750268071623074236307822",
+          "to": "2024-09-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-10-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.012127290877867408278024844039138",
+          "to": "2024-10-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-11-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.011305207440024755801830675405688",
+          "to": "2024-11-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0",
+          "counts": true,
+          "from": "2024-12-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.013459100872305322195941673689869",
+          "to": "2024-12-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.005743774826421364201538275327076",
+          "counts": true,
+          "from": "2025-01-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0065888410168023984075742690146654",
+          "to": "2025-01-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.020202652396740393996907005543392",
+          "counts": true,
+          "from": "2025-02-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0062296825584751540082380188516453",
+          "to": "2025-02-28",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.003929184392978383079284777249792",
+          "counts": true,
+          "from": "2025-03-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0055832911475692580584218244826275",
+          "to": "2025-03-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.014970560254529565965506915141369",
+          "counts": true,
+          "from": "2025-04-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0064871007863862094977847536522579",
+          "to": "2025-04-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.017496748417803542962894000795418",
+          "counts": true,
+          "from": "2025-05-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "-0.0051426481496457682409932323731615",
+          "to": "2025-05-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.006866302729199423949509666442183",
+          "counts": true,
+          "from": "2025-06-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.008660163265072699538838204414707",
+          "to": "2025-06-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.011950270730805017768460701994326",
+          "counts": true,
+          "from": "2025-07-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.006130139872371733240921968304641",
+          "to": "2025-07-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.017020122111240246782812246968672",
+          "counts": true,
+          "from": "2025-08-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.005889166213867336120520721730601",
+          "to": "2025-08-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.004476526178106766612562316010652",
+          "counts": true,
+          "from": "2025-09-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.006228350423812426606480843349459",
+          "to": "2025-09-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.009475520662959328317522625667867",
+          "counts": true,
+          "from": "2025-10-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.006220047550166439498884306655831",
+          "to": "2025-10-31",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.020910394619280241166033661191799",
+          "counts": true,
+          "from": "2025-11-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.005581374143876901451468706596177",
+          "to": "2025-11-30",
+          "why_not": null
+        },
+        {
+          "benchmark_return": "0.002174325500575138846263981563513",
+          "counts": true,
+          "from": "2025-12-01",
+          "is_estimated": false,
+          "partial": [],
+          "return": "0.006565751660935424360292896242343",
+          "to": "2025-12-31",
+          "why_not": null
+        }
+      ],
+      "risk_free": [
+        {
+          "description": "A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested",
+          "effective_from": "2021-01-04",
+          "name": "Example T-bills (BILL), total return",
+          "reason": "T-bills: what holding nothing at risk would have earned.",
+          "source": "bmk"
+        }
+      ],
+      "risk_free_disclosures": [
+        "Risk-free rate from 2021-01-04: Example T-bills (BILL), total return: A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested. A total-return index built by `bmk`, every distribution reinvested. A fund's return is net of its expenses, so the rate is understated by them and every Sharpe ratio over it overstated. Levels from bmk:e2d6794668d850bb6991330bfb3d75c81e3a5d9501641dd4c6442ad06a0dc796. Assigned: T-bills: what holding nothing at risk would have earned."
+      ],
+      "rows": [
+        {
+          "as_of": "2021-12-31",
+          "benchmark": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          },
+          "disclosure": null,
+          "from": "2019-01-01",
+          "is_annual_period_end": true,
+          "is_estimated": false,
+          "label": "2021",
+          "months_counted": 11,
+          "portfolio": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          }
+        },
+        {
+          "as_of": "2022-12-31",
+          "benchmark": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          },
+          "disclosure": null,
+          "from": "2020-01-01",
+          "is_annual_period_end": true,
+          "is_estimated": false,
+          "label": "2022",
+          "months_counted": 23,
+          "portfolio": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          }
+        },
+        {
+          "as_of": "2023-12-31",
+          "benchmark": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          },
+          "disclosure": "The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
+          "from": "2021-01-01",
+          "is_annual_period_end": true,
+          "is_estimated": false,
+          "label": "2023",
+          "months_counted": 35,
+          "portfolio": {
+            "deviation": null,
+            "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "drawdown": null,
+            "drawdown_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sharpe": null,
+            "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            }
+          }
+        },
+        {
+          "as_of": "2024-12-31",
+          "benchmark": {
+            "deviation": "0",
+            "deviation_refusal": null,
+            "drawdown": {
+              "depth": "0",
+              "peak": null,
+              "periodicity": "monthly",
+              "points": 36,
+              "recovery": null,
+              "trough": null
+            },
+            "drawdown_refusal": null,
+            "sharpe": "-9.491945011804273280489025115943761",
+            "sharpe_refusal": null
+          },
+          "disclosure": null,
+          "from": "2022-01-01",
+          "is_annual_period_end": true,
+          "is_estimated": false,
+          "label": "2024",
+          "months_counted": 36,
+          "portfolio": {
+            "deviation": "0.03978926765999979874436607188572577",
+            "deviation_refusal": null,
+            "drawdown": {
+              "depth": "-0.1235638707839162210800664742262929",
+              "peak": "2021-12-31",
+              "periodicity": "monthly",
+              "points": 36,
+              "recovery": "2023-11-30",
+              "trough": "2022-12-31"
+            },
+            "drawdown_refusal": null,
+            "sharpe": "0.4687520725436799877502711711205882",
+            "sharpe_refusal": null
+          }
+        },
+        {
+          "as_of": "2025-12-31",
+          "benchmark": {
+            "deviation": "0.02275629664263776212553403383914559",
+            "deviation_refusal": null,
+            "drawdown": {
+              "depth": "0",
+              "peak": null,
+              "periodicity": "monthly",
+              "points": 36,
+              "recovery": null,
+              "trough": null
+            },
+            "drawdown_refusal": null,
+            "sharpe": "-0.1377110597420090584758921469685820",
+            "sharpe_refusal": null
+          },
+          "disclosure": null,
+          "from": "2023-01-01",
+          "is_annual_period_end": true,
+          "is_estimated": false,
+          "label": "2025",
+          "months_counted": 36,
+          "portfolio": {
+            "deviation": "0.02364217614539573308205497883498307",
+            "deviation_refusal": null,
+            "drawdown": {
+              "depth": "-0.0296737247147919197823614246639322",
+              "peak": "2024-12-31",
+              "periodicity": "monthly",
+              "points": 36,
+              "recovery": "2025-10-31",
+              "trough": "2025-05-31"
+            },
+            "drawdown_refusal": null,
+            "sharpe": "2.539272556423978925397361847602533",
+            "sharpe_refusal": null
+          }
+        }
+      ],
+      "sharpe": {
+        "annualized_by": "sqrt(12)",
+        "deviation_of": "excess_returns",
+        "excess_over": "risk_free_rate",
+        "statistic": "sample"
+      },
+      "since_inception": {
+        "benchmark": {
+          "depth": "0",
+          "peak": null,
+          "periodicity": "monthly",
+          "points": 60,
+          "recovery": null,
+          "trough": null
+        },
+        "benchmark_refusal": null,
+        "from": "2021-01-04",
+        "is_estimated": false,
+        "portfolio": {
+          "depth": "-0.1235638707839162210800664742262923",
+          "peak": "2021-12-31",
+          "periodicity": "monthly",
+          "points": 60,
+          "recovery": "2023-11-30",
+          "trough": "2022-12-31"
+        },
+        "portfolio_refusal": null,
+        "to": "2025-12-31"
+      },
+      "through": "2025-12-31"
+    },
+    "risk_refusal": null,
+    "supplemental": {
+      "basis": "net_of_all_costs",
+      "rows": [
+        {
+          "from": "2021-01-04",
+          "label": "Since inception",
+          "return": {
+            "basis": "net_of_all_costs",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": true,
+            "method": "twr",
+            "period_days": 1823,
+            "period_end": "2025-12-31",
+            "period_start": "2021-01-03",
+            "value": "0.067796155955219538860245349771737"
+          },
+          "to": "2025-12-31"
+        },
+        {
+          "from": "2025-01-01",
+          "label": "2025",
+          "return": {
+            "basis": "net_of_all_costs",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": true,
+            "method": "twr",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0.015116379517053181739202770147680"
+          },
+          "to": "2025-12-31"
+        }
+      ]
+    },
+    "valuation": [
+      {
+        "label": "Latest fiscal year end",
+        "on": "2025-12-31",
+        "refusal": null,
+        "share": "0",
+        "value": "0.00"
+      },
+      {
+        "label": "As of 2025-12-31",
+        "on": "2025-12-31",
+        "refusal": null,
+        "share": "0",
+        "value": "0.00"
+      }
+    ]
+  },
+  "disclaimer": "Returns are calculated using methodology modelled on the Global Investment Performance Standards (2020 edition), published by CFA Institute. This is not a claim of compliance with the GIPS standards, and this report has not been prepared in accordance with them. GIPS compliance is an entity-wide assertion requiring firm- or asset-owner-wide policies, records, and independent verification as best practice; it cannot be made for a single portfolio or by an individual. GIPS® is a registered trademark of CFA Institute. CFA Institute does not endorse or promote this tool, nor does it warrant the accuracy or quality of its output.",
+  "portfolio": "Sample Portfolio",
+  "schema_version": "1.0",
+  "warnings": [
+    "5 years: PT-E-PERIOD-OUTSIDE-RECORD: the 5-year period from 2021-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04",
+    "10 years: PT-E-PERIOD-OUTSIDE-RECORD: the 10-year period from 2016-01-01 to 2025-12-31 starts before the track record began, on 2021-01-04",
+    "The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it."
+  ]
+}

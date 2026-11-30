@@ -20,12 +20,14 @@ from datetime import datetime
 from typing import Any, TextIO
 
 from portable_core.decimals import to_text
+from portable_core.errors import UsageError
 from portable_core.formatters.envelope import build_envelope
 from portable_core.formatters.model import (
     ColumnKind,
     CommandResult,
     OutputFormat,
     ReturnValue,
+    Table,
 )
 from portable_core.formatters.nested import markdown_lines, text_lines
 from portable_core.formatters.numbers import human, machine, require_not_annualized
@@ -104,6 +106,12 @@ def _render_csv(result: CommandResult) -> str:
     arithmetic, and handing it a rounded number guarantees their total
     disagrees with ours.
     """
+    if result.sections:
+        raise UsageError(
+            f"`{result.command}` is several tables, and CSV holds one",
+            remedy="Use --format json for every section, or each section's own command.",
+            command=result.command,
+        )
     if result.table is None:
         # A command with no table still has to produce something a pipeline
         # can consume, so its data block becomes a two-column key/value table
@@ -158,24 +166,8 @@ def _render_markdown(result: CommandResult) -> str:
     """GitHub-flavored tables, for notes or an LLM context window."""
     lines: list[str] = []
 
-    if result.table is not None and result.table.title:
-        lines.extend([f"### {result.table.title}", ""])
-
     if result.table is not None:
-        columns = result.table.columns
-        lines.append("| " + " | ".join(c.header for c in columns) + " |")
-        lines.append(
-            "|"
-            + "|".join("---:" if c.kind in _NUMERIC_KINDS else ":---" for c in columns)
-            + "|"
-        )
-        for row in result.table.rows:
-            cells = [
-                _escape_markdown(human(row.get(c.key), c.kind, null=c.null_text))
-                for c in columns
-            ]
-            lines.append("| " + " | ".join(cells) + " |")
-        lines.append("")
+        lines.extend(_markdown_table(result.table, footnotes=False))
 
     if result.data and result.human_data:
         lines.extend(markdown_lines(result.data))
@@ -184,6 +176,13 @@ def _render_markdown(result: CommandResult) -> str:
     if result.table is not None and result.table.footnotes:
         for note in result.table.footnotes:
             lines.append(f"> {note}")
+        lines.append("")
+
+    for section in result.sections:
+        lines.extend(_markdown_table(section, footnotes=True))
+
+    if result.notes:
+        lines.extend(f"> {note}" for note in result.notes)
         lines.append("")
 
     if result.warnings:
@@ -195,6 +194,27 @@ def _render_markdown(result: CommandResult) -> str:
         lines.extend(_wrap_disclaimer(result.disclaimer))
 
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _markdown_table(table: Table, *, footnotes: bool) -> list[str]:
+    lines: list[str] = []
+    if table.title:
+        lines.extend([f"### {table.title}", ""])
+    columns = table.columns
+    lines.append("| " + " | ".join(c.header for c in columns) + " |")
+    lines.append(
+        "|" + "|".join("---:" if c.kind in _NUMERIC_KINDS else ":---" for c in columns) + "|"
+    )
+    for row in table.rows:
+        cells = [
+            _escape_markdown(human(row.get(c.key), c.kind, null=c.null_text)) for c in columns
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.append("")
+    if footnotes and table.footnotes:
+        lines.extend(f"> {note}" for note in table.footnotes)
+        lines.append("")
+    return lines
 
 
 def _escape_markdown(text: str) -> str:
@@ -243,48 +263,60 @@ def _render_table(result: CommandResult, *, color: bool) -> str:
 def _render_plain(result: CommandResult) -> str:
     lines: list[str] = []
 
-    if result.table is not None:
-        if result.table.title:
-            lines.extend([result.table.title, ""])
-        columns = result.table.columns
-        cells = [
-            [human(row.get(c.key), c.kind, null=c.null_text) for c in columns]
-            for row in result.table.rows
-        ]
-        widths = [
-            max(len(c.header), *(len(row[i]) for row in cells)) if cells else len(c.header)
-            for i, c in enumerate(columns)
-        ]
-        lines.append(
-            "  ".join(
-                c.header.rjust(w) if c.kind in _NUMERIC_KINDS else c.header.ljust(w)
-                for c, w in zip(columns, widths, strict=True)
-            )
-        )
-        lines.append("  ".join("-" * w for w in widths))
-        for row_cells in cells:
-            lines.append(
-                "  ".join(
-                    value.rjust(w) if c.kind in _NUMERIC_KINDS else value.ljust(w)
-                    for value, c, w in zip(row_cells, columns, widths, strict=True)
-                )
-            )
-        if not cells:
-            lines.append("(no rows)")
-        lines.append("")
-        for note in result.table.footnotes:
-            lines.append(f"  {note}")
-        if result.table.footnotes:
-            lines.append("")
+    for table in (result.table,) if result.table is not None else ():
+        lines.extend(_plain_table(table))
 
     if result.data and result.human_data:
         lines.extend(text_lines(result.data))
+        lines.append("")
+
+    for section in result.sections:
+        lines.extend(_plain_table(section))
+
+    if result.notes:
+        lines.extend(f"  {note}" for note in result.notes)
         lines.append("")
 
     if result.disclaimer:
         lines.extend(_wrap_disclaimer(result.disclaimer)[1:])
 
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _plain_table(table: Table) -> list[str]:
+    lines: list[str] = []
+    if table.title:
+        lines.extend([table.title, ""])
+    columns = table.columns
+    cells = [
+        [human(row.get(c.key), c.kind, null=c.null_text) for c in columns] for row in table.rows
+    ]
+    widths = [
+        max(len(c.header), *(len(row[i]) for row in cells)) if cells else len(c.header)
+        for i, c in enumerate(columns)
+    ]
+    lines.append(
+        "  ".join(
+            c.header.rjust(w) if c.kind in _NUMERIC_KINDS else c.header.ljust(w)
+            for c, w in zip(columns, widths, strict=True)
+        )
+    )
+    lines.append("  ".join("-" * w for w in widths))
+    for row_cells in cells:
+        lines.append(
+            "  ".join(
+                value.rjust(w) if c.kind in _NUMERIC_KINDS else value.ljust(w)
+                for value, c, w in zip(row_cells, columns, widths, strict=True)
+            )
+        )
+    if not cells:
+        lines.append("(no rows)")
+    lines.append("")
+    for note in table.footnotes:
+        lines.append(f"  {note}")
+    if table.footnotes:
+        lines.append("")
+    return lines
 
 
 def _render_rich(result: CommandResult) -> str:
@@ -299,20 +331,23 @@ def _render_rich(result: CommandResult) -> str:
     buffer = io.StringIO()
     console = Console(file=buffer, force_terminal=True, width=120)
 
-    if result.table is not None:
-        rich_table = RichTable(title=result.table.title, header_style="bold")
-        for column in result.table.columns:
+    def print_table(table: Table) -> None:
+        rich_table = RichTable(title=table.title, header_style="bold")
+        for column in table.columns:
             rich_table.add_column(
                 column.header,
                 justify="right" if column.kind in _NUMERIC_KINDS else "left",
             )
-        for row in result.table.rows:
+        for row in table.rows:
             rich_table.add_row(
-                *(human(row.get(c.key), c.kind, null=c.null_text) for c in result.table.columns)
+                *(human(row.get(c.key), c.kind, null=c.null_text) for c in table.columns)
             )
         console.print(rich_table)
-        for note in result.table.footnotes:
+        for note in table.footnotes:
             console.print(f"[dim]{escape(note)}[/dim]")
+
+    if result.table is not None:
+        print_table(result.table)
 
     if result.data and result.human_data:
         # Escaped: Rich reads `[...]` in a printed string as markup, so a value
@@ -321,6 +356,13 @@ def _render_rich(result: CommandResult) -> str:
             result.data, key=lambda name: f"[bold]{escape(name)}[/bold]", text=escape
         ):
             console.print(line)
+
+    for section in result.sections:
+        console.print()
+        print_table(section)
+
+    for note in result.notes:
+        console.print(f"[dim]{escape(note)}[/dim]")
 
     if result.disclaimer:
         console.print()

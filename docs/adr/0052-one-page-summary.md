@@ -1,6 +1,6 @@
 # ADR 0052 — A one-page summary: returns beside the benchmark, risk, allocation, and the notes each figure already carries
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Implemented (2026-11-30), released in 0.7.0. Accepted by the owner the same day: all seven open questions as recommended. See Owner's answers, and As built
 - **Date:** 2026-11-30
 - **Milestone:** v0.2, issue 11 (P1); roadmap item 11
 - **Governs:** `PORT-GIPS-H01` (every annual period), `H02` (partial first and last periods), `H03` (assets beside returns), `H04` (method, basis and period on every figure), `H05` (the level-5 share, even at zero), `H06` (a break is never linked), `H08` (supplemental information kept apart), `G02` (a benchmark or a reason), `C01` (MWR only beside TWR), §9.3 (the disclaimer); `CLAUDE.md` invariants 6, 8 and 10
@@ -69,9 +69,9 @@ another, so allocation comes from its service in `portable_core`, not from
 `pt`. Nothing is computed that a command does not already compute, so every
 figure on the page equals the one its own command gives.
 
-`--account` is refused. The summary is the total fund's (`PORT-GIPS` maps a
-portfolio to a total fund), and an account has no benchmark (ADR 0050,
-phase 3) and no allocation policy (ADR 0048).
+`--account` is refused. The summary is the total fund's: a portfolio is
+what GIPS calls a total fund (`CLAUDE.md`, the glossary). An account has no
+benchmark (ADR 0050, phase 3) and no allocation policy (ADR 0048).
 
 ### 2. The sections, in order
 
@@ -205,6 +205,54 @@ built by hand in the command (`CLAUDE.md`, "Where things go").
    changes after.
 7. **Issue 11 itself**: rewritten to match this ADR when it is accepted, so
    the issue no longer asks for the `DisclosureEngine` (recommended).
+
+## Owner's answers (2026-11-30)
+
+All seven as recommended:
+
+1. **One return per row**: annualized from a year, cumulative under it, each
+   labelled.
+2. **Each section's own default basis**, named in its heading: returns
+   net-of-fees, risk gross-of-fees.
+3. **The MWR in its own "in addition" section**, not the supplemental one.
+4. **The supplemental section holds the net-of-all-costs return** since
+   inception and over the latest fiscal year.
+5. **Portfolio only**, refusing `--account`.
+6. **Issue 11's appendices do not block the summary.**
+7. **Issue 11 is rewritten** to match this ADR.
+
+## As built (2026-11-30)
+
+Where the code settles what the text above left open:
+
+1. **A year's row shows a year's return.** Over exactly one year the
+   annualized rate is the cumulative return (ADR 0045 §5), so such a row,
+   every complete fiscal year among them, is labelled cumulative. Only a
+   period longer than a year is labelled annualized. Same number, honest
+   label.
+2. **Each section is laid out by its own command.** `pert periods`,
+   `pert risk` and `pert mwr` render their own tables and notes, and the
+   summary reuses them: the returns table is `pert periods`' with one
+   return per row picked from it. A row on the page is the row its command
+   prints, with the same labels, marks and notes.
+3. **Each note is printed once**, under the first section that carries it.
+   The benchmark's description, for one, is under the returns and not
+   repeated under risk.
+4. **The allocation section** is built from `services.allocation` here,
+   since `pert` may not import `pt`, and its classes are written in
+   `allocation-drift-1.0`'s row shape. A test holds them to
+   `pt allocation drift`'s.
+5. **The level-5 share** is read from the return of the latest measured
+   fiscal year and the since-inception return, each at its last day. A share
+   of a zero value is null with its reason, never 0%.
+6. **The money-weighted return** runs over the since-inception TWR's days,
+   the current track record's, so a break never refuses it.
+7. **`--risk-basis`** chooses the risk section's basis, gross-of-fees by
+   default. `--basis` chooses the returns' and the MWR's, and does not take
+   net-of-all-costs, which is the supplemental section's.
+8. **The formatters gain sections and page notes** (`CommandResult.sections`,
+   `CommandResult.notes`), rendered in order in `table` and `markdown`. A
+   result with sections is refused in `csv`.
 
 ## Consequences
 
