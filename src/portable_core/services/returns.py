@@ -43,6 +43,7 @@ from portable_core.domain.periods import TrackRecord
 from portable_core.domain.returns import (
     BASES,
     Basis,
+    BasisMeasure,
     BasisReturn,
     CarriedHolding,
     Disclosures,
@@ -169,6 +170,29 @@ def dietz(
     Raises:
         _Undefined: the denominator is zero or negative.
     """
+    gain, capital = dietz_parts(beginning, ending, flows, after=after, through=through)
+    if capital <= 0:
+        raise _Undefined
+    with decimal.localcontext(RETURN_CONTEXT):
+        return gain * Decimal((through - after).days) / capital
+
+
+def dietz_parts(
+    beginning: Decimal,
+    ending: Decimal,
+    flows: Iterable[tuple[date, Decimal]],
+    *,
+    after: date,
+    through: date,
+) -> tuple[Decimal, Decimal]:
+    """:func:`dietz`'s numerator and denominator, each exact.
+
+    ``gain = V_E - V_B - sum(CF)`` and ``capital = D x (V_B + sum(w x CF))``.
+
+    Both are exact in :data:`RETURN_CONTEXT`, so the return is
+    ``gain x D / capital`` and nothing is rounded before that division.
+    ADR 0053 §1 deducts realized taxes from *gain* on the same path.
+    """
     span = (through - after).days
     with decimal.localcontext(RETURN_CONTEXT):
         days = Decimal(span)
@@ -178,10 +202,7 @@ def dietz(
             elapsed = (on - after).days - (1 if amount > 0 else 0)
             total += amount
             weighted += (days - Decimal(elapsed)) * amount
-        denominator = beginning * days + weighted
-        if denominator <= 0:
-            raise _Undefined
-        return (ending - beginning - total) * days / denominator
+        return ending - beginning - total, beginning * days + weighted
 
 
 def link(returns: Iterable[Decimal]) -> Decimal:
@@ -1155,11 +1176,16 @@ def _subperiod(
         return None
 
     returns: list[BasisReturn] = []
+    measures: list[BasisMeasure] = []
     for basis in BASES:
         timed = [(flow.on, flow.amount) for flow in flows]
         # A fee the basis does not deduct is undone as an outflow at the end of
         # its day (ADR 0040 §8): over one day, exactly adding it back.
         timed.extend((day.on, -day.undone[basis]) for day in covered if day.undone[basis])
+        gain, capital = dietz_parts(
+            begin.value, end.value, timed, after=begin.on, through=end.on
+        )
+        measures.append(BasisMeasure(basis, gain, capital))
         try:
             value = dietz(begin.value, end.value, timed, after=begin.on, through=end.on)
         except _Undefined:
@@ -1187,6 +1213,7 @@ def _subperiod(
         flows=tuple(flows),
         returns=tuple(returns),
         is_estimated=begin.estimated or end.estimated,
+        measures=tuple(measures),
     )
 
 

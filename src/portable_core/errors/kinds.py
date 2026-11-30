@@ -190,6 +190,12 @@ E_RISK_NO_RISK_FREE: Final = "PT-E-RISK-NO-RISK-FREE"
 E_RISK_FREE_ASSIGNMENT: Final = "PT-E-RISK-FREE-ASSIGNMENT"
 #: ADR 0051, phase 2. Excess returns that do not vary, so no ratio is defined.
 E_RISK_SHARPE_UNDEFINED: Final = "PT-E-RISK-SHARPE-UNDEFINED"
+#: ADR 0053 §4. A dividend in a taxable account whose qualified status is not
+#: recorded: its tax is unknown, and is never assumed.
+E_AFTER_TAX_DIVIDEND_UNDECLARED: Final = "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
+#: ADR 0053 §4. Interest on an instrument whose federal or state exemption is
+#: not declared: a Treasury's or a municipal bond's would be overtaxed.
+E_AFTER_TAX_INTEREST_UNDECLARED: Final = "PT-E-AFTER-TAX-INTEREST-UNDECLARED"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -333,6 +339,8 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_RISK_NO_RISK_FREE,
     E_RISK_FREE_ASSIGNMENT,
     E_RISK_SHARPE_UNDEFINED,
+    E_AFTER_TAX_DIVIDEND_UNDECLARED,
+    E_AFTER_TAX_INTEREST_UNDECLARED,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

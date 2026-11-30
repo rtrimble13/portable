@@ -1,6 +1,6 @@
 # ADR 0053 — After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it
 
-- **Status:** Proposed (2026-11-30)
+- **Status:** Accepted (owner, 2026-11-30): all eight open questions as recommended. See Owner's answers
 - **Date:** 2026-11-30
 - **Milestone:** v0.2, issue 10 (P2); roadmap item 12
 - **Governs:** the USIPC After-Tax Performance Standards (revised effective 1 January 2011), not GIPS; `PORT-GIPS-H08` (supplemental information); `docs/gips-standard.md` §7.1; `CLAUDE.md` invariants 1, 6, 9 and 10, and its traps on wash sales, return of capital and tax advice
@@ -287,6 +287,23 @@ As of each fiscal year end:
 
    Recommended: three phases, checking in before any schema change (question
    4).
+
+## Owner's answers (2026-11-30)
+
+All eight as recommended:
+
+1. **Mark-to-liquidation**, in addition, in place of post-liquidation.
+2. **The plain sum of rates**, federal + state + NIIT, as `pt tax` uses.
+3. **Income taxed on the day it is recognized**: the ex-date for dividends,
+   as accrued for interest.
+4. **A declared tax character on each interest-bearing instrument**, with a
+   refusal until it is declared. A schema change, checked in before it is
+   made.
+5. **An undeclared dividend character refuses.**
+6. **Sheltered accounts untaxed**, the withdrawal tax out of scope.
+7. **Net-of-fees, fees not deductible.**
+8. **Three phases**: pre-liquidation, then mark-to-liquidation, then the
+   after-tax three-year σ.
 
 ## Consequences
 
