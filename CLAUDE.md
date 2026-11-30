@@ -461,6 +461,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0048 | Policy allocation and drift: declared classes, an effective-dated target, and drift at the market value a snapshot records |
   | 0049 | Every version on main is a release: one number in source, raised by the pull request, published by the merge |
   | 0050 | Benchmarks are built, not only read: a `.bmk` file holds units of securities, and its total return is computed from their prices and every distribution |
+  | 0051 | Risk figures: a three-year standard deviation from 36 calendar-month returns, Sharpe against a risk-free index built by `bmk`, and drawdown |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager

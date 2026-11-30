@@ -177,6 +177,12 @@ E_BENCHMARK_LEVEL_MISSING: Final = "PT-E-BENCHMARK-LEVEL-MISSING"
 #: ADR 0050, phase 3. An account's return, set beside no benchmark: a
 #: benchmark is assigned to the portfolio, not to an account.
 E_BENCHMARK_PORTFOLIO_ONLY: Final = "PT-E-BENCHMARK-PORTFOLIO-ONLY"
+#: ADR 0051. Fewer than 36 consecutive whole, measured months, so no
+#: three-year figure (PORT-GIPS-F02).
+E_RISK_TOO_FEW_MONTHS: Final = "PT-E-RISK-TOO-FEW-MONTHS"
+#: ADR 0051, PORT-GIPS-F03. A risk figure's portfolio and benchmark series
+#: read at different periodicities or over different periods.
+E_GIPS_RISK_PERIODICITY: Final = "PT-E-GIPS-RISK-PERIODICITY"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -315,6 +321,8 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_BENCHMARK_ASSIGNMENT,
     E_BENCHMARK_LEVEL_MISSING,
     E_BENCHMARK_PORTFOLIO_ONLY,
+    E_RISK_TOO_FEW_MONTHS,
+    E_GIPS_RISK_PERIODICITY,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

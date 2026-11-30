@@ -59,6 +59,8 @@ __all__ = [
     "Assignment",
     "BenchmarkReturn",
     "ImportReport",
+    "LevelCache",
+    "Levels",
     "Segment",
     "active_return",
     "assign",
@@ -445,8 +447,26 @@ def assign(
 # ── a benchmark's return over a window ───────────────────────────────────────
 
 
+@dataclass(frozen=True, slots=True)
+class Levels:
+    """One benchmark's levels, read once and sorted once, for many reads."""
+
+    days: tuple[date, ...]
+    by_day: dict[date, Decimal]
+
+    @classmethod
+    def of(cls, levels: dict[date, Decimal]) -> Levels:
+        return cls(tuple(sorted(levels)), levels)
+
+
+#: Each benchmark's levels, by `benchmark_id`, for a caller that reads one
+#: benchmark at many dates. A cache, read within one command: nothing writes
+#: a level while it is held.
+LevelCache = dict[int, Levels]
+
+
 def level_on(
-    benchmark: Benchmark, levels: dict[date, Decimal], on: date
+    benchmark: Benchmark, levels: dict[date, Decimal] | Levels, on: date
 ) -> tuple[date, Decimal]:
     """*benchmark*'s level at the close of *on*. ADR 0050, phase 3, decision 3.
 
@@ -457,11 +477,12 @@ def level_on(
     Raises:
         DataUnavailableError: there is no such level.
     """
-    days = sorted(levels)
+    read = levels if isinstance(levels, Levels) else Levels.of(levels)
+    days, by_day = read.days, read.by_day
     if benchmark.periodicity == "daily":
         if days and days[0] <= on <= days[-1]:
             found = days[bisect_right(days, on) - 1]
-            return found, levels[found]
+            return found, by_day[found]
         why = (
             "it has no levels"
             if not days
@@ -472,8 +493,8 @@ def level_on(
             "measure a period its levels cover."
         )
     else:
-        if on in levels:
-            return on, levels[on]
+        if on in by_day:
+            return on, by_day[on]
         why = f"its levels are {benchmark.periodicity}, and none is dated then"
         remedy = (
             f"A {benchmark.periodicity} series is read only on the dates it has a level. "
@@ -534,6 +555,7 @@ def window_return(
     after: date,
     through: date,
     assignments: Sequence[Assignment] | None = None,
+    cache: LevelCache | None = None,
 ) -> BenchmarkReturn:
     """The benchmark's cumulative return from the close of *after* to the close of *through*.
 
@@ -545,6 +567,9 @@ def window_return(
     A benchmark with no level at a boundary leaves the whole window without
     a return, and says why (``PORT-GIPS-G02``). Nothing is carried or
     interpolated.
+
+    *cache* keeps each benchmark's levels between calls, for a caller that
+    measures many windows: a daily drawdown reads one at every valuation day.
     """
     if through <= after:
         raise ValueError(f"a window ends ({through}) after it starts ({after})")
@@ -561,12 +586,7 @@ def window_return(
             if current.is_default:
                 segments.append(Segment(CASH_ZERO, first, last, None, None, _ZERO))
                 continue
-            levels = {
-                day: level
-                for day, (level, _) in repos.benchmarks.levels(
-                    current.benchmark.benchmark_id
-                ).items()
-            }
+            levels = _levels(repos, current.benchmark.benchmark_id, cache)
             try:
                 start = level_on(current.benchmark, levels, first - _DAY)
                 end = level_on(current.benchmark, levels, last)
@@ -581,11 +601,23 @@ def window_return(
         return BenchmarkReturn(after, through, growth - _ONE, tuple(segments), None)
 
 
+def _levels(repos: Repositories, benchmark_id: int, cache: LevelCache | None) -> Levels:
+    if cache is not None and benchmark_id in cache:
+        return cache[benchmark_id]
+    read = Levels.of(
+        {day: level for day, (level, _) in repos.benchmarks.levels(benchmark_id).items()}
+    )
+    if cache is not None:
+        cache[benchmark_id] = read
+    return read
+
+
 def beside(
     repos: Repositories,
     result: TimeWeightedReturn,
     *,
     assignments: Sequence[Assignment] | None = None,
+    cache: LevelCache | None = None,
 ) -> BenchmarkReturn:
     """The benchmark's return over exactly the days *result* covers.
 
@@ -608,7 +640,9 @@ def beside(
                 account=result.account,
             ),
         )
-    return window_return(repos, after=after, through=result.end, assignments=assignments)
+    return window_return(
+        repos, after=after, through=result.end, assignments=assignments, cache=cache
+    )
 
 
 def active_return(portfolio: Decimal, benchmark: Decimal) -> Decimal:

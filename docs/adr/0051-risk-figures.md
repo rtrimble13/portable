@@ -1,6 +1,6 @@
 # ADR 0051 — Risk figures: a three-year standard deviation from 36 calendar-month returns, Sharpe against a risk-free index built by `bmk`, and drawdown
 
-- **Status:** Proposed (2026-11-29). The owner has answered five of the review's six questions (below); seven narrower questions remain open
+- **Status:** Accepted (owner, 2026-11-30): the review's six questions as answered below, and the seven open questions as recommended. See Owner's answers to the open questions
 - **Date:** 2026-11-29
 - **Milestone:** v0.2, issue 7 (P1); roadmap item 10
 - **Governs:** `PORT-GIPS-F01` (the three-year annualized standard deviation, from monthly returns, of the portfolio and its benchmark), `F02` (disclosed when 36 monthly returns are unavailable), `F03` (matched periodicity and method), `F04` (the return basis risk figures use), `F05` (the risk-free rate named), `B07` (nothing under a year annualized); `CLAUDE.md` invariants 1, 3, 6, 9 and 10
@@ -213,8 +213,9 @@ Sharpe = √12 × ē / s(e)
   the fund's expenses, its levels' source hash, and the assignment's date
   (`PORT-GIPS-F05`).
 
-A Sharpe ratio is not annualized in the sense `PORT-GIPS-B07` forbids under
-a year. It is never shown under 36 months in any case.
+The ratio is annualized, as σ is: the mean excess return × 12 over the
+deviation × √12. `PORT-GIPS-B07` forbids annualizing only a period under a
+year, and a ratio is shown only over 36 months.
 
 ### 5. Drawdown (answer 5)
 
@@ -315,6 +316,21 @@ from `duk` directly.
 7. **One phase or two.** σ and drawdown first, with no schema change, then
    the risk-free assignment (schema 15) and the Sharpe ratio. Or both at
    once. Recommended: two, checking in before schema 15.
+
+## Owner's answers to the open questions (2026-11-30)
+
+All seven as recommended, after the owner asked for two to be explained and
+confirmed that σ and the Sharpe ratio are annualized (§2, §4):
+
+1. **Sharpe's denominator** is the deviation of the excess returns.
+2. **The rows** are each fiscal year end, and the latest month end.
+3. **The risk-free series** is a BIL index built by `bmk`, its expense drag
+   disclosed.
+4. **No rate, no ratio.**
+5. **Daily applies to drawdown only.**
+6. **A new command**, `pert risk`.
+7. **Two phases**, checking in before schema 15. Both ship in one release,
+   so `risk-1.0` is published whole.
 
 ## Consequences
 
