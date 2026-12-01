@@ -2,7 +2,8 @@
 
 Nothing here computes a figure. Each section is what `pert periods`,
 `pert risk`, `pert mwr` or `pt allocation drift` gives on the same date, so
-every number on the page equals its own command's. What this module decides
+every number on the page equals its own command's; `pert after-tax` included,
+whose rows are taken from the same walk as the returns. What this module decides
 is which sections a page holds, and that a section which cannot be computed
 keeps its place with its reason (§3). Only the returns section refuses the
 page: nothing else on it means anything without it.
@@ -20,6 +21,7 @@ from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import E_RETURN_UNDEFINED
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import allocation, money_weighted, risk
+from portable_core.services.after_tax import AfterTaxRow, AfterTaxTable, after_tax_table
 from portable_core.services.allocation import DriftReport
 from portable_core.services.periods import PeriodRow, PeriodTable, period_table
 from portable_core.services.risk import RiskReport
@@ -52,6 +54,9 @@ class Summary:
     mwr_refusal: PortableError | None
     #: At the most recent fiscal year end, then at --as-of (PORT-GIPS-H05).
     level5: tuple[Level5, ...]
+    #: Supplemental, from the same walk as ``periods`` (ADR 0053).
+    after_tax: AfterTaxTable | None
+    after_tax_refusal: PortableError | None
 
     @property
     def since_inception(self) -> PeriodRow:
@@ -63,6 +68,12 @@ class Summary:
     def latest_fiscal_year(self) -> PeriodRow | None:
         measured = [row for row in self.periods.fiscal_years if row.result is not None]
         return measured[-1] if measured else None
+
+    def after_tax_of(self, row: PeriodRow) -> AfterTaxRow | None:
+        """The after-tax row measured over *row*'s days, or None when none was taken."""
+        if self.after_tax is None:
+            return None
+        return next((found for found in self.after_tax.rows if found.row is row), None)
 
 
 def summary(
@@ -98,6 +109,18 @@ def summary(
         drift_refusal: PortableError | None = None
     except PortableError as refusal:
         drift, warnings, drift_refusal = None, (), refusal
+
+    try:
+        taxed: AfterTaxTable | None = after_tax_table(
+            repos,
+            through=as_of,
+            staleness_days=staleness_days,
+            estimate=estimate,
+            periods=table,
+        )
+        taxed_refusal: PortableError | None = None
+    except PortableError as refusal:
+        taxed, taxed_refusal = None, refusal
 
     since = next(row for row in table.summary if row.window.kind is PeriodKind.SINCE_INCEPTION)
     mwr: MoneyWeightedReturn | None = None
@@ -142,6 +165,8 @@ def summary(
         mwr=mwr,
         mwr_refusal=mwr_refusal,
         level5=(year_end, _level5(f"As of {as_of.isoformat()}", since)),
+        after_tax=taxed,
+        after_tax_refusal=taxed_refusal,
     )
 
 

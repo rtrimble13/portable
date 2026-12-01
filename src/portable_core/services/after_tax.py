@@ -686,15 +686,20 @@ def after_tax_table(
     account: Account | None = None,
     staleness_days: int,
     estimate: Decimal | None = None,
+    periods: PeriodTable | None = None,
 ) -> AfterTaxTable:
     """Every period `pert periods` measures, after tax, and each year's figures. ADR 0053.
+
+    *periods* is that table when the caller has it already, as `pert summary`
+    does, so the page's after-tax rows are taken from the same walk as its
+    returns; it must be the table for *through*, *account* and *estimate*.
 
     Raises:
         PortableError: what `pert periods` raises when no period can be
             measured. A period the after-tax return cannot cover keeps its
             place with its reason.
     """
-    table = period_table(
+    table = periods or period_table(
         repos,
         through=through,
         account=account,
