@@ -55,8 +55,9 @@ def holding(holding_template: Path, portfolio: Path) -> str:
 
 
 def _dividend(run_pt: CliRunner, port: str, *extra: str) -> None:
-    run_pt("--port", port, "income", "dividend", "XYZ", "-a", "B", "--amount", "100",
-           "--ex-date", "2024-02-05", "--pay-date", "2024-02-09", *extra)  # fmt: skip
+    run_pt("--port", port, "income", "dividend", "XYZ", "--qualified", "-a", "B",
+           "--amount", "100", "--ex-date", "2024-02-05", "--pay-date", "2024-02-09",
+           *extra)  # fmt: skip
 
 
 def _value(run_pt: CliRunner, port: str) -> None:
@@ -123,7 +124,7 @@ def test_entering_a_dividend_removes_snapshots_from_its_ex_date(
     """Before: only those from the pay-date went, and 02-05 to 02-08 stood
     without the receivable they should have carried."""
     _value(run_pt, holding)
-    result = run_pt("--port", holding, "income", "dividend", "XYZ", "-a", "B",
+    result = run_pt("--port", holding, "income", "dividend", "XYZ", "--qualified", "-a", "B",
                     "--amount", "100", "--ex-date", "2024-02-05",
                     "--pay-date", "2024-02-09")  # fmt: skip
 

@@ -18,6 +18,20 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-01
+
+### Changed
+
+- **`pt income dividend` requires `--qualified` or `--non-qualified`**
+  ([ADR 0053](docs/adr/0053-after-tax-performance.md), as built). It used to
+  record a dividend as qualified unless told otherwise. Since 0.8.0 the
+  after-tax return taxes a qualified dividend at the long-term rate, so a
+  non-qualified dividend entered without the flag was taxed at the wrong rate
+  and nothing said so. A dividend without either flag is now refused (exit
+  2), and so is one with `--reinvest-units`. **A script that records
+  dividends without the flag must add it.** Rows already in a ledger keep
+  the character they were recorded with.
+
 ## [0.8.0] - 2026-12-01
 
 ### Added

@@ -10,7 +10,7 @@ import typer
 
 from portable_core.decimals import quantize_money
 from portable_core.domain.enums import FeeClass, TransactionType
-from portable_core.errors import ValidationError
+from portable_core.errors import UsageError, ValidationError
 from portable_core.formatters import CommandResult
 from portable_core.services.trading import TradingService
 from portable_pt import state
@@ -248,6 +248,10 @@ def margin_interest(
 # ── income ───────────────────────────────────────────────────────────────────
 
 
+#: Distributions whose tax character the owner states; `pt income dividend` has no default.
+_NEEDS_CHARACTER = frozenset({TransactionType.DIVIDEND, TransactionType.DIVIDEND_REINVEST})
+
+
 def _income(
     txn_type: TransactionType,
     symbol: str,
@@ -264,6 +268,17 @@ def _income(
     reinvest_units: str | None = None,
 ) -> None:
     def action() -> CommandResult:
+        if txn_type in _NEEDS_CHARACTER and qualified is None:
+            # ADR 0053, as built: a default here would be a tax character nobody
+            # stated, and the after-tax return would tax it at that rate unseen.
+            raise UsageError(
+                "a dividend's tax character must be stated: --qualified or --non-qualified",
+                remedy=(
+                    "The payer's statement or the 1099-DIV says which: box 1b is the "
+                    "qualified part. A dividend paid in both parts is two rows."
+                ),
+                symbol=symbol,
+            )
         ctx = state.with_portfolio()
         repos = ctx.require_portfolio()
         found = repos.accounts.resolve(account)
@@ -345,8 +360,12 @@ def dividend(
         str | None, typer.Option("--pay-date", help="When the cash arrived.")
     ] = None,
     qualified: Annotated[
-        bool, typer.Option("--qualified/--non-qualified", help="Tax character.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--qualified/--non-qualified",
+            help="Tax character, as the payer reports it. Required: there is no default.",
+        ),
+    ] = None,
     note: Annotated[str | None, typer.Option("--note")] = None,
     ref: RefOpt = None,
     withheld: WithheldOpt = None,
