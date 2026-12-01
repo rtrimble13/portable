@@ -270,8 +270,9 @@ def test_a_dividend_inside_the_carry_is_counted_once(
     490,000 + 50 + 10,150 = 500,200, as without the dividend. 02-05 is
     490,050 + 10,400. Carried at 102, 01-31 would read 500,250 and the
     dividend would be counted twice."""
-    run_pt("--port", month_end, "income", "dividend", "XYZ", "-a", "B", "--amount", "50.00",
-           "--ex-date", "2024-01-30", "--pay-date", "2024-02-02")  # fmt: skip
+    run_pt("--port", month_end, "income", "dividend", "XYZ", "--qualified", "-a", "B",
+           "--amount", "50.00", "--ex-date", "2024-01-30",
+           "--pay-date", "2024-02-02")  # fmt: skip
     _value(run_pt, month_end, "2024-02-05")
     payload = run_pert("--port", month_end, "twr", "--to", "2024-02-05", "--estimate",
                        "0.05").json()  # fmt: skip

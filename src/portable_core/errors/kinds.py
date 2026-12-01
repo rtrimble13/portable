@@ -190,6 +190,13 @@ E_RISK_NO_RISK_FREE: Final = "PT-E-RISK-NO-RISK-FREE"
 E_RISK_FREE_ASSIGNMENT: Final = "PT-E-RISK-FREE-ASSIGNMENT"
 #: ADR 0051, phase 2. Excess returns that do not vary, so no ratio is defined.
 E_RISK_SHARPE_UNDEFINED: Final = "PT-E-RISK-SHARPE-UNDEFINED"
+#: A relative figure over a month with a day at Cash (0%): no comparison (ADR 0054 §1).
+E_RISK_BENCHMARK_DEFAULT: Final = "PT-E-RISK-BENCHMARK-DEFAULT"
+#: Capture over months of a kind the benchmark never had (ADR 0054 §4).
+E_RISK_NO_UP_MONTHS: Final = "PT-E-RISK-NO-UP-MONTHS"
+E_RISK_NO_DOWN_MONTHS: Final = "PT-E-RISK-NO-DOWN-MONTHS"
+#: An information ratio over a tracking error of zero (ADR 0054 §3).
+E_RISK_INFORMATION_RATIO_UNDEFINED: Final = "PT-E-RISK-INFORMATION-RATIO-UNDEFINED"
 #: ADR 0053 §4. A dividend in a taxable account whose qualified status is not
 #: recorded: its tax is unknown, and is never assumed.
 E_AFTER_TAX_DIVIDEND_UNDECLARED: Final = "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
@@ -339,6 +346,10 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_RISK_NO_RISK_FREE,
     E_RISK_FREE_ASSIGNMENT,
     E_RISK_SHARPE_UNDEFINED,
+    E_RISK_BENCHMARK_DEFAULT,
+    E_RISK_NO_UP_MONTHS,
+    E_RISK_NO_DOWN_MONTHS,
+    E_RISK_INFORMATION_RATIO_UNDEFINED,
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
     E_CASH_INSUFFICIENT,

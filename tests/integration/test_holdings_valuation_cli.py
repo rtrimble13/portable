@@ -62,8 +62,8 @@ def _build(run_pt: CliRunner, portfolio: Path) -> str:
        "--assumption", "a right received for nothing", "-d", "2024-01-03")  # fmt: skip
     pt("buy", BOND, "--qty", "10000", "--price", "101.24", "--date", "2024-06-20", "-a", "B",
        "--settlement", "2024-06-21", "--accrued-interest", "42.73")  # fmt: skip
-    pt("income", "dividend", "XYZ", "-a", "B", "--amount", "25", "--ex-date", "2024-07-05",
-       "--pay-date", "2024-07-20")  # fmt: skip
+    pt("income", "dividend", "XYZ", "--qualified", "-a", "B", "--amount", "25",
+       "--ex-date", "2024-07-05", "--pay-date", "2024-07-20")  # fmt: skip
     for on in (ON, AFTER_COUPON):
         pt("price", "set", "XYZ", "--price", "55", "--date", on)
         pt("price", "set", BOND, "--price", "101.50", "--date", on)

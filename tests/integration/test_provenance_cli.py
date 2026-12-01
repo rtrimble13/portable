@@ -56,6 +56,7 @@ def test_a_dividend_records_gross_and_net_separately(run_pt: CliRunner, held: Pa
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -92,6 +93,7 @@ def test_withholding_is_not_reported_as_a_fee(run_pt: CliRunner, held: Path) -> 
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -113,6 +115,7 @@ def test_the_reclaimable_split_round_trips(run_pt: CliRunner, held: Path) -> Non
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -136,6 +139,7 @@ def test_no_withholding_leaves_the_reclaim_null(run_pt: CliRunner, held: Path) -
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -155,6 +159,7 @@ def test_a_reclaim_above_the_withholding_is_refused(run_pt: CliRunner, held: Pat
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -178,6 +183,7 @@ def test_withholding_above_the_gross_is_refused(run_pt: CliRunner, held: Path) -
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -446,6 +452,7 @@ def test_a_reinvested_dividend_opens_a_lot_and_leaves_cash_alone(
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
@@ -503,3 +510,26 @@ def test_a_capital_gain_distribution_is_recorded_by_its_character(
         expect=2,
     )
     assert result.returncode == 2
+
+
+def test_a_dividend_without_its_tax_character_is_refused(run_pt: CliRunner, held: Path) -> None:
+    """ADR 0053: no default. A character nobody stated would be taxed unseen.
+
+    The after-tax return taxes a qualified dividend at the long-term rate and
+    a non-qualified one at the short-term rate, so a default of either is a
+    wrong number for every dividend of the other kind.
+    """
+    common = ("--port", str(held), "income", "dividend", "AAPL", "-a", "B", "--amount", "10.00")
+    refused = run_pt(*common, "--pay-date", "2024-03-15", expect=2)
+    error = refused.json()["error"]
+    assert error["code"] == "PT-E-USAGE"
+    assert "--qualified or --non-qualified" in error["message"]
+    assert "1099-DIV" in error["remedy"]
+    reinvested = run_pt(
+        *common, "--reinvest-units", "0.05", "--pay-date", "2024-03-15", expect=2
+    )
+    assert reinvested.json()["error"]["code"] == "PT-E-USAGE"
+
+    for flag, recorded in (("--qualified", True), ("--non-qualified", False)):
+        created = run_pt(*common, flag, "--pay-date", "2024-03-15").ok()
+        assert created.data["qualified"] is recorded

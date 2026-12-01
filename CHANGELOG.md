@@ -18,6 +18,45 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
+### Added
+
+- **Tracking error, the information ratio, and up and down capture in
+  `pert risk`** (issue 83, [ADR 0054](docs/adr/0054-tracking-error-and-capture.md)).
+  Each 36-month row now sets the portfolio against its benchmark:
+  - **Tracking error:** the sample deviation of the monthly active returns
+    (portfolio less benchmark, arithmetic), annualized by √12, through the
+    standard deviation's own function (`PORT-GIPS-F03`).
+  - **Information ratio:** the annualized active return over the tracking
+    error.
+  - **Up and down capture:** Morningstar's annualized geometric mean over
+    the months the benchmark rose or fell, portfolio over benchmark. A flat
+    month counts in neither, and the counts are reported.
+  - **Refused, never zero:**
+    - every figure, when any of the 36 months has a day at Cash (0%):
+      against 0% there is nothing to compare;
+    - capture, over months of a kind the benchmark never had;
+    - the information ratio, over a tracking error of zero;
+    - every figure at account level, which has no benchmark.
+  - The sample has a benchmark only from 2025-01-03, so it shows the reason
+    on every row.
+  - JSON as **`risk-1.1`** (each row's `relative`), and **`summary-1.2`**,
+    whose risk section is `risk-1.1`'s. Nothing in the earlier versions
+    changed.
+
+### Changed
+
+- **`pt income dividend` requires `--qualified` or `--non-qualified`**
+  ([ADR 0053](docs/adr/0053-after-tax-performance.md), as built). It used to
+  record a dividend as qualified unless told otherwise. Since 0.8.0 the
+  after-tax return taxes a qualified dividend at the long-term rate, so a
+  non-qualified dividend entered without the flag was taxed at the wrong rate
+  and nothing said so. A dividend without either flag is now refused (exit
+  2), and so is one with `--reinvest-units`. **A script that records
+  dividends without the flag must add it.** Rows already in a ledger keep
+  the character they were recorded with.
+
 ## [0.8.0] - 2026-12-01
 
 ### Added

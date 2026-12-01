@@ -360,11 +360,14 @@ Where the code settles what the text above left open:
   `summary-1.1`. `data.supplemental` is unchanged, so a 1.0 reader still
   reads the page. Each entry is `pert after-tax`'s own row with `shown`,
   the one return the page prints.
-- **Not found in the ledger**: `pt income dividend` records a dividend as
-  qualified unless `--non-qualified` is given. A hand-entered dividend is
-  therefore never "undeclared", and the refusal of §4 is reached only by
-  imports and rows that leave it unknown. Whether that default should go is
-  a question for the owner, not changed here.
+- **`pt income dividend` has no default character** (0.8.1). It recorded a
+  dividend as qualified unless `--non-qualified` was given, so a dividend
+  entered by hand was never "undeclared", and §4's refusal could not fire
+  for one. A non-qualified dividend entered without the flag would have been
+  taxed at the long-term rate unseen. Now `--qualified` or `--non-qualified`
+  is required, for a reinvested dividend too, and a dividend without one is
+  refused with exit 2. An importer still records an unknown character as
+  unknown, and the after-tax return refuses it there.
 
 ## Consequences
 

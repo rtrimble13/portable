@@ -205,7 +205,7 @@ def _render(found: Summary, shown: Basis, *, portfolio: str | None) -> CommandRe
         as_of=found.as_of,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="summary-1.1.json",
+        schema_ref="summary-1.2.json",
     )
 
 

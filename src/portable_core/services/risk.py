@@ -38,15 +38,26 @@ from portable_core.domain.returns import Basis, TimeWeightedReturn
 from portable_core.errors import GipsRefusalError, PortableError, ValidationError
 from portable_core.errors.kinds import (
     E_GIPS_RISK_PERIODICITY,
+    E_RETURN_TOTAL_LOSS,
+    E_RISK_BENCHMARK_DEFAULT,
     E_RISK_FREE_ASSIGNMENT,
+    E_RISK_INFORMATION_RATIO_UNDEFINED,
+    E_RISK_NO_DOWN_MONTHS,
     E_RISK_NO_RISK_FREE,
+    E_RISK_NO_UP_MONTHS,
     E_RISK_SHARPE_UNDEFINED,
     E_RISK_TOO_FEW_MONTHS,
 )
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import benchmarks, returns
 from portable_core.services.benchmarks import BenchmarkReturn, LevelCache
-from portable_core.services.periods import INCEPTION, RESTART, TERMINATION, fiscal_year_end
+from portable_core.services.periods import (
+    INCEPTION,
+    RESTART,
+    TERMINATION,
+    annualize,
+    fiscal_year_end,
+)
 from portable_core.services.returns import RETURN_CONTEXT, Walk, track_records
 
 __all__ = [
@@ -54,18 +65,23 @@ __all__ = [
     "Drawdown",
     "Month",
     "Periodicity",
+    "Relative",
     "RiskFree",
     "RiskReport",
     "RiskRow",
     "Series",
     "Side",
+    "active_returns",
     "annualized_deviation",
     "annualized_sharpe",
     "assign_risk_free",
+    "capture",
+    "information_ratio",
     "max_drawdown",
     "risk_free_history",
     "risk_free_return",
     "risk_report",
+    "tracking_error",
 ]
 
 #: The run a three-year figure is computed from (PORT-GIPS-F01).
@@ -214,6 +230,113 @@ def annualized_sharpe(excess: Sequence[Decimal]) -> Decimal:
                 remedy="A ratio over a deviation of zero would be infinite, or 0/0.",
             )
         return _TWELVE.sqrt() * mean / variance.sqrt()
+
+
+# ── relative to the benchmark (ADR 0054) ─────────────────────────────────────
+
+
+def active_returns(portfolio: Series, benchmark: Series) -> tuple[Decimal, ...]:
+    """Each period's portfolio return less the benchmark's, arithmetic. ADR 0054 §1.
+
+    ADR 0050's active return, period by period. The two series must be read
+    at the same dates (``PORT-GIPS-F03``).
+    """
+    require_parity(portfolio, benchmark)
+    with decimal.localcontext(RETURN_CONTEXT):
+        return tuple(
+            mine - theirs
+            for mine, theirs in zip(portfolio.values, benchmark.values, strict=True)
+        )
+
+
+def tracking_error(portfolio: Series, benchmark: Series) -> Decimal:
+    """The sample deviation of the monthly active returns, x sqrt(12). ADR 0054 §2.
+
+    Through :func:`annualized_deviation`, the standard deviation's own
+    function, so the method is the same by construction (``PORT-GIPS-F03``).
+    """
+    return annualized_deviation(active_returns(portfolio, benchmark))
+
+
+def information_ratio(portfolio: Series, benchmark: Series) -> tuple[Decimal, Decimal]:
+    """The annualized active return, and it over the tracking error. ADR 0054 §3.
+
+    The numerator is ADR 0050's: each side's return over the series linked,
+    annualized by anniversary, and the difference of the two rates.
+
+    Raises:
+        GipsRefusalError: the series is under a year (``PORT-GIPS-B07``).
+        ValidationError: the tracking error is zero, so no ratio is defined.
+    """
+    error = tracking_error(portfolio, benchmark)
+    through = portfolio.points[-1][0]
+    with decimal.localcontext(RETURN_CONTEXT):
+        mine = annualize(_linked(portfolio.values), after=portfolio.after, through=through)
+        theirs = annualize(_linked(benchmark.values), after=benchmark.after, through=through)
+        active = mine - theirs
+        if not error:
+            raise ValidationError(
+                "the active return is the same every month, so the tracking error is "
+                "zero and no information ratio is defined",
+                code=E_RISK_INFORMATION_RATIO_UNDEFINED,
+                remedy="A ratio over a deviation of zero would be infinite, or 0/0.",
+            )
+        return active, active / error
+
+
+def capture(portfolio: Series, benchmark: Series, *, up: bool) -> tuple[Decimal, int]:
+    """Up or down capture, and the number of months it is over. ADR 0054 §4.
+
+    Morningstar's definition: over the months the benchmark rose (or fell),
+    each side's geometric mean monthly return annualized,
+    ``(product of (1 + r))^(12/n) - 1``, and the portfolio's over the
+    benchmark's. A month the benchmark was exactly flat is in neither set.
+
+    Raises:
+        ValidationError: the benchmark had no month of the kind, or a side
+            lost everything over them.
+    """
+    require_parity(portfolio, benchmark)
+    pairs = [
+        (mine, theirs)
+        for mine, theirs in zip(portfolio.values, benchmark.values, strict=True)
+        if (theirs > 0 if up else theirs < 0)
+    ]
+    if not pairs:
+        kind = "rose" if up else "fell"
+        raise ValidationError(
+            f"the benchmark {kind} in none of the {len(benchmark.points)} months, so "
+            f"{'up' if up else 'down'} capture has nothing to measure",
+            code=E_RISK_NO_UP_MONTHS if up else E_RISK_NO_DOWN_MONTHS,
+            remedy="A capture ratio over no months is undefined, not 0.",
+            months=len(benchmark.points),
+        )
+    with decimal.localcontext(RETURN_CONTEXT):
+        mine = _annualized_mean([value for value, _ in pairs])
+        theirs = _annualized_mean([value for _, value in pairs])
+        return mine / theirs, len(pairs)
+
+
+def _linked(values: Sequence[Decimal]) -> Decimal:
+    with decimal.localcontext(RETURN_CONTEXT):
+        growth = _ONE
+        for value in values:
+            growth *= _ONE + value
+        return growth - _ONE
+
+
+def _annualized_mean(values: Sequence[Decimal]) -> Decimal:
+    """``exp(ln(product of (1 + r)) x 12 / n) - 1``, through correctly rounded ln and exp."""
+    with decimal.localcontext(RETURN_CONTEXT):
+        growth = _ONE + _linked(values)
+        if growth <= 0:
+            raise ValidationError(
+                f"a return of {growth - _ONE} over {len(values)} month(s) is a loss of "
+                "everything, and has no geometric mean",
+                code=E_RETURN_TOTAL_LOSS,
+                remedy="Nothing is clamped or estimated.",
+            )
+        return (growth.ln() * _TWELVE / Decimal(len(values))).exp() - _ONE
 
 
 # ── the risk-free rate ───────────────────────────────────────────────────────
@@ -435,6 +558,33 @@ class Side:
 
 
 @dataclass(frozen=True, slots=True)
+class Relative:
+    """The portfolio against its benchmark over one row's months. ADR 0054.
+
+    Each figure is a value or its reason, never both and never neither.
+    """
+
+    tracking_error: Decimal | None
+    tracking_error_refusal: PortableError | None
+    #: The information ratio's numerator: the difference of the annualized rates.
+    active_annualized: Decimal | None
+    information_ratio: Decimal | None
+    information_ratio_refusal: PortableError | None
+    up_capture: Decimal | None
+    up_capture_refusal: PortableError | None
+    down_capture: Decimal | None
+    down_capture_refusal: PortableError | None
+    #: How the months split by the benchmark's sign; None when not counted.
+    up_months: int | None
+    down_months: int | None
+    flat_months: int | None
+
+    @classmethod
+    def refused(cls, why: PortableError | None) -> Relative:
+        return cls(None, why, None, None, why, None, why, None, why, None, None, None)
+
+
+@dataclass(frozen=True, slots=True)
 class RiskRow:
     """The figures as of one month end, over the 36 months to it."""
 
@@ -451,6 +601,8 @@ class RiskRow:
     benchmark: Side
     #: PORT-GIPS-F02's disclosure, when it applies.
     disclosure: str | None
+    #: The portfolio against the benchmark (ADR 0054).
+    relative: Relative
 
 
 @dataclass(frozen=True, slots=True)
@@ -646,7 +798,7 @@ class _Context:
             refused = Side(None, why, None, why, None, why)
             return RiskRow(
                 label, end, annual, first, len(run), False, refused, refused,
-                self._f02(end, why),
+                self._f02(end, why), Relative.refused(why),
             )  # fmt: skip
         portfolio = self._monthly(run)
         benchmark, missing = self._benchmark_monthly(run)
@@ -683,6 +835,7 @@ class _Context:
                 bench_sharpe_refusal,
             ),
             disclosure=None,
+            relative=self._relative(run, portfolio, benchmark, missing),
         )
 
     def since_inception(self) -> SinceInception | None:
@@ -704,6 +857,95 @@ class _Context:
         estimated = any(m.result is not None and m.result.is_estimated for m in current)
         drawdowns = self._drawdowns(portfolio, benchmark, missing, record.inception, last)
         return SinceInception(record.inception, last, estimated, *drawdowns)
+
+    # ── relative to the benchmark ───────────────────────────────────────────
+
+    def _relative(
+        self,
+        run: Sequence[Month],
+        portfolio: Series,
+        benchmark: Series | None,
+        missing: PortableError | None,
+    ) -> Relative:
+        """ADR 0054: refused outright unless every month has a real benchmark beside it."""
+        if benchmark is None:
+            return Relative.refused(missing)
+        at_cash = [
+            month
+            for month in run
+            if month.benchmark is not None
+            and any(segment.is_default for segment in month.benchmark.segments)
+        ]
+        if at_cash:
+            last_cash = max(
+                segment.last
+                for month in at_cash
+                for segment in month.benchmark.segments  # type: ignore[union-attr]
+                if segment.is_default
+            )
+            # When a real benchmark took over, from the assignment history, not
+            # from the row's own months, which may end before it.
+            began = next(
+                (
+                    a.effective_from
+                    for a in self.assignments
+                    if a.effective_from is not None and a.effective_from > last_cash
+                ),
+                None,
+            )
+            since = (
+                f"none was assigned until {began.isoformat()}"
+                if began is not None
+                else f"none has been assigned after {last_cash.isoformat()}"
+            )
+            return Relative.refused(
+                ValidationError(
+                    f"{at_cash[0].first:%B %Y} and {len(at_cash) - 1} later month(s) are "
+                    f"set beside Cash (0%), not a benchmark: {since}",
+                    code=E_RISK_BENCHMARK_DEFAULT,
+                    remedy=(
+                        "Against 0%, the tracking error is the portfolio's own volatility "
+                        "and capture divides by zero. Each is shown once a benchmark has "
+                        "stood beside all 36 months, or when one is assigned from earlier "
+                        "with `pt benchmark assign`."
+                    ),
+                    months=len(at_cash),
+                    first=at_cash[0].first.isoformat(),
+                    benchmark_from=began.isoformat() if began is not None else None,
+                )
+            )
+        values = benchmark.values
+        error = tracking_error(portfolio, benchmark)
+        try:
+            active, ratio = information_ratio(portfolio, benchmark)
+            ratio_refusal: PortableError | None = None
+        except PortableError as refusal:
+            active, ratio, ratio_refusal = None, None, refusal
+        up = self._capture(portfolio, benchmark, up=True)
+        down = self._capture(portfolio, benchmark, up=False)
+        return Relative(
+            tracking_error=error,
+            tracking_error_refusal=None,
+            active_annualized=active,
+            information_ratio=ratio,
+            information_ratio_refusal=ratio_refusal,
+            up_capture=up[0],
+            up_capture_refusal=up[1],
+            down_capture=down[0],
+            down_capture_refusal=down[1],
+            up_months=sum(1 for value in values if value > 0),
+            down_months=sum(1 for value in values if value < 0),
+            flat_months=sum(1 for value in values if not value),
+        )
+
+    @staticmethod
+    def _capture(
+        portfolio: Series, benchmark: Series, *, up: bool
+    ) -> tuple[Decimal | None, PortableError | None]:
+        try:
+            return capture(portfolio, benchmark, up=up)[0], None
+        except PortableError as refusal:
+            return None, refusal
 
     # ── the Sharpe ratio ────────────────────────────────────────────────────
 

@@ -241,9 +241,9 @@ time-weighted return over the same days beside it.
   time-weighted return is marked on its own, and `twr.estimate` is
   `twr-2.0`'s estimate object.
 
-`pert risk` (`risk-1.0`, ADR 0051) carries the three-year standard
+`pert risk` (`risk-1.1`, ADR 0051 and 0054) carries the three-year standard
 deviation, the Sharpe ratio and maximum drawdown, for the portfolio and its
-benchmark.
+benchmark, and the portfolio against the benchmark.
 
 - **The rows.** Each fiscal year end the months reach, then the latest month
   end, each over the 36 calendar months to it. `months_counted` is the run
@@ -263,6 +263,16 @@ benchmark.
   every ratio is null with `PT-E-RISK-NO-RISK-FREE`.
 - **The months.** `months` holds every calendar month's return at the basis,
   the benchmark's, whether it counted, and why not.
+- **Relative to the benchmark** (new in 1.1): each row's `relative` holds:
+  - `tracking_error`, `information_ratio`, `up_capture` and
+    `down_capture`, each with its `*_refusal`, paired as the other figures
+    are;
+  - `active_annualized`;
+  - `up_months`, `down_months` and `flat_months`.
+
+  Every figure is refused with `PT-E-RISK-BENCHMARK-DEFAULT` while any of
+  the 36 months has a day at Cash (0%). The report-level `relative` object
+  states each definition.
 
 `pert after-tax` (`after-tax-1.0`, ADR 0053) is the pre-liquidation
 after-tax return over every period of `pert periods`, set beside the
@@ -288,10 +298,10 @@ net-of-fees return it is taken from.
   - `tax_disclaimer` and `wash_sales_not_detected` are required and
     non-empty, as on every tax report.
 
-`pert summary` (`summary-1.1`, ADR 0052) is one page for the portfolio.
+`pert summary` (`summary-1.2`, ADR 0052) is one page for the portfolio.
 
 - **Each section is its command's object.** `returns` holds `periods-2.0`
-  rows, `risk` is `risk-1.0`'s data, `allocation`'s classes are
+  rows, `risk` is `risk-1.1`'s data (from summary 1.2), `allocation`'s classes are
   `allocation-drift-1.0` rows, and `money_weighted` holds `mwr-1.0`'s two
   values over the same days.
 - **A section or its refusal.** `risk`, `allocation` and `money_weighted`

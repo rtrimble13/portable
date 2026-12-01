@@ -1,0 +1,938 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/risk-1.1.json",
+  "title": "pert risk",
+  "description": "The three-year standard deviation and maximum drawdown of the portfolio and its benchmark (ADR 0051).\n\nThe disclaimer is required and non-empty (docs/gips-standard.md §9.3). Every figure is computed at one basis, `basis`, gross-of-fees by default (PORT-GIPS-F04). The standard deviation is the sample deviation of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12) (PORT-GIPS-F01); the benchmark's is computed the same way over the same months (PORT-GIPS-F03). The Sharpe ratio is sqrt(12) x the mean monthly excess return over the risk-free rate, over the sample deviation of the excess returns, from the same 36 months; the rate is named in `risk_free` and `risk_free_disclosures` (PORT-GIPS-F05), and with none assigned every ratio is null, never computed over 0%. A row is each fiscal year end, and the latest month end. A figure is a value or null with its refusal, never both and never neither, and the schema enforces it (PORT-GIPS-F02). `months` carries every calendar month's return at the basis, and whether it counted and why not.\n\nVersion 1.1, from 1.0 (ADR 0054): each row gains `relative`, the portfolio against its benchmark over the row's own 36 months. The figures are the tracking error (the sample deviation of the monthly active returns, portfolio less benchmark, annualized by sqrt(12)), the information ratio (the annualized active return over the tracking error), and up and down capture (Morningstar's: over the months the benchmark rose, or fell, each side's geometric mean monthly return annualized, the portfolio's over the benchmark's). Each is a value or null beside its refusal, never both and never neither. Every one is refused with PT-E-RISK-BENCHMARK-DEFAULT unless a benchmark, not Cash (0%), stands beside every month. `up_months`, `down_months` and `flat_months` count the benchmark's months by sign. The top-level `relative` object states each definition. Nothing in 1.0 changed.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "disclaimer"
+  ],
+  "properties": {
+    "command": {
+      "const": "risk"
+    },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "level",
+        "account",
+        "through",
+        "basis",
+        "method",
+        "flow_timing",
+        "fiscal_year_end",
+        "deviation",
+        "drawdown_periodicity",
+        "rows",
+        "since_inception",
+        "months",
+        "benchmark_disclosures",
+        "sharpe",
+        "risk_free",
+        "risk_free_disclosures",
+        "relative"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "account",
+            "portfolio"
+          ]
+        },
+        "account": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "through": {
+          "$ref": "#/$defs/date",
+          "description": "The last month end on or before --as-of."
+        },
+        "basis": {
+          "$ref": "#/$defs/basis"
+        },
+        "method": {
+          "const": "twr"
+        },
+        "flow_timing": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fiscal_year_end": {
+          "type": "string",
+          "pattern": "^\\d{2}-\\d{2}$"
+        },
+        "deviation": {
+          "type": "object",
+          "required": [
+            "statistic",
+            "periodicity",
+            "months",
+            "annualized_by"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "statistic": {
+              "const": "sample"
+            },
+            "periodicity": {
+              "const": "monthly"
+            },
+            "months": {
+              "const": 36
+            },
+            "annualized_by": {
+              "const": "sqrt(12)"
+            }
+          }
+        },
+        "drawdown_periodicity": {
+          "$ref": "#/$defs/periodicity"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "since_inception": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sinceInception"
+            }
+          ]
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/month"
+          }
+        },
+        "benchmark_disclosures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sharpe": {
+          "type": "object",
+          "required": [
+            "excess_over",
+            "deviation_of",
+            "statistic",
+            "annualized_by"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "excess_over": {
+              "const": "risk_free_rate"
+            },
+            "deviation_of": {
+              "const": "excess_returns"
+            },
+            "statistic": {
+              "const": "sample"
+            },
+            "annualized_by": {
+              "const": "sqrt(12)"
+            }
+          }
+        },
+        "risk_free": {
+          "description": "Each risk-free rate a Sharpe ratio was computed over, in date order (PORT-GIPS-F05). Empty when none is assigned, and then every Sharpe ratio is null with PT-E-RISK-NO-RISK-FREE.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "effective_from",
+              "name",
+              "description",
+              "source",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "effective_from": {
+                "$ref": "#/$defs/date"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "risk_free_disclosures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "relative": {
+          "type": "object",
+          "required": [
+            "requires",
+            "active_return",
+            "tracking_error",
+            "information_ratio",
+            "capture"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "requires": {
+              "type": "string",
+              "minLength": 1
+            },
+            "active_return": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tracking_error": {
+              "type": "string",
+              "minLength": 1
+            },
+            "information_ratio": {
+              "type": "string",
+              "minLength": 1
+            },
+            "capture": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "basis": {
+      "enum": [
+        "net_of_fees",
+        "net_of_external_costs_only",
+        "gross_of_fees",
+        "net_of_all_costs"
+      ]
+    },
+    "periodicity": {
+      "enum": [
+        "monthly",
+        "daily"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^PT-E-"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "drawdown": {
+      "description": "The largest fall of the cumulative return from a running peak to a later trough. `depth` is zero or below. With no fall, the dates are null. `recovery` is the first close back at the peak, or null when not recovered.",
+      "type": "object",
+      "required": [
+        "depth",
+        "peak",
+        "trough",
+        "recovery",
+        "periodicity",
+        "points"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "$ref": "envelope-1.0.json#/$defs/decimal"
+        },
+        "peak": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/date"
+            }
+          ]
+        },
+        "trough": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/date"
+            }
+          ]
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/date"
+            }
+          ]
+        },
+        "periodicity": {
+          "$ref": "#/$defs/periodicity"
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "side": {
+      "description": "The portfolio's figures, or the benchmark's. Each is a value, or null beside its refusal.",
+      "type": "object",
+      "required": [
+        "deviation",
+        "deviation_refusal",
+        "drawdown",
+        "drawdown_refusal",
+        "sharpe",
+        "sharpe_refusal"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "deviation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "deviation_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "drawdown": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/drawdown"
+            }
+          ]
+        },
+        "drawdown_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "sharpe": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "sharpe_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "deviation": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "deviation_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "deviation_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "drawdown": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "drawdown_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "drawdown_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sharpe": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sharpe_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sharpe_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "label",
+        "as_of",
+        "is_annual_period_end",
+        "from",
+        "months_counted",
+        "is_estimated",
+        "portfolio",
+        "benchmark",
+        "disclosure",
+        "relative"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        },
+        "is_annual_period_end": {
+          "type": "boolean"
+        },
+        "from": {
+          "$ref": "#/$defs/date"
+        },
+        "months_counted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 36
+        },
+        "is_estimated": {
+          "type": "boolean"
+        },
+        "portfolio": {
+          "$ref": "#/$defs/side"
+        },
+        "benchmark": {
+          "$ref": "#/$defs/side"
+        },
+        "disclosure": {
+          "description": "PORT-GIPS-F02's disclosure, where the record holds three annual periods or more and the deviation is not presented.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relative": {
+          "$ref": "#/$defs/relative"
+        }
+      },
+      "if": {
+        "properties": {
+          "months_counted": {
+            "const": 36
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "portfolio": {
+            "properties": {
+              "deviation": {
+                "$ref": "envelope-1.0.json#/$defs/decimal"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "portfolio": {
+            "properties": {
+              "deviation": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sinceInception": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "is_estimated",
+        "portfolio",
+        "portfolio_refusal",
+        "benchmark",
+        "benchmark_refusal"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/date"
+        },
+        "to": {
+          "$ref": "#/$defs/date"
+        },
+        "is_estimated": {
+          "type": "boolean"
+        },
+        "portfolio": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/drawdown"
+            }
+          ]
+        },
+        "portfolio_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "benchmark": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/drawdown"
+            }
+          ]
+        },
+        "benchmark_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        }
+      }
+    },
+    "month": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "counts",
+        "why_not",
+        "partial",
+        "return",
+        "is_estimated",
+        "benchmark_return"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/date"
+        },
+        "to": {
+          "$ref": "#/$defs/date"
+        },
+        "counts": {
+          "type": "boolean"
+        },
+        "why_not": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "partial": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "inception",
+              "restart",
+              "termination"
+            ]
+          }
+        },
+        "return": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "is_estimated": {
+          "type": "boolean"
+        },
+        "benchmark_return": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "counts": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "why_not": {
+            "type": "null"
+          },
+          "return": {
+            "$ref": "envelope-1.0.json#/$defs/decimal"
+          },
+          "partial": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "why_not": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "relative": {
+      "description": "The portfolio against its benchmark over the row's months (ADR 0054).",
+      "type": "object",
+      "required": [
+        "tracking_error",
+        "tracking_error_refusal",
+        "active_annualized",
+        "information_ratio",
+        "information_ratio_refusal",
+        "up_capture",
+        "up_capture_refusal",
+        "down_capture",
+        "down_capture_refusal",
+        "up_months",
+        "down_months",
+        "flat_months"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tracking_error": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "tracking_error_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "active_annualized": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "information_ratio": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "information_ratio_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "up_capture": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "up_capture_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "down_capture": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "envelope-1.0.json#/$defs/decimal"
+            }
+          ]
+        },
+        "down_capture_refusal": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/refusal"
+            }
+          ]
+        },
+        "up_months": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "down_months": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "flat_months": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tracking_error": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "tracking_error_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "tracking_error_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "information_ratio": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "information_ratio_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "information_ratio_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "up_capture": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "up_capture_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "up_capture_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "down_capture": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "down_capture_refusal": {
+                "type": "object"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "down_capture_refusal": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

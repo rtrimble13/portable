@@ -58,8 +58,8 @@ def repos(sample: str) -> Iterator[Repositories]:
 
 def _risk(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", "2025-12-31", "risk", *args).json()
-    assert payload["$schema"] == "risk-1.0.json"
-    errors = sorted(_validator("risk-1.0.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "risk-1.1.json"
+    errors = sorted(_validator("risk-1.1.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     data: dict[str, Any] = payload["data"]
     return data
@@ -333,3 +333,87 @@ def test_pt_risk_free_assign_refuses_what_cannot_stand(
     assert shown["in_effect"] == name
     # The rate is not the benchmark.
     assert run_pt("--port", port, "benchmark", "show").data["in_effect"] == "Cash (0%)"
+
+
+# ── relative to the benchmark (ADR 0054) ─────────────────────────────────────
+
+
+@pytest.mark.gips
+def test_port_gips_g02_a_month_at_cash_refuses_every_relative_figure(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """The sample's benchmark is Cash (0%) before 2025-01-03: no row compares anything."""
+    rows = [r for r in _risk(run_pert, sample)["rows"] if r["months_counted"] == 36]
+    assert [r["label"] for r in rows] == ["2024", "2025"]
+    for row in rows:
+        relative = row["relative"]
+        assert relative["tracking_error"] is None
+        refusal = relative["tracking_error_refusal"]
+        assert refusal["code"] == "PT-E-RISK-BENCHMARK-DEFAULT"
+        assert refusal["context"]["benchmark_from"] == "2025-01-03"
+        for figure in ("information_ratio", "up_capture", "down_capture"):
+            assert relative[figure] is None
+            assert relative[f"{figure}_refusal"]["code"] == "PT-E-RISK-BENCHMARK-DEFAULT"
+    assert rows[1]["relative"]["tracking_error_refusal"]["context"]["months"] == 25
+
+
+def test_relative_figures_at_account_level_are_portfolio_only(
+    run_pert: CliRunner, sample: str
+) -> None:
+    for row in _risk(run_pert, sample, "--account", "Rollover IRA")["rows"]:
+        if row["months_counted"] == 36:
+            refusal = row["relative"]["tracking_error_refusal"]
+            assert refusal["code"] == "PT-E-BENCHMARK-PORTFOLIO-ONLY"
+
+
+@pytest.fixture
+def bills_from_inception(run_pt: CliRunner, sample: str) -> str:
+    """The sample with its T-bill index as the benchmark from inception (ADR 0054, answer 1)."""
+    run_pt(
+        "--port", sample, "--as-of", "2025-12-31", "benchmark", "assign",
+        "Example T-bills (BILL), total return", "--effective-from", "2021-01-04",
+        "--change-type", "retroactive", "--reason", "a benchmark beside every month",
+        "--yes",
+    ).ok()  # fmt: skip
+    return sample
+
+
+def test_relative_figures_by_hand_against_the_two_files(
+    run_pert: CliRunner, bills_from_inception: str, repos: Repositories
+) -> None:
+    """2024's row: every month's TWR, and the index's month read from sample_rf.bmk.
+
+    The benchmark is the T-bill index alone over 2022-2024, so both legs are
+    computed outside the report. It never fell, so down capture is refused.
+    """
+    row = next(r for r in _risk(run_pert, bills_from_inception)["rows"] if r["label"] == "2024")
+    relative = row["relative"]
+    months = _months(date(2024, 12, 31), 36)
+    with localcontext(RETURN_CONTEXT):
+        mine = [
+            time_weighted_return(repos, start=first, end=last, staleness_days=5).return_for(
+                Basis.GROSS_OF_FEES
+            )
+            for first, last in months
+        ]
+        theirs = [_rf(last) / _rf(first - timedelta(days=1)) - 1 for first, last in months]
+        active = [p - b for p, b in zip(mine, theirs, strict=True)]
+        error = statistics.stdev(active) * Decimal(12).sqrt()
+    assert abs(Decimal(relative["tracking_error"]) - error) < Decimal("1e-28")
+
+    def annualized_mean(values: list[Decimal]) -> float:
+        growth = 1.0
+        for value in values:
+            growth *= 1 + float(value)
+        return float(growth ** (12 / len(values)) - 1)
+
+    up = [(p, b) for p, b in zip(mine, theirs, strict=True) if b > 0]
+    assert relative["up_months"] == len(up) == 36 - relative["flat_months"]
+    expected = annualized_mean([p for p, _ in up]) / annualized_mean([b for _, b in up])
+    assert abs(float(relative["up_capture"]) - expected) < 1e-10
+    assert relative["down_months"] == 0
+    assert relative["down_capture_refusal"]["code"] == "PT-E-RISK-NO-DOWN-MONTHS"
+
+    active_annual = annualized_mean(mine) - annualized_mean(theirs)
+    assert abs(float(relative["active_annualized"]) - active_annual) < 1e-12
+    assert abs(float(relative["information_ratio"]) - active_annual / float(error)) < 1e-10

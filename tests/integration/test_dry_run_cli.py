@@ -107,7 +107,8 @@ WRITES: list[tuple[str, ...]] = [
         "cash transfer --from IRA --to B --amount 10 --date 2024-01-06",
         "buy AAPL -a B --qty 1 --price 100.00 --date 2024-01-04",
         "sell MSFT -a B --qty 5 --price 110.00 --date 2024-01-08",
-        "income dividend AAPL -a B --amount 5.00 --ex-date 2024-01-04 --pay-date 2024-01-10",
+        "income dividend AAPL --qualified -a B --amount 5.00 --ex-date 2024-01-04 "
+        "--pay-date 2024-01-10",
         "price set AAPL --date 2024-01-08 --price 105.00",
         "value --date 2024-01-08",
         "policy set --effective-from 2024-01-01 --large-flow-pct 0.10 --restate",

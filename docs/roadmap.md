@@ -234,6 +234,11 @@ Then:
 
     Gross-of-fees by default (`F04`). The monthly series is computed from
     the walk, not stored.
+
+    *Also done*, in [ADR 0054](adr/0054-tracking-error-and-capture.md)
+    (issue 83): tracking error, the information ratio, and Morningstar's up
+    and down capture, over the same 36 months. Each is refused unless a
+    benchmark, not Cash (0%), stands beside every month.
 11. **A one-page summary** (issue 11) — period returns beside the benchmark,
     the risk figures, allocation, and the §9.3 disclaimer. The owner is the
     only reader, so there is no generated disclosure block. *Done*:

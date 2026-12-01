@@ -65,6 +65,7 @@ def test_1_buy_dividend_partial_sale_with_spec_id(run_pt: CliRunner, portfolio: 
         "income",
         "dividend",
         "AAPL",
+        "--qualified",
         "-a",
         "B",
         "--amount",
