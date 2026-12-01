@@ -17,7 +17,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_pert import state
-from portable_pert.commands import mwr, periods, risk, summary, twr
+from portable_pert.commands import after_tax, mwr, periods, risk, summary, twr
 
 app = typer.Typer(
     name="pert",
@@ -89,3 +89,4 @@ app.command("periods")(periods.periods)
 app.command("mwr")(mwr.mwr)
 app.command("risk")(risk.risk)
 app.command("summary")(summary.summary_command)
+app.command("after-tax")(after_tax.after_tax_command)

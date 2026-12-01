@@ -15,8 +15,20 @@ from decimal import localcontext
 
 import pytest
 
+from portable_core.domain.enums import TransactionType
+from portable_core.domain.models import Account, Instrument, TaxRateSchedule, Transaction
 from portable_core.domain.returns import Basis, BasisMeasure
-from portable_core.services.after_tax import TaxEvent, TaxKind, deduct, ordinary_income_rate
+from portable_core.errors import ValidationError
+from portable_core.persistence.repositories import Repositories
+from portable_core.services.after_tax import (
+    Taxes,
+    TaxEvent,
+    TaxKind,
+    declare_tax_character,
+    deduct,
+    ordinary_income_rate,
+    taxes,
+)
 from portable_core.services.returns import RETURN_CONTEXT, dietz_parts
 
 pytestmark = pytest.mark.unit
@@ -72,3 +84,166 @@ def test_the_dollar_weighted_rate_on_ordinary_income() -> None:
     ]
     assert ordinary_income_rate(events) == D("0.4")
     assert ordinary_income_rate(events[2:]) is None
+
+
+# ── what is taxed, when, and at what rate (ADR 0053 §2) ──────────────────────
+
+
+def _dividend(
+    repos: Repositories,
+    account: Account,
+    instrument: Instrument,
+    *,
+    ex: date,
+    pay: date,
+    amount: str = "100.00",
+    qualified: bool | None = True,
+) -> int:
+    return repos.transactions.append(
+        Transaction(
+            txn_id=0,
+            account_id=account.account_id,
+            trade_date=pay,
+            seq=0,
+            txn_type=TransactionType.DIVIDEND,
+            net_cash_effect=D(amount),
+            instrument_id=instrument.instrument_id,
+            gross_amount=D(amount),
+            ex_date=ex,
+            pay_date=pay,
+            is_qualified=qualified,
+        )
+    )
+
+
+def _taxes(repos: Repositories) -> Taxes:
+    return taxes(repos, accounts=repos.accounts.all(), through=date(2024, 12, 31))
+
+
+def test_a_dividend_is_taxed_on_its_ex_date_at_its_characters_rate(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """Qualified: 20% + 5% state + 3.8% NIIT = 28.8%; non-qualified: 37% + 5% + 3.8% = 45.8%."""
+    _dividend(repos, taxable_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10))
+    _dividend(
+        repos,
+        taxable_account,
+        aapl,
+        ex=date(2024, 6, 3),
+        pay=date(2024, 6, 10),
+        qualified=False,
+    )
+    qualified, ordinary = _taxes(repos).events
+    assert (qualified.on, qualified.kind, qualified.rate, qualified.tax) == (
+        date(2024, 3, 1),
+        TaxKind.QUALIFIED_DIVIDEND,
+        D("0.288"),
+        D("28.80"),
+    )
+    assert (ordinary.kind, ordinary.rate, ordinary.tax) == (
+        TaxKind.ORDINARY_DIVIDEND,
+        D("0.458"),
+        D("45.80"),
+    )
+
+
+def test_a_dividend_of_unknown_character_refuses_only_its_own_day(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    _dividend(
+        repos, taxable_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10), qualified=None
+    )
+    found = _taxes(repos)
+    (problem,) = found.problems
+    assert problem.refusal.code == "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
+    assert found.refusal_between(date(2024, 2, 29), date(2024, 3, 1)) is problem.refusal
+    assert found.refusal_between(date(2024, 3, 1), date(2024, 12, 31)) is None
+
+
+def test_a_rate_change_taxes_each_side_at_its_own_rate(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """A.1.f: the schedule in force on the event's day, never a later one."""
+    repos.accounts.add_rate_schedule(
+        TaxRateSchedule(
+            rate_id=0,
+            account_id=taxable_account.account_id,
+            effective_from=date(2024, 7, 1),
+            short_term_federal=D("0.32"),
+            long_term_federal=D("0.15"),
+            state=D("0.05"),
+            niit=D("0.038"),
+        )
+    )
+    _dividend(repos, taxable_account, aapl, ex=date(2024, 6, 28), pay=date(2024, 7, 5))
+    _dividend(repos, taxable_account, aapl, ex=date(2024, 9, 27), pay=date(2024, 10, 4))
+    assert [event.rate for event in _taxes(repos).events] == [D("0.288"), D("0.238")]
+
+
+def test_no_rate_schedule_in_force_refuses_not_zero(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    _dividend(repos, taxable_account, aapl, ex=date(2023, 12, 1), pay=date(2023, 12, 8))
+    (problem,) = _taxes(repos).problems
+    assert problem.refusal.code == "PT-E-TAX-NO-RATE-SCHEDULE"
+
+
+def test_a_sheltered_account_owes_nothing_and_is_named(
+    repos: Repositories, ira_account: Account, aapl: Instrument
+) -> None:
+    _dividend(repos, ira_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10))
+    found = _taxes(repos)
+    assert found.events == ()
+    assert found.sheltered == ("IRA",)
+
+
+def test_a_funds_declared_exemption_applies_to_its_dividends(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """Fully federal-exempt: (1 - 1) x (37% + 3.8%) + (1 - 0) x 5% = 5% on 100.00."""
+    declare_tax_character(
+        repos,
+        aapl.instrument_id,
+        effective_from=date(2024, 1, 1),
+        federal_exempt=D(1),
+        state_exempt=D(0),
+        source="test",
+    )
+    _dividend(
+        repos,
+        taxable_account,
+        aapl,
+        ex=date(2024, 3, 1),
+        pay=date(2024, 3, 10),
+        qualified=False,
+    )
+    (event,) = _taxes(repos).events
+    assert (event.rate, event.tax) == (D("0.05"), D("5.00"))
+
+
+def test_a_declaration_is_a_share_with_a_source_once_a_date(
+    repos: Repositories, aapl: Instrument
+) -> None:
+    def declare(**kw: object) -> None:
+        args: dict[str, object] = {
+            "effective_from": date(2024, 1, 1),
+            "federal_exempt": D(0),
+            "state_exempt": D(1),
+            "source": "US Treasury",
+        }
+        args.update(kw)
+        declare_tax_character(repos, aapl.instrument_id, **args)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError, match="from 0 to 1"):
+        declare(state_exempt=D("1.5"))
+    with pytest.raises(ValidationError, match="needs its source"):
+        declare(source=" ")
+    with pytest.raises(ValidationError, match="nothing is declared"):
+        declare(corrects=True)
+    declare()
+    with pytest.raises(ValidationError, match="already declared"):
+        declare()
+    declare(state_exempt=D("0.9"), corrects=True)
+    (kept,) = repos.instruments.tax_characters(aapl.instrument_id)
+    assert kept.state_exempt == D("0.9")
+    assert len(repos.instruments.tax_characters(include_corrected=True)) == 2

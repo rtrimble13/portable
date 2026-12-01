@@ -39,6 +39,7 @@ from portable_core.decimals import money_context, quantize_money
 from portable_core.domain.bonds import OddFirstPeriod, accrued_interest
 from portable_core.domain.enums import AccountType, InstrumentType, TransactionType
 from portable_core.domain.models import Account, TaxCharacter, TaxRateSchedule, Transaction
+from portable_core.domain.periods import at_least_a_year
 from portable_core.domain.returns import Basis, BasisMeasure, TimeWeightedReturn
 from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import (
@@ -46,6 +47,8 @@ from portable_core.errors.kinds import (
     E_AFTER_TAX_INTEREST_UNDECLARED,
 )
 from portable_core.persistence.repositories import Repositories
+from portable_core.services.holdings import holdings_on
+from portable_core.services.periods import PeriodRow, PeriodTable, annualize, period_table
 from portable_core.services.replay import effective_ledger
 from portable_core.services.returns import RETURN_CONTEXT
 from portable_core.services.tax import TaxEngine
@@ -53,11 +56,15 @@ from portable_core.services.tax import TaxEngine
 __all__ = [
     "AFTER_TAX_BASIS",
     "AfterTaxReturn",
+    "AfterTaxRow",
+    "AfterTaxTable",
     "TaxEvent",
     "TaxKind",
     "TaxProblem",
     "Taxes",
+    "YearFigures",
     "after_tax",
+    "after_tax_table",
     "character_on",
     "declare_tax_character",
     "deduct",
@@ -624,4 +631,169 @@ def declare_tax_character(
         source=source,
         note=note,
         corrects_tax_character_id=character.corrects_tax_character_id,
+    )
+
+
+# ── every period, and each year's figures ───────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class AfterTaxRow:
+    """One period of `pert periods`, after tax: its return, or why it has none."""
+
+    row: PeriodRow
+    found: AfterTaxReturn | None
+    #: Over a year or more; None under it, or when the period has no return.
+    annualized: Decimal | None
+    refusal: PortableError | None
+
+
+@dataclass(frozen=True, slots=True)
+class YearFigures:
+    """What ADR 0053 §7 reports at one fiscal year end."""
+
+    label: str
+    year_end: date
+    #: Unrealized gains in taxable accounts, over the level's value (A.4.e).
+    unrealized_gains: Decimal | None
+    unrealized_share: Decimal | None
+    unrealized_refusal: PortableError | None
+    #: Tax over income on interest and non-qualified dividends (A.4.f).
+    ordinary_income_rate: Decimal | None
+    #: Only in a year whose realized losses exceed its realized gains (B.3.b).
+    harvesting_benefit: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class AfterTaxTable:
+    periods: PeriodTable
+    summary: tuple[AfterTaxRow, ...]
+    fiscal_years: tuple[AfterTaxRow, ...]
+    years: tuple[YearFigures, ...]
+    found: Taxes
+    #: Each taxable account taking part, with the schedules it was taxed at.
+    rates: tuple[tuple[Account, tuple[TaxRateSchedule, ...]], ...]
+
+    @property
+    def rows(self) -> tuple[AfterTaxRow, ...]:
+        return self.summary + self.fiscal_years
+
+
+def after_tax_table(
+    repos: Repositories,
+    *,
+    through: date,
+    account: Account | None = None,
+    staleness_days: int,
+    estimate: Decimal | None = None,
+) -> AfterTaxTable:
+    """Every period `pert periods` measures, after tax, and each year's figures. ADR 0053.
+
+    Raises:
+        PortableError: what `pert periods` raises when no period can be
+            measured. A period the after-tax return cannot cover keeps its
+            place with its reason.
+    """
+    table = period_table(
+        repos,
+        through=through,
+        account=account,
+        staleness_days=staleness_days,
+        estimate=estimate,
+    )
+    accounts = [account] if account is not None else repos.accounts.all()
+    found = taxes(repos, accounts=accounts, through=through)
+    summary = tuple(_row(row, found) for row in table.summary)
+    fiscal_years = tuple(_row(row, found) for row in table.fiscal_years)
+    taxable = [a for a in accounts if a.account_type is AccountType.TAXABLE]
+    years = tuple(
+        _year(repos, row, found, taxable, staleness_days)
+        for row in table.fiscal_years
+        if row.result is not None
+    )
+    return AfterTaxTable(
+        periods=table,
+        summary=summary,
+        fiscal_years=fiscal_years,
+        years=years,
+        found=found,
+        rates=tuple((a, tuple(repos.accounts.rate_schedules(a.account_id))) for a in taxable),
+    )
+
+
+def _row(row: PeriodRow, found: Taxes) -> AfterTaxRow:
+    if row.result is None:
+        return AfterTaxRow(row, None, None, row.refusal)
+    try:
+        measured = after_tax(row.result, found)
+    except PortableError as refusal:
+        return AfterTaxRow(row, None, None, refusal)
+    annualized: Decimal | None = None
+    after = row.result.start - _DAY
+    if at_least_a_year(after, row.result.end):
+        try:
+            annualized = annualize(measured.value, after=after, through=row.result.end)
+        except PortableError:
+            annualized = None
+    return AfterTaxRow(row, measured, annualized, None)
+
+
+def _year(
+    repos: Repositories,
+    row: PeriodRow,
+    found: Taxes,
+    taxable: Sequence[Account],
+    staleness_days: int,
+) -> YearFigures:
+    assert row.result is not None
+    result = row.result
+    events = found.between(result.start - _DAY, result.end)
+    gains = [e for e in events if e.kind is TaxKind.REALIZED_GAIN]
+    with money_context():
+        realized_gains = sum((e.amount for e in gains if e.amount > 0), _ZERO)
+        realized_losses = -sum((e.amount for e in gains if e.amount < 0), _ZERO)
+        beginning = result.subperiods[0].beginning_value
+        ending = result.subperiods[-1].ending_value
+    benefit: Decimal | None = None
+    if realized_losses > realized_gains:
+        with decimal.localcontext(RETURN_CONTEXT):
+            # The guidance's formula (Appendix A, E): the tax value of the net
+            # losses over the average of the beginning and ending values.
+            benefit = -sum((e.tax for e in gains), _ZERO) / ((beginning + ending) / 2)
+
+    unrealized: Decimal | None = None
+    share: Decimal | None = None
+    refusal: PortableError | None = None
+    if not taxable:
+        unrealized, share = _ZERO, _ZERO
+    else:
+        view, _ = holdings_on(
+            repos, list(taxable), result.end, staleness_tolerance_days=staleness_days
+        )
+        if not view.is_complete:
+            first = view.unvalued[0]
+            refusal = ValidationError(
+                f"the unrealized gains on {result.end.isoformat()} cannot be stated: "
+                f"{first.symbol} in {first.account} cannot be valued ({first.code})",
+                code=first.code,
+                remedy="Price it for that day, as `pt holdings --as-of` asks.",
+            )
+        else:
+            with money_context():
+                unrealized = sum(
+                    (line.unrealized for line in view.lines if line.unrealized is not None),
+                    _ZERO,
+                )
+            total = row.ending_value
+            if total:
+                with decimal.localcontext(RETURN_CONTEXT):
+                    share = unrealized / total
+    return YearFigures(
+        label=row.window.label,
+        year_end=result.end,
+        unrealized_gains=unrealized,
+        unrealized_share=share,
+        unrealized_refusal=refusal,
+        ordinary_income_rate=ordinary_income_rate(events),
+        harvesting_benefit=benefit,
     )
