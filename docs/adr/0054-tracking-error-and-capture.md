@@ -1,6 +1,6 @@
 # ADR 0054 — Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one
 
-- **Status:** Proposed (2026-12-01). Five open questions for the owner, each with a recommendation
+- **Status:** Accepted (owner, 2026-12-01): all five open questions as recommended. See Owner's answers
 - **Date:** 2026-12-01
 - **Milestone:** v0.2, issue 83 (P1); roadmap item 10, which ADR 0051 left unfinished
 - **Governs:** `PORT-GIPS-F03` (matched periodicity and method), `F04` (the return basis risk figures use), `B07` (nothing under a year annualized), `G02` (a benchmark or a reason); `CLAUDE.md` invariants 1, 6, 9 and 10
@@ -210,6 +210,19 @@ issue asked for. (Question 4.)
    only*, for now.
 5. **Basis**: gross-of-fees by default, as `pert risk` is (`F04`), the same
    `--basis` flag choosing another. *Recommended: as stated.*
+
+## Owner's answers (2026-12-01)
+
+All five as recommended:
+
+1. **A month with any day at Cash (0%) refuses every relative figure.** The
+   tests use a scratch copy of the sample with a benchmark from inception;
+   the sample itself is not rebuilt.
+2. **Capture by Morningstar's definition**, the annualized geometric mean
+   over the up or down months.
+3. **The information ratio is included.**
+4. **36-month rows only.**
+5. **Gross-of-fees by default**, with `pert risk`'s `--basis`.
 
 ## Consequences
 

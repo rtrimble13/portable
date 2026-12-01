@@ -15,6 +15,7 @@ from decimal import localcontext
 
 import pytest
 
+from portable_core.domain.dates import month_end
 from portable_core.domain.enums import BenchmarkReturnType
 from portable_core.domain.models import Benchmark
 from portable_core.errors import GipsRefusalError, ValidationError
@@ -24,13 +25,17 @@ from portable_core.services.returns import RETURN_CONTEXT
 from portable_core.services.risk import (
     Periodicity,
     Series,
+    active_returns,
     annualized_deviation,
     annualized_sharpe,
     assign_risk_free,
+    capture,
+    information_ratio,
     max_drawdown,
     require_parity,
     risk_free_history,
     risk_free_return,
+    tracking_error,
 )
 
 pytestmark = pytest.mark.unit
@@ -225,3 +230,106 @@ def test_days_before_any_rate_have_none_never_zero(repos: Repositories) -> None:
     )
     assert early.value is None
     assert "before 2025-01-01" in early.refusal.message  # type: ignore[union-attr]
+
+
+# ── relative to the benchmark (ADR 0054) ─────────────────────────────────────
+
+
+def _months(values: list[D]) -> Series:
+    """Monthly closes from January 2023, after the close of 2022-12-31."""
+    ends = []
+    first = date(2023, 1, 1)
+    for _ in values:
+        ends.append(month_end(first))
+        first = date(first.year + first.month // 12, first.month % 12 + 1, 1)
+    return Series(
+        Periodicity.MONTHLY, date(2022, 12, 31), tuple(zip(ends, values, strict=True))
+    )
+
+
+_PORTFOLIO = [D(f"0.0{(i * 7) % 9}") - D("0.035") for i in range(36)]
+_BENCHMARK = [D(f"0.0{(i * 5) % 8}") - D("0.03") for i in range(36)]
+
+
+@pytest.mark.gips
+def test_port_gips_f03_tracking_error_is_the_deviation_of_active_returns() -> None:
+    """The sample deviation of portfolio less benchmark, x sqrt(12): statistics.stdev."""
+    portfolio, benchmark = _months(_PORTFOLIO), _months(_BENCHMARK)
+    with localcontext(RETURN_CONTEXT):
+        active = [p - b for p, b in zip(_PORTFOLIO, _BENCHMARK, strict=True)]
+        reference = statistics.stdev(active) * D(12).sqrt()
+    assert list(active_returns(portfolio, benchmark)) == active
+    assert abs(tracking_error(portfolio, benchmark) - reference) < D("1e-30")
+
+
+def test_the_information_ratio_is_the_annualized_active_return_over_tracking_error() -> None:
+    """Thirty-six months from 2022-12-31 are exactly three years: each side's cube root.
+
+    The reference is computed in binary floating point, which the code never
+    uses, so it is an independent check to a tolerance, not a copy.
+    """
+    portfolio, benchmark = _months(_PORTFOLIO), _months(_BENCHMARK)
+
+    def annual(values: list[D]) -> float:
+        growth = 1.0
+        for value in values:
+            growth *= 1 + float(value)
+        return float(growth ** (1 / 3) - 1)
+
+    active, ratio = information_ratio(portfolio, benchmark)
+    expected = annual(_PORTFOLIO) - annual(_BENCHMARK)
+    assert abs(float(active) - expected) < 1e-12
+    assert abs(float(ratio) - expected / float(tracking_error(portfolio, benchmark))) < 1e-10
+
+
+def test_an_active_return_that_never_varies_has_no_information_ratio() -> None:
+    portfolio = _months([value + D("0.001") for value in _BENCHMARK])
+    with pytest.raises(ValidationError) as refused:
+        information_ratio(portfolio, _months(_BENCHMARK))
+    assert refused.value.code == "PT-E-RISK-INFORMATION-RATIO-UNDEFINED"
+
+
+def test_capture_by_hand_with_a_flat_month_in_neither_set() -> None:
+    """Morningstar's: the annualized geometric mean over the months, portfolio over benchmark.
+
+    Up months are the first, fourth and sixth (3 of them, so ^(12/3) = ^4);
+    down months the second and fifth (^6); the third is flat and in neither.
+    Integer powers, so the reference is exact arithmetic done another way.
+    """
+    benchmark = _series("0.02", "-0.01", "0", "0.03", "-0.02", "0.01")
+    portfolio = _series("0.01", "-0.02", "0.005", "0.02", "-0.01", "0.015")
+    with localcontext(RETURN_CONTEXT):
+        up = ((D("1.01") * D("1.02") * D("1.015")) ** 4 - 1) / (
+            (D("1.02") * D("1.03") * D("1.01")) ** 4 - 1
+        )
+        down = ((D("0.98") * D("0.99")) ** 6 - 1) / ((D("0.99") * D("0.98")) ** 6 - 1)
+    up_found, up_months = capture(portfolio, benchmark, up=True)
+    down_found, down_months = capture(portfolio, benchmark, up=False)
+    assert (up_months, down_months) == (3, 2)
+    assert abs(up_found - up) < D("1e-28")
+    assert abs(down_found - down) < D("1e-28")
+    assert abs(down_found - 1) < D("1e-28")  # the same two falls, in another order
+
+
+def test_capture_over_no_months_of_its_kind_is_refused_not_zero() -> None:
+    rising = _series("0.01", "0.02", "0")
+    with pytest.raises(ValidationError) as refused:
+        capture(_series("0.02", "-0.01", "0.01"), rising, up=False)
+    assert refused.value.code == "PT-E-RISK-NO-DOWN-MONTHS"
+    with pytest.raises(ValidationError) as refused:
+        capture(_series("0.02", "-0.01", "0.01"), _series("0", "0", "0"), up=True)
+    assert refused.value.code == "PT-E-RISK-NO-UP-MONTHS"
+
+
+@pytest.mark.gips
+def test_relative_figures_refuse_a_periodicity_mismatch() -> None:
+    """PORT-GIPS-F03: the portfolio and benchmark legs at one periodicity, or nothing."""
+    monthly = _series("0.01", "0.02")
+    daily = _series("0.01", "0.02", periodicity=Periodicity.DAILY)
+    for figure in (
+        lambda: tracking_error(monthly, daily),
+        lambda: capture(monthly, daily, up=True),
+        lambda: information_ratio(monthly, daily),
+    ):
+        with pytest.raises(GipsRefusalError):
+            figure()

@@ -1,5 +1,8 @@
 """`pert risk` -- the three-year standard deviation, Sharpe ratio and drawdown. ADR 0051.
 
+Beside them, the portfolio against its benchmark: tracking error, the
+information ratio and up and down capture (ADR 0054).
+
 Thin: it resolves the date, the account, the basis and the drawdown's
 periodicity, calls :func:`portable_core.services.risk.risk_report`, and lays
 the rows out. Which months count, every figure and every reason there is
@@ -20,6 +23,7 @@ from portable_core.services.risk import (
     MONTHS,
     Drawdown,
     Periodicity,
+    Relative,
     RiskReport,
     RiskRow,
     Side,
@@ -49,6 +53,19 @@ SHARPE_NOTE = (
     "rate, over the sample deviation of those excess returns, from the same 36 "
     "months, for the portfolio and for the benchmark against the same rate "
     "(PORT-GIPS-F03, F05)."
+)
+
+
+RELATIVE_NOTE = (
+    f"Relative to the benchmark, over the same {MONTHS} months, and only when a "
+    "benchmark, not Cash (0%), stands beside every one of them (ADR 0054). Active "
+    "return: the portfolio's monthly return less the benchmark's, arithmetic. "
+    "Tracking error: the sample deviation of the active returns, annualized by "
+    "sqrt(12). Information ratio: the portfolio's annualized return less the "
+    "benchmark's, over the tracking error. Up and down capture: over the months the "
+    "benchmark rose, or fell, each side's geometric mean monthly return annualized, "
+    "the portfolio's over the benchmark's (Morningstar's method); a flat month is in "
+    "neither."
 )
 
 
@@ -159,6 +176,23 @@ def _side(side: Side) -> dict[str, Any]:
     }
 
 
+def _relative(found: Relative) -> dict[str, Any]:
+    return {
+        "tracking_error": found.tracking_error,
+        "tracking_error_refusal": _refusal(found.tracking_error_refusal),
+        "active_annualized": found.active_annualized,
+        "information_ratio": found.information_ratio,
+        "information_ratio_refusal": _refusal(found.information_ratio_refusal),
+        "up_capture": found.up_capture,
+        "up_capture_refusal": _refusal(found.up_capture_refusal),
+        "down_capture": found.down_capture,
+        "down_capture_refusal": _refusal(found.down_capture_refusal),
+        "up_months": found.up_months,
+        "down_months": found.down_months,
+        "flat_months": found.flat_months,
+    }
+
+
 def _row_data(row: RiskRow) -> dict[str, Any]:
     return {
         "label": row.label,
@@ -170,6 +204,7 @@ def _row_data(row: RiskRow) -> dict[str, Any]:
         "portfolio": _side(row.portfolio),
         "benchmark": _side(row.benchmark),
         "disclosure": row.disclosure,
+        "relative": _relative(row.relative),
     }
 
 
@@ -194,6 +229,16 @@ def _data(report: RiskReport) -> dict[str, Any]:
             "deviation_of": "excess_returns",
             "statistic": "sample",
             "annualized_by": "sqrt(12)",
+        },
+        "relative": {
+            "requires": "a benchmark beside every month, never Cash (0%)",
+            "active_return": "portfolio less benchmark, arithmetic, monthly",
+            "tracking_error": "sample deviation of the active returns, annualized by sqrt(12)",
+            "information_ratio": "annualized active return over the tracking error",
+            "capture": (
+                "annualized geometric mean over the benchmark's up or down months, "
+                "portfolio over benchmark (Morningstar)"
+            ),
         },
         "risk_free": [
             {
@@ -270,6 +315,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
             label += mark(f"{row.label}, no Sharpe ratio: {sharpe.message}.")
         if row.portfolio.drawdown is not None:
             label += mark(f"{row.label}: {_drawdown_text(row.portfolio.drawdown)}")
+        if why is None:
+            label += "".join(mark(text) for text in _relative_marks(row))
         rows.append(
             {
                 "period": label,
@@ -281,6 +328,10 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "benchmark_sharpe": row.benchmark.sharpe,
                 "drawdown": _depth(row.portfolio.drawdown),
                 "benchmark_drawdown": _depth(row.benchmark.drawdown),
+                "tracking_error": row.relative.tracking_error,
+                "information_ratio": row.relative.information_ratio,
+                "up_capture": row.relative.up_capture,
+                "down_capture": row.relative.down_capture,
             }
         )
     since = report.since_inception
@@ -305,6 +356,10 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "benchmark_sharpe": None,
                 "drawdown": _depth(since.portfolio),
                 "benchmark_drawdown": _depth(since.benchmark),
+                "tracking_error": None,
+                "information_ratio": None,
+                "up_capture": None,
+                "down_capture": None,
             }
         )
 
@@ -322,6 +377,10 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 Column("benchmark_sharpe", "Benchmark Sharpe", ColumnKind.RATIO),
                 Column("drawdown", "Max drawdown", ColumnKind.RATE),
                 Column("benchmark_drawdown", "Benchmark max drawdown", ColumnKind.RATE),
+                Column("tracking_error", "Tracking error", ColumnKind.RATE),
+                Column("information_ratio", "Info ratio", ColumnKind.RATIO),
+                Column("up_capture", "Up capture", ColumnKind.RATIO),
+                Column("down_capture", "Down capture", ColumnKind.RATIO),
             ),
             rows=tuple(rows),
             title=(
@@ -343,9 +402,30 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
         as_of=report.through,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="risk-1.0.json",
+        schema_ref="risk-1.1.json",
         human_data=False,
     )
+
+
+def _relative_marks(row: RiskRow) -> list[str]:
+    """Why a relative figure is missing, once per distinct reason. ADR 0054."""
+    found = row.relative
+    reasons = [
+        ("no relative figures", found.tracking_error_refusal),
+        ("no information ratio", found.information_ratio_refusal),
+        ("no up capture", found.up_capture_refusal),
+        ("no down capture", found.down_capture_refusal),
+    ]
+    marks: list[str] = []
+    seen: set[str] = set()
+    for what, refusal in reasons:
+        if refusal is None or refusal.code == "PT-E-BENCHMARK-PORTFOLIO-ONLY":
+            continue
+        if refusal.message in seen:
+            continue
+        seen.add(refusal.message)
+        marks.append(f"{row.label}, {what}: {refusal.message}.")
+    return marks
 
 
 def _estimated(report: RiskReport) -> bool:
@@ -394,6 +474,7 @@ def _general_notes(report: RiskReport) -> list[str]:
         )
     notes.append(SHARPE_NOTE)
     notes.extend(report.risk_free_disclosures)
+    notes.append(RELATIVE_NOTE)
     refused = [
         side.deviation_refusal
         for row in report.rows
