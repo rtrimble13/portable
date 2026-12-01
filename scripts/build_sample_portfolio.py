@@ -25,7 +25,9 @@ every path that is easy to get wrong:
   here, imported and assigned from its first return in 2025, so the returns
   before it are set beside Cash (0%) and the change is disclosed (ADR 0050);
 * a **risk-free rate**, a fictional T-bill index built the same way and
-  assigned from inception, so `pert risk` shows a Sharpe ratio (ADR 0051).
+  assigned from inception, so `pert risk` shows a Sharpe ratio (ADR 0051);
+* the Treasury's **tax character**, exempt from state tax, so the after-tax
+  return taxes its interest as it accrues (ADR 0053).
 
 It is priced and valued, so that `pert twr` runs on it with nothing run first:
 a price on every day a return needs one (``PRICE_RUNS`` says which and why),
@@ -95,6 +97,7 @@ from portable_core.persistence.index_repositories import IndexRepositories  # no
 from portable_core.persistence.repositories import Repositories  # noqa: E402
 from portable_core.schema import migrations as M  # noqa: E402
 from portable_core.services import (  # noqa: E402
+    after_tax,
     allocation,
     benchmarks,
     periods,
@@ -1205,6 +1208,16 @@ def build(path: Path, *, force: bool = False, prices_csv: Path | None = None) ->
                     rate.benchmark.name,
                     effective_from=INCEPTION,
                     reason="T-bills: what holding nothing at risk would have earned.",
+                )
+                # ADR 0053 §4: a Treasury's interest is taxed federally and
+                # exempt from state tax, so the after-tax return can tax it.
+                after_tax.declare_tax_character(
+                    repos,
+                    ids["T-4.25-2030"],
+                    effective_from=INCEPTION,
+                    federal_exempt=D(0),
+                    state_exempt=D(1),
+                    source="US Treasury: exempt from state income tax",
                 )
         finally:
             index_con.close()

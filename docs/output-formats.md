@@ -264,7 +264,31 @@ benchmark.
 - **The months.** `months` holds every calendar month's return at the basis,
   the benchmark's, whether it counted, and why not.
 
-`pert summary` (`summary-1.0`, ADR 0052) is one page for the portfolio.
+`pert after-tax` (`after-tax-1.0`, ADR 0053) is the pre-liquidation
+after-tax return over every period of `pert periods`, set beside the
+net-of-fees return it is taken from.
+
+- **Supplemental.** Every after-tax return has basis
+  `after_tax_pre_liquidation` and `is_supplemental: true`, so it cannot be
+  read as a GIPS basis (`PORT-GIPS-H08`).
+- **A row has its figures or its refusal, never both and never neither,**
+  and the schema enforces it. A row the before-tax return refuses carries
+  that refusal. A row whose taxes cannot be stated carries the after-tax
+  refusal: `PT-E-TAX-NO-RATE-SCHEDULE`,
+  `PT-E-AFTER-TAX-DIVIDEND-UNDECLARED` or
+  `PT-E-AFTER-TAX-INTEREST-UNDECLARED`.
+- **`realized_taxes` and `taxes_by_kind`** are each row's taxes at full
+  precision. Interest accrues unrounded.
+- **`years`** holds each fiscal year's unrealized gains and their share of
+  value, the rate on ordinary income and the harvesting benefit. Each is
+  null when it does not apply, never 0.
+- **What it rests on travels with it:**
+  - `rates` gives each taxable account's schedules and relief method;
+  - `sheltered_accounts` lists the accounts that owe nothing here;
+  - `tax_disclaimer` and `wash_sales_not_detected` are required and
+    non-empty, as on every tax report.
+
+`pert summary` (`summary-1.1`, ADR 0052) is one page for the portfolio.
 
 - **Each section is its command's object.** `returns` holds `periods-2.0`
   rows, `risk` is `risk-1.0`'s data, `allocation`'s classes are
@@ -278,6 +302,14 @@ benchmark.
   (`PORT-GIPS-H05`).
 - **`supplemental`** holds only returns marked supplemental
   (`PORT-GIPS-H08`).
+- **`after_tax`** (new in 1.1) holds `pert after-tax`'s rows for since
+  inception and the latest fiscal year:
+  - each entry's `row` is an `after-tax-1.0` row;
+  - `shown` is the one return the page prints;
+  - the tax disclaimer and the wash-sale list are carried beside them;
+  - it is null exactly when `after_tax_refusal` says why.
+
+  Nothing in 1.0 changed.
 - **`notes`** is every note on the page, each once.
 - **`csv` is refused:** the page is several tables. In `table` and
   `markdown` the sections are titled tables in order, with the notes and the

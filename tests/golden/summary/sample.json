@@ -1,8 +1,161 @@
 {
-  "$schema": "summary-1.0.json",
+  "$schema": "summary-1.1.json",
   "as_of": "2025-12-31",
   "command": "summary",
   "data": {
+    "after_tax": {
+      "before_tax_basis": "net_of_fees",
+      "method": "pre_liquidation",
+      "rows": [
+        {
+          "row": {
+            "after_tax": {
+              "annualized": {
+                "basis": "after_tax_pre_liquidation",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.064295738171466832619660201414345"
+              },
+              "cumulative": {
+                "basis": "after_tax_pre_liquidation",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 1823,
+                "period_end": "2025-12-31",
+                "period_start": "2021-01-03",
+                "value": "0.364863391874847962442862102272810"
+              }
+            },
+            "before_tax_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "twr",
+              "period_days": 1823,
+              "period_end": "2025-12-31",
+              "period_start": "2021-01-03",
+              "value": "0.387418926114456701505903557923256"
+            },
+            "end": "2025-12-31",
+            "ending_value": "819681.51",
+            "kind": "since_inception",
+            "label": "Since inception",
+            "realized_taxes": "11853.17552950276243093922651933788",
+            "refusal": null,
+            "requested": {
+              "from": "2021-01-04",
+              "to": "2025-12-31"
+            },
+            "start": "2021-01-04",
+            "taxes_by_kind": {
+              "instrument_interest": "3636.195529502762430939226235",
+              "qualified_dividend": "1655.24",
+              "realized_gain": "6561.74"
+            }
+          },
+          "shown": {
+            "basis": "after_tax_pre_liquidation",
+            "is_annualized": true,
+            "is_estimated": false,
+            "is_supplemental": true,
+            "method": "twr",
+            "period_days": 1823,
+            "period_end": "2025-12-31",
+            "period_start": "2021-01-03",
+            "value": "0.064295738171466832619660201414345"
+          }
+        },
+        {
+          "row": {
+            "after_tax": {
+              "annualized": {
+                "basis": "after_tax_pre_liquidation",
+                "is_annualized": true,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.010788121016660584537072372454263"
+              },
+              "cumulative": {
+                "basis": "after_tax_pre_liquidation",
+                "is_annualized": false,
+                "is_estimated": false,
+                "is_supplemental": true,
+                "method": "twr",
+                "period_days": 365,
+                "period_end": "2025-12-31",
+                "period_start": "2024-12-31",
+                "value": "0.010788121016660584537072372454263"
+              }
+            },
+            "before_tax_cumulative": {
+              "basis": "net_of_fees",
+              "is_annualized": false,
+              "is_estimated": false,
+              "is_supplemental": false,
+              "method": "twr",
+              "period_days": 365,
+              "period_end": "2025-12-31",
+              "period_start": "2024-12-31",
+              "value": "0.015116379517053181739202770147680"
+            },
+            "end": "2025-12-31",
+            "ending_value": "819681.51",
+            "kind": "fiscal_year",
+            "label": "2025",
+            "realized_taxes": "3460.939999999999999999999999999990",
+            "refusal": null,
+            "requested": {
+              "from": "2025-01-01",
+              "to": "2025-12-31"
+            },
+            "start": "2025-01-01",
+            "taxes_by_kind": {
+              "instrument_interest": "866.9999999999999999999999961",
+              "qualified_dividend": "224.64",
+              "realized_gain": "2369.30"
+            }
+          },
+          "shown": {
+            "basis": "after_tax_pre_liquidation",
+            "is_annualized": false,
+            "is_estimated": false,
+            "is_supplemental": true,
+            "method": "twr",
+            "period_days": 365,
+            "period_end": "2025-12-31",
+            "period_start": "2024-12-31",
+            "value": "0.010788121016660584537072372454263"
+          }
+        }
+      ],
+      "sheltered_accounts": [
+        "Rollover IRA",
+        "Roth IRA"
+      ],
+      "standard": "USIPC After-Tax Performance Standards (revised 2011)",
+      "tax_disclaimer": "This is an estimate, not tax advice, and portable is not a substitute for a broker's 1099-B. Estimated liability is computed as the allowed gain multiplied by the account's effective-dated rate for the holding period at disposition; it does not model bracket progressivity, the capital-loss limitation or carryforward, qualified-dividend rate stacking, AMT, or any other income. Wash sales are applied for the same instrument and for instruments declared substantially identical, across every account in this portfolio including IRAs. This report does NOT detect a wash sale through an undeclared security, an option, a lot transferred in, a short sale, or an account outside this portfolio; each report lists what it does not detect.",
+      "wash_sales_not_detected": [
+        "securities not declared substantially identical (`pt tax wash-candidates` lists them)",
+        "options and contracts to acquire (listed as candidates, not applied)",
+        "lots transferred in, or seeded with a custodian-stated basis that may already carry the custodian's own adjustment (listed as candidates)",
+        "short sales, and the purchases that close them (IRC 1091(e))",
+        "acquisitions outside this portfolio, such as an account not in this file",
+        "replacements disposed of before the loss sale, which are reported for manual handling and mark the year incomplete"
+      ]
+    },
+    "after_tax_refusal": null,
     "allocation": {
       "as_of": "2025-12-31",
       "classes": [
@@ -107,7 +260,15 @@
       "Annualized over 4 year(s) and 362 day(s).",
       "9 external flow(s). The rate is the only one: compounded at it, the money paid in never fell below what was taken out before the end (ADR 0046 §3). Lowest, net-of-fees, at the end of 2021-01-03.",
       "The time-weighted return bridges unpriced days in 65 sub-period(s) by Modified Dietz, within a month and with no large flow inside.",
-      "Supplemental information (PORT-GIPS-H08): net of all costs deducts every cost, administrative ones included. It is not one of the return bases GIPS recognises, and is kept apart from them."
+      "Supplemental information (PORT-GIPS-H08): net of all costs deducts every cost, administrative ones included. It is not one of the return bases GIPS recognises, and is kept apart from them. `pert after-tax` gives the after-tax return over every period, with its taxes by kind and each year's disclosures.",
+      "Supplemental information (PORT-GIPS-H08): after-tax performance is outside the GIPS standards, which removed it at the 2010 edition, and follows the USIPC After-Tax Performance Standards (revised 2011).",
+      "After-tax, pre-liquidation: the net-of-fees time-weighted return with each period's realized taxes deducted, by the USIPC After-Tax Performance Standards' daily valuation and Modified Dietz methods (A.1.a), each tax in the period of its event (A.1.b). The after-tax returns shown are subject to the limitations of the specific calculation methodology applied.",
+      "Taxed: realized gains and losses on the trade date, at the tax `pt tax` estimates, losses credited in full (A.1.h); dividends on the ex-date, qualified or ordinary as recorded; fund gain distributions by their term; bond interest as it accrues, less its declared exemption (A.1.c); interest on cash when credited, in full. Return of capital is not taxed: it reduces basis.",
+      "Rates for Taxable Brokerage: the owner's own effective-dated schedules, the anticipated tax rates of A.1.e, combined as federal + state + NIIT, each event at the schedule in force that day (A.1.f): from 2021-01-04: short-term 0.32, long-term 0.15, state 0.05, NIIT 0.038; from 2023-01-01: short-term 0.37, long-term 0.20, state 0.05, NIIT 0.038. Lot relief: fifo by default, per trade where chosen (A.3.c).",
+      "Rollover IRA, Roth IRA: tax-deferred or tax-exempt, so no tax is deducted inside them, and the tax on a withdrawal is not modelled.",
+      "Not modelled: the capital-loss limitation and its carryforward, which the standard sets aside (A.1.h); bond premium amortization and discount accretion (B.1.c); foreign tax credits; the tax on a withdrawal from a sheltered account. Investment management fees are treated as not deductible. Dividends are taxed in full unless the instrument's tax character declares an exemption. No after-tax benchmark is shown beside these returns.",
+      "This is an estimate, not tax advice, and portable is not a substitute for a broker's 1099-B. Estimated liability is computed as the allowed gain multiplied by the account's effective-dated rate for the holding period at disposition; it does not model bracket progressivity, the capital-loss limitation or carryforward, qualified-dividend rate stacking, AMT, or any other income. Wash sales are applied for the same instrument and for instruments declared substantially identical, across every account in this portfolio including IRAs. This report does NOT detect a wash sale through an undeclared security, an option, a lot transferred in, a short sale, or an account outside this portfolio; each report lists what it does not detect.",
+      "Wash sales not detected: securities not declared substantially identical (`pt tax wash-candidates` lists them); options and contracts to acquire (listed as candidates, not applied); lots transferred in, or seeded with a custodian-stated basis that may already carry the custodian's own adjustment (listed as candidates); short sales, and the purchases that close them (IRC 1091(e)); acquisitions outside this portfolio, such as an account not in this file; replacements disposed of before the loss sale, which are reported for manual handling and mark the year incomplete."
     ],
     "returns": {
       "account": null,

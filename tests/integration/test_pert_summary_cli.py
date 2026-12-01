@@ -36,8 +36,8 @@ def sample(tmp_path: Path) -> str:
 
 def _summary(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", AS_OF, "summary", *args).json()
-    assert payload["$schema"] == "summary-1.0.json"
-    errors = sorted(_validator("summary-1.0.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "summary-1.1.json"
+    errors = sorted(_validator("summary-1.1.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     assert payload["disclaimer"]
     data: dict[str, Any] = payload["data"]
@@ -95,6 +95,26 @@ def test_port_gips_h08_supplemental_section_is_apart_and_labelled(
 
 
 @pytest.mark.gips
+def test_port_gips_h08_after_tax_rows_are_pert_after_taxs_and_carry_their_disclaimer(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """ADR 0053: the page's after-tax figures are `pert after-tax`'s, from the same walk."""
+    page = _summary(run_pert, sample)
+    own = run_pert("--port", sample, "--as-of", AS_OF, "after-tax").json()["data"]
+    since = next(row for row in own["summary"] if row["label"] == "Since inception")
+    latest = own["fiscal_years"][-1]
+    rows = page["after_tax"]["rows"]
+    assert [entry["row"] for entry in rows] == [since, latest]
+    assert rows[0]["shown"] == since["after_tax"]["annualized"]
+    assert rows[1]["shown"] == latest["after_tax"]["cumulative"]
+    assert all(entry["shown"]["is_supplemental"] for entry in rows)
+    assert page["after_tax_refusal"] is None
+    assert "not tax advice" in page["after_tax"]["tax_disclaimer"]
+    assert page["after_tax"]["wash_sales_not_detected"]
+    assert any(note.startswith("Wash sales not detected") for note in page["notes"])
+
+
+@pytest.mark.gips
 def test_port_gips_c01_the_mwr_stands_beside_its_twr(run_pert: CliRunner, sample: str) -> None:
     page = _summary(run_pert, sample)
     mwr = page["money_weighted"]
@@ -146,6 +166,24 @@ def test_a_section_that_cannot_be_computed_keeps_its_place(
     table = run_pert("--port", sample, "--as-of", AS_OF, "summary", fmt="table").stdout
     assert "Allocation: not shown" in table
     assert "PT-E-ALLOCATION-NO-POLICY" in table
+
+
+def test_an_after_tax_row_that_cannot_be_taxed_is_marked_not_dropped(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """The Treasury's tax character removed: no figure, its reason, the rest standing."""
+    with closing(sqlite3.connect(sample)) as con:
+        con.execute("DROP TRIGGER trg_instrument_tax_character_no_delete")
+        con.execute("DELETE FROM instrument_tax_character")
+        con.commit()
+    page = _summary(run_pert, sample)
+    (entry, _) = page["after_tax"]["rows"]
+    assert entry["shown"] is None
+    assert entry["row"]["refusal"]["code"] == "PT-E-AFTER-TAX-INTEREST-UNDECLARED"
+    assert [row["label"] for row in page["supplemental"]["rows"]] == ["Since inception", "2025"]
+    table = run_pert("--port", sample, "--as-of", AS_OF, "summary", fmt="table").stdout
+    assert "Since inception [1]" in table
+    assert "[1] After tax, Since inception:" in table
 
 
 def test_without_returns_there_is_no_page(run_pert: CliRunner, sample: str) -> None:

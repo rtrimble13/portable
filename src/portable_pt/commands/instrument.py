@@ -15,7 +15,13 @@ from portable_core.errors.kinds import E_PRICE_MISSING
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table
 from portable_core.persistence.repositories import Repositories
 from portable_core.providers import as_security_master
-from portable_core.services import allocation, price_history, restatement, security_master
+from portable_core.services import (
+    after_tax,
+    allocation,
+    price_history,
+    restatement,
+    security_master,
+)
 from portable_core.services.reference_data import refuse_free_text_class, update_instrument
 from portable_pt import state
 from portable_pt.commands._shared import dispatch, resolve_date
@@ -679,6 +685,137 @@ def update(
             data={"symbol": instrument.symbol, "changed": changed},
             warnings=() if changed else ("every value given is the one already recorded",),
             as_of=ctx.as_of,
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+# ── tax character (ADR 0053 §4) ──────────────────────────────────────────────
+
+tax_character_app = typer.Typer(
+    help="How much of an instrument's income is exempt from federal and state tax.",
+    no_args_is_help=True,
+)
+app.add_typer(tax_character_app, name="tax-character")
+
+
+@tax_character_app.command(name="set")
+def set_tax_character(
+    symbol: Annotated[str, typer.Argument(help="The instrument.")],
+    federal_exempt: Annotated[
+        str,
+        typer.Option(
+            "--federal-exempt",
+            help="The share of its income exempt from federal tax and the NIIT, 0 to 1.",
+        ),
+    ],
+    state_exempt: Annotated[
+        str,
+        typer.Option("--state-exempt", help="The share exempt from state tax, 0 to 1."),
+    ],
+    effective_from: Annotated[str, typer.Option("--effective-from", help="Its first day.")],
+    reference: Annotated[
+        str,
+        typer.Option(
+            "--reference", help="Where it was read: a prospectus, a 1099-DIV, 'US Treasury'."
+        ),
+    ],
+    note: Annotated[str | None, typer.Option("--note")] = None,
+    corrects: Annotated[
+        bool,
+        typer.Option(
+            "--corrects",
+            help="Replace the declaration entered wrongly on this date; it is kept as history.",
+        ),
+    ] = False,
+) -> None:
+    """Declare how much of an instrument's income is exempt from tax, from a date.
+
+    ADR 0053 §4. The after-tax return taxes income at the account's rates, and
+    a rate schedule cannot say which income is exempt. A Treasury is
+    --federal-exempt 0 --state-exempt 1; an in-state municipal bond 1 and 1; a
+    Treasury money fund a share that changes each year. Interest on an
+    instrument is not taxed until this is declared, and the after-tax return
+    refuses. A fund's declaration applies to its dividends; its capital-gain
+    distributions are taxable whatever it declares.
+
+    Never edited: one entered wrongly is replaced on its own date with
+    --corrects, and kept.
+    """
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        instrument = repos.instruments.resolve(symbol, on=ctx.as_of)
+        first = resolve_date(effective_from, ctx, what="--effective-from")
+        with ctx.write():
+            declared = after_tax.declare_tax_character(
+                repos,
+                instrument.instrument_id,
+                effective_from=first,
+                federal_exempt=from_text(federal_exempt),
+                state_exempt=from_text(state_exempt),
+                source=reference,
+                note=note,
+                corrects=corrects,
+            )
+        return CommandResult(
+            command="instrument tax-character set",
+            data={
+                "symbol": instrument.symbol,
+                "effective_from": declared.effective_from.isoformat(),
+                "federal_exempt": declared.federal_exempt,
+                "state_exempt": declared.state_exempt,
+                "source": declared.source,
+                "corrects": declared.corrects_tax_character_id is not None,
+            },
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@tax_character_app.command(name="show")
+def show_tax_character(
+    symbol: Annotated[
+        str | None, typer.Argument(help="One instrument. Default: every declaration.")
+    ] = None,
+) -> None:
+    """Every declaration in force, by instrument and date (ADR 0053 §4)."""
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        only = repos.instruments.resolve(symbol, on=ctx.as_of) if symbol else None
+        rows = repos.instruments.tax_characters(only.instrument_id if only else None)
+        symbols = {i.instrument_id: i.symbol for i in repos.instruments.all()}
+        return CommandResult(
+            command="instrument tax-character show",
+            table=Table(
+                columns=(
+                    Column("symbol", "Symbol"),
+                    Column("effective_from", "Effective From", ColumnKind.DATE),
+                    Column("federal_exempt", "Federal exempt", ColumnKind.RATE),
+                    Column("state_exempt", "State exempt", ColumnKind.RATE),
+                    Column("source", "Source"),
+                ),
+                rows=tuple(
+                    {
+                        "symbol": symbols.get(c.instrument_id, str(c.instrument_id)),
+                        "effective_from": c.effective_from,
+                        "federal_exempt": c.federal_exempt,
+                        "state_exempt": c.state_exempt,
+                        "source": c.source,
+                    }
+                    for c in rows
+                ),
+                title="Declared tax character",
+                footnotes=(
+                    "An instrument's interest is taxed only once its character is "
+                    "declared. A fund without one has its dividends taxed in full.",
+                ),
+            ),
             portfolio=ctx.portfolio_name(),
         )
 

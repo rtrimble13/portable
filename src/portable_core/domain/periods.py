@@ -73,6 +73,16 @@ def at_least_a_year(after: date, through: date) -> bool:
     return through >= shift_years(after, 1)
 
 
+def longer_than_a_year(after: date, through: date) -> bool:
+    """Whether the period from the end of *after* to the end of *through* exceeds a year.
+
+    Over exactly one year an annualized rate is the cumulative return
+    (ADR 0045 §5). A row that long is shown as a year's return, and only a
+    longer one is labelled annualized (ADR 0052, as built).
+    """
+    return through > shift_years(after, 1)
+
+
 @dataclass(frozen=True, slots=True)
 class Years:
     """A period's length: *whole* anniversaries, then *days* more of a year *of* days long.

@@ -245,7 +245,19 @@ Then:
     and each note is printed once.
 12. **After-tax performance** (issue 10, P2) — following the **USIPC After-Tax
     Performance Standards**, not GIPS, which removed after-tax at the 2010
-    edition. Always supplemental information.
+    edition. Always supplemental information. Three phases, in
+    [ADR 0053](adr/0053-after-tax-performance.md). *Phase 1 done*:
+    `pert after-tax`, the pre-liquidation return over every period, with
+    each tax counted on the day of its event:
+    - gains at `pt tax`'s estimate, losses credited in full;
+    - dividends on the ex-date;
+    - bond interest as it accrues, less the exemption declared with
+      `pt instrument tax-character` (schema 16).
+
+    Beside it at each year end: the unrealized-gain share, the tax rate on
+    ordinary income, and the harvesting benefit. The summary carries it too.
+    *Still to come*: mark-to-liquidation (phase 2) and the after-tax
+    three-year standard deviation (phase 3).
 
 This order follows the project review of 2026-11-12: what drives a decision
 comes before what describes a result. Brinson-Fachler attribution and

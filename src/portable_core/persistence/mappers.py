@@ -60,6 +60,7 @@ from portable_core.domain.models import (
     ReturnPolicy,
     SnapshotPrice,
     StatementPosition,
+    TaxCharacter,
     TaxRateSchedule,
     Transaction,
     ValuationSnapshot,
@@ -163,6 +164,19 @@ def to_tax_rate_schedule(row: sqlite3.Row) -> TaxRateSchedule:
         qualified_dividend=to_optional_decimal(row["qualified_dividend"]),
         note=row["note"],
         corrects_rate_id=row["corrects_rate_id"],
+    )
+
+
+def to_tax_character(row: sqlite3.Row) -> TaxCharacter:
+    return TaxCharacter(
+        tax_character_id=int(row["tax_character_id"]),
+        instrument_id=int(row["instrument_id"]),
+        effective_from=to_date(row["effective_from"]),
+        federal_exempt=to_decimal(row["federal_exempt"]),
+        state_exempt=to_decimal(row["state_exempt"]),
+        source=str(row["source"]),
+        note=row["note"],
+        corrects_tax_character_id=row["corrects_tax_character_id"],
     )
 
 

@@ -668,6 +668,23 @@ class LotDisposition:
 
 
 @dataclass(frozen=True, slots=True)
+class TaxCharacter:
+    """The share of an instrument's income exempt from federal and state tax. ADR 0053 §4."""
+
+    tax_character_id: int
+    instrument_id: int
+    effective_from: date
+    federal_exempt: Decimal
+    state_exempt: Decimal
+    source: str
+    note: str | None = None
+    corrects_tax_character_id: int | None = None
+
+    def __post_init__(self) -> None:
+        check_decimal_fields(self)
+
+
+@dataclass(frozen=True, slots=True)
 class RealizedGain:
     """A disposition with the estimated tax applied.
 

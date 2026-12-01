@@ -21,7 +21,7 @@ When in doubt, refuse and explain.
 | CLI | Purpose | Status |
 |---|---|---|
 | `pt` | Portfolio and account definition, transactions, history | **built** |
-| `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044), `twr` and `periods` with the benchmark and active return beside each return (ADR 0050), `pert risk`, the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), and `pert summary`, all of it on one page (ADR 0052); the rest is milestone `v0.2` |
+| `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044), `twr` and `periods` with the benchmark and active return beside each return (ADR 0050), `pert risk`, the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), `pert summary`, all of it on one page (ADR 0052), and `pert after-tax`, the USIPC pre-liquidation return as supplemental information (ADR 0053, phase 1); the rest is milestone `v0.2` |
 | `bmk` | Benchmark and synthetic indexes, built from units of securities in a `.bmk` file | **built** — custom, equal, cap and price weighting (ADR 0050); `pt benchmark import` copies one into a `.port` and `pt benchmark assign` makes it the portfolio's |
 | `po` | Portfolio optimization (wraps `rtrimble13/po`) | stub — see milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — see milestone `v0.4` |
@@ -463,6 +463,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0050 | Benchmarks are built, not only read: a `.bmk` file holds units of securities, and its total return is computed from their prices and every distribution |
   | 0051 | Risk figures: a three-year standard deviation from 36 calendar-month returns, Sharpe against a risk-free index built by `bmk`, and drawdown |
   | 0052 | A one-page summary: returns beside the benchmark, risk, allocation, and the notes each figure already carries |
+  | 0053 | After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager

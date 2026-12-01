@@ -80,6 +80,25 @@ class BasisReturn:
 
 
 @dataclass(frozen=True, slots=True)
+class BasisMeasure:
+    """What one basis's sub-period return was divided from. ADR 0053 §1.
+
+    ``value = gain x days / capital``, exactly as :func:`dietz` computes it:
+    *gain* is the ending value less the beginning value and the flows, and
+    *capital* is the day-weighted capital multiplied through by the days. A
+    deduction from the numerator, such as an after-tax return's realized
+    taxes, is then exact on the same rounding path.
+    """
+
+    basis: Basis
+    gain: Decimal
+    capital: Decimal
+
+    def __post_init__(self) -> None:
+        check_decimal_fields(self)
+
+
+@dataclass(frozen=True, slots=True)
 class TimedFlow:
     """One external flow at the level of the return, on its day."""
 
@@ -106,6 +125,9 @@ class SubPeriod:
     returns: tuple[BasisReturn, ...]
     #: Either end was valued at a carried price (ADR 0044 §2).
     is_estimated: bool = False
+    #: Per basis, in :data:`BASES` order: the gain and capital each return is
+    #: divided from (ADR 0053 §1). Empty only for a sub-period built by hand.
+    measures: tuple[BasisMeasure, ...] = ()
 
     def __post_init__(self) -> None:
         check_decimal_fields(self)
@@ -116,6 +138,9 @@ class SubPeriod:
 
     def return_for(self, basis: Basis) -> Decimal:
         return next(entry.value for entry in self.returns if entry.basis is basis)
+
+    def measure_for(self, basis: Basis) -> BasisMeasure:
+        return next(entry for entry in self.measures if entry.basis is basis)
 
 
 class CarrySource(enum.StrEnum):

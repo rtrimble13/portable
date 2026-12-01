@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 import typer
 
-from portable_core.disclaimer import GIPS_DISCLAIMER
+from portable_core.disclaimer import GIPS_DISCLAIMER, TAX_DISCLAIMER, WASH_SALES_NOT_DETECTED
 from portable_core.domain.periods import years
 from portable_core.domain.returns import BASES, Basis
 from portable_core.errors import PortableError, UsageError
@@ -28,8 +28,10 @@ from portable_core.formatters import (
 )
 from portable_core.formatters.numbers import money
 from portable_core.services.allocation import DriftReport
+from portable_core.services.periods import PeriodRow
 from portable_core.services.summary import Level5, Summary, summary
 from portable_pert import state
+from portable_pert.commands import after_tax as after_tax_command
 from portable_pert.commands import mwr as mwr_command
 from portable_pert.commands import periods as periods_command
 from portable_pert.commands import risk as risk_command
@@ -47,12 +49,13 @@ LEVEL5_NOTE = (
 SUPPLEMENTAL_NOTE = (
     "Supplemental information (PORT-GIPS-H08): net of all costs deducts every cost, "
     "administrative ones included. It is not one of the return bases GIPS recognises, "
-    "and is kept apart from them."
+    "and is kept apart from them. `pert after-tax` gives the after-tax return over "
+    "every period, with its taxes by kind and each year's disclosures."
 )
 PAGE_NOTE = (
     "Each section is what its own command gives on the same date: `pert periods`, "
-    "`pert risk`, `pt allocation drift` and `pert mwr`. Each note is printed once, "
-    "under the first section that carries it."
+    "`pert risk`, `pt allocation drift`, `pert mwr` and `pert after-tax`. Each note "
+    "is printed once, under the first section that carries it."
 )
 
 
@@ -187,6 +190,8 @@ def _render(found: Summary, shown: Basis, *, portfolio: str | None) -> CommandRe
     supplemental, rows = _supplemental(found)
     sections.append(supplemental)
     data["supplemental"] = {"basis": str(Basis.NET_OF_ALL_COSTS), "rows": rows}
+    data["after_tax"] = _after_tax_data(found)
+    data["after_tax_refusal"] = _error(found.after_tax_refusal)
 
     deduplicated = _once(sections)
     data["notes"] = [note for table in deduplicated for note in table.footnotes]
@@ -200,7 +205,7 @@ def _render(found: Summary, shown: Basis, *, portfolio: str | None) -> CommandRe
         as_of=found.as_of,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="summary-1.0.json",
+        schema_ref="summary-1.1.json",
     )
 
 
@@ -466,13 +471,26 @@ def _money_weighted_data(found: Summary, shown: Basis) -> dict[str, Any] | None:
 # ── supplemental information ─────────────────────────────────────────────────
 
 
+def _supplemental_rows(found: Summary) -> list[PeriodRow]:
+    """Since inception and the latest fiscal year: the rows the section shows."""
+    return [
+        row
+        for row in (found.since_inception, found.latest_fiscal_year)
+        if row is not None and row.result is not None
+    ]
+
+
 def _supplemental(found: Summary) -> tuple[Table, list[dict[str, Any]]]:
-    """Net of all costs, since inception and over the latest fiscal year. ADR 0052 §2."""
+    """Net of all costs and after tax, since inception and the latest fiscal year.
+
+    ADR 0052 §2, and ADR 0053 for the after-tax column: `pert after-tax`'s
+    figure for the same row, or a mark and why there is none.
+    """
     basis = Basis.NET_OF_ALL_COSTS
     rows: list[dict[str, Any]] = []
-    for row in (found.since_inception, found.latest_fiscal_year):
-        if row is None or row.result is None:
-            continue
+    marks: list[str] = []
+    for row in _supplemental_rows(found):
+        assert row.result is not None
         annual = next(entry for entry in row.annualized if entry.basis is basis)
         annualized = (
             periods_command._value(row, basis, annual.value, annualized=True)
@@ -486,28 +504,48 @@ def _supplemental(found: Summary) -> tuple[Table, list[dict[str, Any]]]:
                 row, basis, row.result.return_for(basis), annualized=False
             )
         )
+        label = row.window.label
+        taxed = found.after_tax_of(row)
+        after_tax: ReturnValue | None = None
+        taxes = None
+        if taxed is not None and taxed.found is not None:
+            after_tax, _ = after_tax_command._shown(taxed)
+            taxes = taxed.found.realized_taxes
+        else:
+            refusal = taxed.refusal if taxed is not None else found.after_tax_refusal
+            if refusal is not None:
+                marks.append(f"After tax, {label}: {refusal.message} ({refusal.code}).")
+                label += f" [{len(marks)}]"
         rows.append(
             {
-                "period": row.window.label,
+                "period": label,
                 "from": row.result.start,
                 "to": row.result.end,
                 "return": value,
+                "after_tax": after_tax,
+                "taxes": taxes,
             }
         )
+    notes: list[str] = [SUPPLEMENTAL_NOTE]
+    if found.after_tax is not None:
+        notes.extend(after_tax_command.general_notes(found.after_tax))
+    notes.extend(f"[{n}] {text}" for n, text in enumerate(marks, 1))
     table = Table(
         columns=(
             Column("period", "Period", ColumnKind.TEXT),
             Column("from", "From", ColumnKind.DATE),
             Column("to", "To", ColumnKind.DATE),
             Column("return", "Net of all costs", ColumnKind.RETURN),
+            Column("after_tax", after_tax_command.AFTER_TAX_LABEL, ColumnKind.RETURN),
+            Column("taxes", "Realized taxes", ColumnKind.MONEY),
         ),
         rows=tuple(rows),
         title="Supplemental information",
-        footnotes=(SUPPLEMENTAL_NOTE,),
+        footnotes=tuple(notes),
     )
     data = [
         {
-            "label": r["period"],
+            "label": r["period"].split(" [")[0],
             "from": r["from"].isoformat(),
             "to": r["to"].isoformat(),
             "return": r["return"],
@@ -515,3 +553,25 @@ def _supplemental(found: Summary) -> tuple[Table, list[dict[str, Any]]]:
         for r in rows
     ]
     return table, data
+
+
+def _after_tax_data(found: Summary) -> dict[str, Any] | None:
+    """`pert after-tax`'s rows for the section's periods, in its JSON form. ADR 0053."""
+    if found.after_tax is None:
+        return None
+    rows = []
+    for row in _supplemental_rows(found):
+        taxed = found.after_tax_of(row)
+        if taxed is None:
+            continue
+        shown, _ = after_tax_command._shown(taxed)
+        rows.append({"shown": shown, "row": after_tax_command.row_data(taxed)})
+    return {
+        "method": "pre_liquidation",
+        "standard": "USIPC After-Tax Performance Standards (revised 2011)",
+        "before_tax_basis": str(Basis.NET_OF_FEES),
+        "rows": rows,
+        "sheltered_accounts": list(found.after_tax.found.sheltered),
+        "tax_disclaimer": TAX_DISCLAIMER,
+        "wash_sales_not_detected": list(WASH_SALES_NOT_DETECTED),
+    }
