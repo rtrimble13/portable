@@ -472,8 +472,41 @@ accommodation under the current standard. See `PORT-GIPS-A05`.
 
 ## After-tax performance is a different thing
 
-When `pert` gains after-tax returns in v0.2, they will be **supplemental
-information** and labelled as such.
+`pert after-tax` ([ADR 0053](adr/0053-after-tax-performance.md)) gives the
+**pre-liquidation** after-tax return. It is **supplemental information** and
+labelled as such on every figure. It takes the net-of-fees time-weighted
+return and deducts each sub-period's realized taxes from its Modified Dietz
+gain, over the same denominator, before linking (USIPC A.1.a). The taxes
+are this document's own:
+
+- **Realized gains and losses**, on the trade date, at exactly the
+  estimated liability `pt tax` reports for each disposition (§ The
+  estimate), wash sales applied. A net loss is credited in full (A.1.h),
+  not limited to $3,000 or carried forward. That is the tax return, not the
+  return the standard defines.
+- **Dividends**, on the ex-date: qualified at the qualified-dividend rate
+  (or the long-term rate when the schedule has none), non-qualified at the
+  short-term rate. A dividend whose character was never recorded is
+  refused, not guessed.
+- **Fund capital-gain distributions**, at the rate of their term.
+- **Bond interest**, as it accrues, day by day, at the short-term rate less
+  the exemption declared for the instrument with
+  `pt instrument tax-character set` (a Treasury: state-exempt; an in-state
+  municipal: both). Interest on a bond whose exemption is not declared is
+  refused. A fund may declare one too, applying to its dividends.
+- **Interest on cash**, when credited, in full.
+- **Return of capital** is not taxed: it reduces basis (§ Return of
+  capital).
+
+Each event is taxed at the schedule in force on its day, as federal +
+state + NIIT. Income exempt from federal tax is exempt from the NIIT too. A
+tax-deferred or tax-exempt account owes nothing inside it, and the tax on a
+withdrawal is not modelled. Investment management fees are treated as not
+deductible. Not modelled, and listed on the report:
+
+- bond premium amortization and discount accretion;
+- foreign tax credits;
+- the capital-loss limitation.
 
 **After-tax performance is outside the GIPS standards entirely.** It was removed
 at the *2010* edition — not 2020 — and transferred to the US country sponsor,

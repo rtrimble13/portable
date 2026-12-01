@@ -1,6 +1,6 @@
 # ADR 0053 — After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it
 
-- **Status:** Accepted (owner, 2026-11-30): all eight open questions as recommended. See Owner's answers
+- **Status:** Phase 1 implemented (2026-12-01), released in 0.8.0: the pre-liquidation return, `pert after-tax`, schema 16 and the summary's after-tax rows. Phases 2 (mark-to-liquidation) and 3 (the after-tax three-year σ) remain, on issue 10. Accepted by the owner on 2026-11-30: all eight open questions as recommended. See Owner's answers, and As built
 - **Date:** 2026-11-30
 - **Milestone:** v0.2, issue 10 (P2); roadmap item 12
 - **Governs:** the USIPC After-Tax Performance Standards (revised effective 1 January 2011), not GIPS; `PORT-GIPS-H08` (supplemental information); `docs/gips-standard.md` §7.1; `CLAUDE.md` invariants 1, 6, 9 and 10, and its traps on wash sales, return of capital and tax advice
@@ -304,6 +304,67 @@ All eight as recommended:
 7. **Net-of-fees, fees not deductible.**
 8. **Three phases**: pre-liquidation, then mark-to-liquidation, then the
    after-tax three-year σ.
+
+## As built: phase 1 (2026-12-01)
+
+Where the code settles what the text above left open:
+
+- **Where it lives.** `services/after_tax.py`, not `services/tax.py`. A
+  realized gain's tax *is* `TaxEngine`'s `estimated_tax` for that
+  disposition, read, never recomputed, so the after-tax return and `pt tax`
+  cannot disagree. The tests reconcile them year by year on the sample.
+  Income is taxed in the new module, through one `_rate` that combines rates
+  as `pt tax` does.
+- **The formula's two parts.** A sub-period's Modified Dietz gain and
+  capital are kept beside its return (`SubPeriod.measures`), so the
+  after-tax sub-period return is `(gain - taxes) x days / capital` over
+  exactly the before-tax return's denominator, then linked. USIPC Example 1
+  (36.0% before tax, 28.2% after) is a unit test.
+- **Bond interest, taxed as it accrues** (§2, answer 3), is computed day by
+  day. It is the change in accrued interest on the face held, from the
+  lots, plus any coupon received and any accrued interest exchanged in a
+  trade that day, unrounded. A snapshot records accrued interest per
+  account, not per instrument, so it cannot be read from there. A bond
+  whose first coupon period is odd has no accrual function, so its days are
+  refused, not guessed.
+- **Schema 16, `instrument_tax_character`** (answer 4): `federal_exempt`
+  and `state_exempt` as shares from 0 to 1, a required source, and
+  effective-dated rows that are never edited. A mistake is replaced on its
+  own date with `--corrects` and kept. The rate on income is then
+  `(1 - federal exempt) x (federal + NIIT) + (1 - state exempt) x state`:
+  income exempt from federal tax is exempt from the NIIT too. The CLI is
+  `pt instrument tax-character set/show`. Its option is `--reference`, not
+  `--source`, because `pt` already takes `--source` globally. **A fund's
+  declaration is optional**: without one its dividends are taxed in full,
+  and the note says so. Its capital-gain distributions are taxable whatever
+  it declares. Only a bond's interest refuses undeclared.
+- **A refusal is local.** A missing rate schedule, a dividend of unknown
+  character or undeclared interest refuses only the periods containing that
+  day. Each such row keeps its place with the refusal. The other rows are
+  shown.
+- **Years.** Each measured fiscal year carries §7's figures:
+  - Unrealized gains are taken over every taxable account at the year's
+    end, from `holdings_on`, over the period's ending value. A sheltered
+    account's gains are never taxed, so they are not counted.
+  - The ordinary-income rate is null in a year with no ordinary income, not
+    0%.
+  - The harvesting benefit is null unless losses exceeded gains.
+- **One return per row** (ADR 0052's rule): annualized only over *more*
+  than a year. `longer_than_a_year` moved to `domain/periods.py` so both
+  commands use one test.
+- **`after-tax-1.0` holds the pre-liquidation return only.** Phase 2 adds
+  mark-to-liquidation beside it as an additive `after-tax-1.1`.
+- **The summary** (§8) takes its after-tax rows from the same walk as its
+  returns (`after_tax_table(..., periods=...)`) and publishes them under a
+  new key, `data.after_tax`, beside `data.after_tax_refusal`, as
+  `summary-1.1`. `data.supplemental` is unchanged, so a 1.0 reader still
+  reads the page. Each entry is `pert after-tax`'s own row with `shown`,
+  the one return the page prints.
+- **Not found in the ledger**: `pt income dividend` records a dividend as
+  qualified unless `--non-qualified` is given. A hand-entered dividend is
+  therefore never "undeclared", and the refusal of §4 is reached only by
+  imports and rows that leave it unknown. Whether that default should go is
+  a question for the owner, not changed here.
 
 ## Consequences
 

@@ -878,9 +878,11 @@ Three things `portable` cares about are outside the standard entirely. Knowing t
 
 The governing reference is therefore the **USIPC After-Tax Performance Standards** ([PDF](https://www.gipsstandards.org/wp-content/uploads/2024/10/usipc-after-tax-performance-standards.pdf)), originally effective 1 January 2006 and revised effective **1 January 2011**. Its status is worth reading precisely:
 
-- Firms, whether or not they claim GIPS compliance, are **encouraged** to comply — so presenting after-tax results at all is optional (this paraphrases; the exact encouragement wording was not recovered verbatim and is listed at §11.2 G7);
-- but firms are **"expected to adhere"** to the standards **when calculating and presenting performance results after the effects of taxes** — so the methodology is not a free-for-all once you choose to present them;
-- and adherence is **not** a condition of claiming GIPS compliance.
+- presenting after-tax results at all is optional: nothing in the standards requires a firm to present them;
+- but firms are **"expected to adhere to the USIPC After-Tax Performance Standards when calculating and presenting performance results after the effects of taxes"** (cover letter and §A, read verbatim) — so the methodology is not a free-for-all once you choose to present them;
+- and adherence is **not** a condition of claiming GIPS compliance. The text offers a separate, optional USIPC claim statement, framed for a firm's after-tax *composite*; `portable` makes no such claim, for the same reason it makes no GIPS claim (§9).
+
+An earlier draft of this section paraphrased the status as "firms are encouraged to comply". The text has no such sentence: "strongly encouraged" appears only for periods before 1 January 2006 (§B). Recorded as resolved at §11.2 G7.
 
 It also requires that "for each after-tax composite, all input data, calculation, composite construction, disclosure and presentation must follow the requirements as prescribed in the Global Investment Performance Standards" — i.e. after-tax sits *on top of* the GIPS machinery rather than replacing it.
 
@@ -889,7 +891,8 @@ It also requires that "for each after-tax composite, all input data, calculation
 1. After-tax returns are **supplemental information** under `PORT-GIPS-H08`, always labelled.
 2. `pert` backlog item 8 ("After-tax performance… following AIMR/GIPS after-tax guidance") should be **re-scoped** to cite the USIPC standards explicitly, and to note that they are US-specific, voluntary, and last revised fifteen years ago. The phrase "AIMR/GIPS after-tax guidance" points at a lineage that no longer exists as such.
 3. `portable`'s after-tax capability is a genuine differentiator precisely *because* the global standard abandoned this ground. It should be built well and described honestly — and it inherits `CLAUDE.md`'s existing caveats: not tax advice, not a substitute for a 1099-B, and wash-sale aware only as far as ADR 0037 detects.
-4. After-tax reporting ranked third in practitioner polling at the 2025 GIPS Standards Conference for topics wanted in future guidance. Nothing is in exposure draft. Watch for it; do not wait for it.
+4. **Built** in ADR 0053, phase 1 (`pert after-tax`), from the text itself, read in full: the pre-liquidation return (A.1.a), each tax in the period of its event (A.1.b), interest accrued (A.1.c) and dividends from the ex-date (B.1.e), taxes counted wherever paid (A.1.d), the owner's anticipated rates in force on the day (A.1.e, A.1.f), net losses credited in full (A.1.h), the relief, method and rate disclosures (A.3.c, A.3.d with its required sentence, A.3.e), net-of-fees identified (A.4.c.b), unrealized gains as a share of value (A.4.e), the dollar-weighted rate on ordinary income (A.4.f), and the harvesting benefit (B.3.b). Still to come: mark-to-liquidation, in place of post-liquidation, which the guidance (Appendix A, C.i) says cannot be linked or sensibly applied to a portfolio begun with securities (phase 2, permitted in addition by B.3.a); the after-tax three-year standard deviation (A.4.h, phase 3). Not attempted: after-tax benchmarks (B.1.b, B.4.b) and premium amortization (B.1.c).
+5. After-tax reporting ranked third in practitioner polling at the 2025 GIPS Standards Conference for topics wanted in future guidance. Nothing is in exposure draft. Watch for it; do not wait for it.
 
 ### 7.2 Attribution
 
@@ -1028,7 +1031,7 @@ These do not block any requirement in §6, but they should be closed before this
 | G4 | **Whether a final *Guide for Best Practices in Return Attribution Reporting* has been published** — the exposure draft's comment period closed 12 Dec 2025 and the Work in Process page still shows only the draft | Low; affects §7.2 only | Re-check the Work in Process page before `pert` attribution work starts (v0.2) |
 | G5 | **Trade Error Guidance Statement** — reported as in development at the 2025 GIPS Standards Conference (third-party source), but absent from Work in Process with no exposure draft found | Low; would touch `PORT-GIPS-J01`–`J02` if published | Watch the quarterly GIPS newsletter |
 | G6 | **AO footnote dates on 22.A.20 / 22.A.21 not independently confirmed.** `PORT-GIPS-A03` and `PORT-GIPS-B06` present one effective-date table covering both regimes, citing the Firms footnote numbers (9, 10, 11, 15). The sub-item structure of the AO provisions is identical and the dates are almost certainly the same, but the AO-side footnotes were not read. | Low — the dates only matter for historical periods before 2010 | Read S2 §22 footnotes |
-| G7 | **USIPC encouragement wording.** §7.1 paraphrases "firms are encouraged to comply". The verbatim phrase recovered from the USIPC document is "expected to adhere"; the encouragement sentence was not recovered word-for-word. | Low — the substantive status claims are confirmed | Read the USIPC PDF's status section |
+| G7 | **USIPC encouragement wording — resolved 2026-12-01.** The USIPC PDF was read in full for ADR 0053. Its status is "expected to adhere ... when calculating and presenting performance results after the effects of taxes"; it has no "encouraged to comply" sentence, and "strongly encouraged" refers only to periods before 2006. §7.1 now quotes the text. | None | — |
 | G8 | **Firms Section 5–8 provision numbers** rest on CFA Institute's own comparison documents (C1) rather than on S1 directly, because S1's automated conversion truncates at 5.A.1.d | Low for `portable` — Sections 5–8 concern composites, pooled funds, and advertising, none of which `portable` implements | Read S1 pp. ~40–70 if composites are built |
 
 ### 11.3 A note on method

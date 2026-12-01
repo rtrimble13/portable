@@ -48,7 +48,8 @@ def _after_tax(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
 
 def _year(data: dict[str, Any], label: str) -> dict[str, Any]:
     (row,) = (row for row in data["fiscal_years"] if row["label"] == label)
-    return row
+    found: dict[str, Any] = row
+    return found
 
 
 @pytest.mark.gips

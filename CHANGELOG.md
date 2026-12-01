@@ -18,6 +18,53 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-01
+
+### Added
+
+- **`pert after-tax`: the after-tax, pre-liquidation return** (issue 10,
+  phase 1, [ADR 0053](docs/adr/0053-after-tax-performance.md)). It follows
+  the USIPC After-Tax Performance Standards (revised 2011), not GIPS, and is
+  supplemental information on every figure (`PORT-GIPS-H08`).
+  - **Every period of `pert periods`**, set beside the net-of-fees return it
+    is taken from, with the taxes realized in it by kind. A row whose taxes
+    cannot be stated keeps its place with its reason.
+  - **Each tax in the period of its event**, at the account's schedule in
+    force that day, combined as federal + state + NIIT:
+    - a realized gain or loss on the trade date, at exactly `pt tax`'s
+      estimate, a net loss credited in full;
+    - a dividend on its ex-date, by its recorded character;
+    - bond interest as it accrues, less its declared exemption.
+  - **Refused, never guessed:**
+    - a day with no rate schedule;
+    - a dividend whose character was never recorded;
+    - a bond whose exemption is not declared.
+  - **At each fiscal year end:** unrealized gains as a share of value, the
+    dollar-weighted rate on ordinary income, and the tax-loss-harvesting
+    benefit in a year of net losses.
+  - **Every report states:**
+    - the USIPC method sentence, the owner's rates and the lot-relief
+      convention;
+    - that sheltered accounts owe nothing here;
+    - that fees are treated as not deductible;
+    - what is not modelled;
+    - the tax disclaimer and the wash sales not detected.
+  - JSON output as **`after-tax-1.0`**.
+- **`pt instrument tax-character set` and `show`**, which declare how much
+  of an instrument's income is exempt from federal and from state tax, from
+  a date, with `--reference` naming where it was read. The sample declares
+  its Treasury state-exempt.
+
+### Changed
+
+- **`pert summary`'s supplemental section carries the after-tax return**
+  since inception and over the latest fiscal year, from the same walk as
+  the page's returns, with its disclosures. JSON as **`summary-1.1`**: new
+  keys `after_tax` and `after_tax_refusal`. Nothing in 1.0 changed.
+- **`docs/gips-standard.md` §7.1** now quotes the USIPC standards' status as
+  read from the text, and register item G7 is resolved. No `PORT-GIPS-xxx`
+  requirement changed.
+
 ### Schema
 
 - **`schema_version` 15 → 16**, migration `0016_instrument_tax_character`
