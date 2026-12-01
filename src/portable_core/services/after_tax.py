@@ -36,8 +36,9 @@ from decimal import Decimal
 from typing import Final
 
 from portable_core.decimals import money_context, quantize_money
+from portable_core.domain.bonds import OddFirstPeriod, accrued_interest
 from portable_core.domain.enums import AccountType, InstrumentType, TransactionType
-from portable_core.domain.models import Account, TaxRateSchedule, Transaction
+from portable_core.domain.models import Account, TaxCharacter, TaxRateSchedule, Transaction
 from portable_core.domain.returns import Basis, BasisMeasure, TimeWeightedReturn
 from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import (
@@ -57,6 +58,8 @@ __all__ = [
     "TaxProblem",
     "Taxes",
     "after_tax",
+    "character_on",
+    "declare_tax_character",
     "deduct",
     "ordinary_income_rate",
     "taxes",
@@ -79,11 +82,17 @@ class TaxKind(enum.StrEnum):
     LONG_TERM_DISTRIBUTION = "long_term_distribution"
     SHORT_TERM_DISTRIBUTION = "short_term_distribution"
     CASH_INTEREST = "cash_interest"
+    #: Interest on a bond, as it accrues, or on another instrument when paid.
+    INSTRUMENT_INTEREST = "instrument_interest"
 
     @property
     def is_ordinary_income(self) -> bool:
         """Interest and non-qualified dividends: what A.4.f's rate is weighted over."""
-        return self in (TaxKind.ORDINARY_DIVIDEND, TaxKind.CASH_INTEREST)
+        return self in (
+            TaxKind.ORDINARY_DIVIDEND,
+            TaxKind.CASH_INTEREST,
+            TaxKind.INSTRUMENT_INTEREST,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,18 +186,44 @@ def taxes(repos: Repositories, *, accounts: Sequence[Account], through: date) ->
                 )
             )
 
-    for txn in effective_ledger(repos.transactions.in_ledger_order()):
+    characters = _characters(repos)
+    ledger = effective_ledger(repos.transactions.in_ledger_order())
+    for txn in ledger:
         holder = taxable.get(txn.account_id)
         if holder is None:
             continue
         on = txn.accrues_from or txn.trade_date
         if on > through:
             continue
-        found = _income(repos, engine, txn, holder, schedules[txn.account_id], on)
+        found = _income(repos, engine, txn, holder, schedules[txn.account_id], on, characters)
         if isinstance(found, TaxProblem):
             problems.append(found)
         elif found is not None:
             events.append(found)
+
+    for account_id, account in taxable.items():
+        bonds = sorted(
+            {
+                txn.instrument_id
+                for txn in ledger
+                if txn.account_id == account_id
+                and txn.instrument_id is not None
+                and _bears_interest(repos, txn.instrument_id)
+            }
+        )
+        for instrument_id in bonds:
+            accrued, trouble = _bond_interest(
+                repos,
+                engine,
+                account,
+                instrument_id,
+                [t for t in ledger if t.account_id == account_id],
+                schedules[account_id],
+                characters.get(instrument_id, []),
+                through,
+            )
+            events.extend(accrued)
+            problems.extend(trouble)
 
     events.sort(key=lambda event: (event.on, event.account_id, event.source))
     problems.sort(key=lambda problem: problem.first)
@@ -196,9 +231,24 @@ def taxes(repos: Repositories, *, accounts: Sequence[Account], through: date) ->
 
 
 _DIVIDENDS: Final = frozenset({TransactionType.DIVIDEND, TransactionType.DIVIDEND_REINVEST})
+#: Interest paid in cash on an instrument. On a bond it is part of the interest
+#: :func:`_bond_interest` builds day by day, so it is not taxed again alone.
 _INSTRUMENT_INTEREST: Final = frozenset(
-    {TransactionType.COUPON, TransactionType.ACCRUAL_INCOME}
+    {TransactionType.COUPON, TransactionType.ACCRUAL_INCOME, TransactionType.INTEREST}
 )
+
+
+def _characters(repos: Repositories) -> dict[int, list[TaxCharacter]]:
+    found: dict[int, list[TaxCharacter]] = {}
+    for character in repos.instruments.tax_characters():
+        found.setdefault(character.instrument_id, []).append(character)
+    return found
+
+
+def character_on(characters: Sequence[TaxCharacter], on: date) -> TaxCharacter | None:
+    """The declaration in force on *on*: the latest one from on or before it."""
+    applicable = [c for c in characters if c.effective_from <= on]
+    return max(applicable, key=lambda c: c.effective_from) if applicable else None
 
 
 def _income(
@@ -208,29 +258,31 @@ def _income(
     account: Account,
     schedules: list[TaxRateSchedule],
     on: date,
+    characters: dict[int, list[TaxCharacter]],
 ) -> TaxEvent | TaxProblem | None:
     """The tax on one ledger row's income, a problem, or None for a row that is not income."""
     kind: TaxKind
+    character: TaxCharacter | None = None
     if txn.txn_type in _DIVIDENDS:
         if txn.is_qualified is None:
             return TaxProblem(on, on, _undeclared_dividend(repos, txn, on))
         kind = TaxKind.QUALIFIED_DIVIDEND if txn.is_qualified else TaxKind.ORDINARY_DIVIDEND
+        # A fund's declared exemption applies to its dividends (ADR 0053 §4).
+        if txn.instrument_id is not None:
+            character = character_on(characters.get(txn.instrument_id, []), on)
     elif txn.txn_type is TransactionType.CAPITAL_GAIN_LT:
         kind = TaxKind.LONG_TERM_DISTRIBUTION
     elif txn.txn_type is TransactionType.CAPITAL_GAIN_ST:
         kind = TaxKind.SHORT_TERM_DISTRIBUTION
     elif txn.txn_type is TransactionType.INTEREST and txn.instrument_id is None:
         kind = TaxKind.CASH_INTEREST
-    elif txn.txn_type in _INSTRUMENT_INTEREST or (
-        txn.txn_type is TransactionType.INTEREST and txn.instrument_id is not None
-    ):
-        # From the first interest it pays on: every later day may accrue it.
-        return TaxProblem(on, None, _undeclared_interest(repos, txn, on))
-    elif txn.instrument_id is not None and _bears_interest(repos, txn.instrument_id):
-        # A bond bought accrues interest from that day, coupon or not.
-        return TaxProblem(
-            txn.trade_date, None, _undeclared_interest(repos, txn, txn.trade_date)
-        )
+    elif txn.txn_type in _INSTRUMENT_INTEREST and txn.instrument_id is not None:
+        if _bears_interest(repos, txn.instrument_id):
+            return None  # in the bond's daily interest
+        character = character_on(characters.get(txn.instrument_id, []), on)
+        if character is None:
+            return TaxProblem(on, on, _undeclared_interest(repos, txn.instrument_id, on))
+        kind = TaxKind.INSTRUMENT_INTEREST
     else:
         return None
 
@@ -238,7 +290,7 @@ def _income(
         schedule = engine.rate_in_force(schedules, on, account_name=account.name)
     except PortableError as refusal:
         return TaxProblem(on, on, refusal)
-    rate = _rate(kind, schedule)
+    rate = _rate(kind, schedule, character)
     amount = (
         txn.gross_amount
         if txn.gross_amount is not None
@@ -249,8 +301,130 @@ def _income(
     return TaxEvent(on, txn.account_id, kind, amount, rate, tax, f"txn {txn.txn_id}")
 
 
-def _rate(kind: TaxKind, schedule: TaxRateSchedule) -> Decimal:
-    """The federal rate *kind* takes, plus state and NIIT, as `pt tax` combines them."""
+def _bond_interest(
+    repos: Repositories,
+    engine: TaxEngine,
+    account: Account,
+    instrument_id: int,
+    rows: Sequence[Transaction],
+    schedules: list[TaxRateSchedule],
+    characters: Sequence[TaxCharacter],
+    through: date,
+) -> tuple[list[TaxEvent], list[TaxProblem]]:
+    """A bond's interest, taxed as it accrues, each day it is held. ADR 0053 §2, A.1.c.
+
+    A day's interest is the change in the interest accrued on the face held,
+    plus interest paid that day, plus the accrued interest a trade exchanged
+    that day, signed like cash: bought accrued interest is not income, and
+    sold accrued interest is not lost (ADR 0041). The accrual is
+    :func:`portable_core.domain.bonds.accrued_interest`, which the snapshots
+    sum, so the two cannot disagree. Unrounded until the period's sum.
+    """
+    instrument = repos.instruments.get(instrument_id)
+    assert instrument is not None
+    lots = repos.lots.lots_of(account.account_id, instrument_id)
+    if not lots or instrument.bond is None:
+        return [], []
+    disposed = [
+        d
+        for d in repos.lots.dispositions(account_id=account.account_id)
+        if d.instrument_id == instrument_id
+    ]
+    received: dict[date, Decimal] = {}
+    exchanged: dict[date, Decimal] = {}
+    for txn in rows:
+        if txn.instrument_id != instrument_id:
+            continue
+        if txn.txn_type in _INSTRUMENT_INTEREST:
+            on = txn.accrues_from or txn.trade_date
+            amount = txn.gross_amount if txn.gross_amount is not None else txn.net_cash_effect
+            received[on] = received.get(on, _ZERO) + amount
+        if txn.accrued_interest is not None:
+            exchanged[txn.trade_date] = (
+                exchanged.get(txn.trade_date, _ZERO) + txn.accrued_interest
+            )
+
+    first = min(lot.open_date for lot in lots)
+    events: list[TaxEvent] = []
+    problems: list[TaxProblem] = []
+    undeclared_from: date | None = None
+    day, before = first, _ZERO
+    while day <= through:
+        with decimal.localcontext(RETURN_CONTEXT):
+            face = sum((lot.original_quantity for lot in lots if lot.open_date <= day), _ZERO)
+            face -= sum((d.quantity for d in disposed if d.disposition_date <= day), _ZERO)
+        if face == 0 and day not in received and day not in exchanged and before == 0:
+            if undeclared_from is not None:
+                problems.append(_gap(repos, instrument_id, undeclared_from, day - _DAY))
+                undeclared_from = None
+            day += _DAY
+            continue
+        try:
+            accrued = accrued_interest(instrument.bond, face, day) if face else _ZERO
+        except OddFirstPeriod as odd:
+            problems.append(
+                TaxProblem(
+                    day,
+                    None,
+                    ValidationError(
+                        f"{instrument.symbol}'s interest on {day.isoformat()} cannot be "
+                        f"accrued: {odd}",
+                        code=E_AFTER_TAX_INTEREST_UNDECLARED,
+                        remedy="Record the bond's first coupon date (ADR 0041).",
+                        symbol=instrument.symbol,
+                    ),
+                )
+            )
+            break
+        with decimal.localcontext(RETURN_CONTEXT):
+            income = accrued - before + received.get(day, _ZERO) + exchanged.get(day, _ZERO)
+        before = accrued
+        character = character_on(characters, day)
+        if character is None:
+            if undeclared_from is None:
+                undeclared_from = day
+            day += _DAY
+            continue
+        if undeclared_from is not None:
+            problems.append(_gap(repos, instrument_id, undeclared_from, day - _DAY))
+            undeclared_from = None
+        if income:
+            try:
+                schedule = engine.rate_in_force(schedules, day, account_name=account.name)
+            except PortableError as refusal:
+                problems.append(TaxProblem(day, day, refusal))
+                day += _DAY
+                continue
+            rate = _rate(TaxKind.INSTRUMENT_INTEREST, schedule, character)
+            with decimal.localcontext(RETURN_CONTEXT):
+                tax = income * rate
+            events.append(
+                TaxEvent(
+                    day,
+                    account.account_id,
+                    TaxKind.INSTRUMENT_INTEREST,
+                    income,
+                    rate,
+                    tax,
+                    f"{instrument.symbol} accrued {day.isoformat()}",
+                )
+            )
+        day += _DAY
+    if undeclared_from is not None:
+        problems.append(_gap(repos, instrument_id, undeclared_from, None))
+    return events, problems
+
+
+def _gap(repos: Repositories, instrument_id: int, first: date, last: date | None) -> TaxProblem:
+    return TaxProblem(first, last, _undeclared_interest(repos, instrument_id, first))
+
+
+def _rate(kind: TaxKind, schedule: TaxRateSchedule, character: TaxCharacter | None) -> Decimal:
+    """The rate on *kind*, as `pt tax` combines rates, less any declared exemption.
+
+    ``(1 - federal exempt) x (federal + NIIT) + (1 - state exempt) x state``:
+    income exempt from federal tax is exempt from the NIIT too.
+    """
     federal = {
         TaxKind.QUALIFIED_DIVIDEND: (
             schedule.qualified_dividend
@@ -261,9 +435,12 @@ def _rate(kind: TaxKind, schedule: TaxRateSchedule) -> Decimal:
         TaxKind.ORDINARY_DIVIDEND: schedule.short_term_federal,
         TaxKind.SHORT_TERM_DISTRIBUTION: schedule.short_term_federal,
         TaxKind.CASH_INTEREST: schedule.short_term_federal,
+        TaxKind.INSTRUMENT_INTEREST: schedule.short_term_federal,
     }[kind]
+    federal_kept = _ONE - (character.federal_exempt if character is not None else _ZERO)
+    state_kept = _ONE - (character.state_exempt if character is not None else _ZERO)
     with money_context():
-        return federal + schedule.state + schedule.niit
+        return federal_kept * (federal + schedule.niit) + state_kept * schedule.state
 
 
 def _bears_interest(repos: Repositories, instrument_id: int) -> bool:
@@ -293,18 +470,18 @@ def _undeclared_dividend(repos: Repositories, txn: Transaction, on: date) -> Val
     )
 
 
-def _undeclared_interest(repos: Repositories, txn: Transaction, on: date) -> ValidationError:
-    symbol = _symbol(repos, txn.instrument_id)
+def _undeclared_interest(repos: Repositories, instrument_id: int, on: date) -> ValidationError:
+    symbol = _symbol(repos, instrument_id)
     return ValidationError(
-        f"{symbol} accrues interest from {on.isoformat()} (txn {txn.txn_id}), and whether "
-        "that interest is exempt from federal or state tax is not declared",
+        f"{symbol} accrues interest from {on.isoformat()}, and whether that interest "
+        "is exempt from federal or state tax is not declared",
         code=E_AFTER_TAX_INTEREST_UNDECLARED,
         remedy=(
             "A Treasury's interest owes no state tax and a municipal bond's no federal "
-            "tax. Taxing it at the full rate would overstate the tax. Declare the "
-            "instrument's tax character first (ADR 0053 §4)."
+            f"tax. Taxing it at the full rate would overstate the tax. Declare it: `pt "
+            f"instrument tax-character set {symbol} --federal-exempt SHARE "
+            "--state-exempt SHARE --effective-from DATE --reference TEXT` (ADR 0053 §4)."
         ),
-        txn_id=txn.txn_id,
         symbol=symbol,
         on=on.isoformat(),
     )
@@ -369,3 +546,82 @@ def ordinary_income_rate(events: Iterable[TaxEvent]) -> Decimal | None:
             return None
         with decimal.localcontext(RETURN_CONTEXT):
             return sum((event.tax for event in ordinary), _ZERO) / income
+
+
+# ── declaring a tax character ────────────────────────────────────────────────
+
+
+def declare_tax_character(
+    repos: Repositories,
+    instrument_id: int,
+    *,
+    effective_from: date,
+    federal_exempt: Decimal,
+    state_exempt: Decimal,
+    source: str,
+    note: str | None = None,
+    corrects: bool = False,
+) -> TaxCharacter:
+    """Record how much of an instrument's income is exempt, from a date. ADR 0053 §4.
+
+    Never edited. A declaration entered wrongly is replaced on its own date
+    with *corrects*, and kept (ADR 0025 decision 5). Nothing stored depends on
+    it, so a date in the past needs no restatement.
+
+    Raises:
+        ValidationError: a share outside 0 to 1, an empty source, a second
+            declaration on one date without *corrects*, or *corrects* with
+            nothing on that date to correct.
+    """
+    for name, share in (("--federal-exempt", federal_exempt), ("--state-exempt", state_exempt)):
+        if not _ZERO <= share <= _ONE:
+            raise ValidationError(
+                f"{name} is a share of the income, from 0 to 1, not {share}",
+                code=E_AFTER_TAX_INTEREST_UNDECLARED,
+                remedy="0 is fully taxable, 1 fully exempt; a fund may sit between.",
+                share=str(share),
+            )
+    if not source.strip():
+        raise ValidationError(
+            "a tax character needs its source",
+            code=E_AFTER_TAX_INTEREST_UNDECLARED,
+            remedy="Where it was read: a prospectus, a 1099-DIV footnote, 'US Treasury'.",
+        )
+    same_day = [
+        c
+        for c in repos.instruments.tax_characters(instrument_id)
+        if c.effective_from == effective_from
+    ]
+    if same_day and not corrects:
+        raise ValidationError(
+            f"a tax character is already declared from {effective_from.isoformat()}",
+            code=E_AFTER_TAX_INTEREST_UNDECLARED,
+            remedy="Pass --corrects to replace it; the one it replaces is kept.",
+        )
+    if corrects and not same_day:
+        raise ValidationError(
+            f"nothing is declared on {effective_from.isoformat()} to correct",
+            code=E_AFTER_TAX_INTEREST_UNDECLARED,
+            remedy="Without --corrects, it is declared from that date.",
+        )
+    character = TaxCharacter(
+        tax_character_id=0,
+        instrument_id=instrument_id,
+        effective_from=effective_from,
+        federal_exempt=federal_exempt,
+        state_exempt=state_exempt,
+        source=source,
+        note=note,
+        corrects_tax_character_id=same_day[0].tax_character_id if same_day else None,
+    )
+    new_id = repos.instruments.add_tax_character(character)
+    return TaxCharacter(
+        tax_character_id=new_id,
+        instrument_id=instrument_id,
+        effective_from=effective_from,
+        federal_exempt=federal_exempt,
+        state_exempt=state_exempt,
+        source=source,
+        note=note,
+        corrects_tax_character_id=character.corrects_tax_character_id,
+    )

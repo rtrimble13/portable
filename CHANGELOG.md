@@ -18,6 +18,17 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+### Schema
+
+- **`schema_version` 15 → 16**, migration `0016_instrument_tax_character`
+  (ADR 0053 §4, accepted by the owner). Additive: one new table and no rebuild.
+  - **`instrument_tax_character`** declares the share of an instrument's
+    income exempt from federal tax (and so the NIIT) and from state tax, from
+    a date, with where it was read.
+  - It is never edited: a declaration entered wrongly is replaced on its own
+    date with `--corrects`, and kept.
+  - `pt migrate` applies it, and `pt export` carries it.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

@@ -52,6 +52,7 @@ from portable_core.domain.models import (
     ReturnPolicy,
     SnapshotPrice,
     StatementPosition,
+    TaxCharacter,
     TaxRateSchedule,
     Transaction,
     ValuationSnapshot,
@@ -562,6 +563,50 @@ class InstrumentRepository(_Repository):
                 "SELECT symbol, valid_from, valid_to FROM instrument_symbol_history "
                 "WHERE instrument_id = ? ORDER BY valid_from, symbol",
                 (instrument_id,),
+            )
+        ]
+
+    def add_tax_character(self, character: TaxCharacter) -> int:
+        """Record a declaration (ADR 0053 §4). Never edited: a correction is a new row."""
+        cursor = self.con.execute(
+            "INSERT INTO instrument_tax_character (instrument_id, effective_from, "
+            "federal_exempt, state_exempt, source, note, created_at, "
+            "corrects_tax_character_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                character.instrument_id,
+                character.effective_from.isoformat(),
+                to_text(character.federal_exempt),
+                to_text(character.state_exempt),
+                character.source,
+                character.note,
+                self.clock.stamp(),
+                character.corrects_tax_character_id,
+            ),
+        )
+        return int(cursor.lastrowid or 0)
+
+    def tax_characters(
+        self, instrument_id: int | None = None, *, include_corrected: bool = False
+    ) -> list[TaxCharacter]:
+        """Declarations by instrument and date: the ones in force, unless told otherwise."""
+        clauses = []
+        params: list[Any] = []
+        if instrument_id is not None:
+            clauses.append("t.instrument_id = ?")
+            params.append(instrument_id)
+        if not include_corrected:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM instrument_tax_character c "
+                "WHERE c.corrects_tax_character_id = t.tax_character_id)"
+            )
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        return [
+            mappers.to_tax_character(r)
+            for r in self.con.execute(
+                "SELECT * FROM instrument_tax_character t"  # noqa: S608 -- fixed clauses only; values are bound
+                + where
+                + " ORDER BY t.instrument_id, t.effective_from, t.tax_character_id",
+                params,
             )
         ]
 
@@ -1443,6 +1488,17 @@ class LotRepository(_Repository):
         if row is None:
             return None
         return mappers.to_lot(row, tuple(self.adjustments(int(row["lot_id"]))))
+
+    def lots_of(self, account_id: int, instrument_id: int) -> list[Lot]:
+        """Every lot of *instrument_id* in *account_id*, closed ones included, by open date."""
+        return [
+            mappers.to_lot(r)
+            for r in self.con.execute(
+                "SELECT * FROM lot WHERE account_id = ? AND instrument_id = ? "
+                "ORDER BY open_date, lot_id",
+                (account_id, instrument_id),
+            )
+        ]
 
     def open_lots(
         self, account_id: int, instrument_id: int, *, as_of: date | None = None
@@ -2840,6 +2896,8 @@ class Repositories:
         "portfolio_benchmark",
         # ADR 0051: which index is the risk-free rate.
         "risk_free_assignment",
+        # ADR 0053: which income is exempt from federal or state tax.
+        "instrument_tax_character",
         "return_policy",
         "allocation_policy",
         "allocation_target",
