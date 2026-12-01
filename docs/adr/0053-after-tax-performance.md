@@ -1,6 +1,6 @@
 # ADR 0053 — After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it
 
-- **Status:** Phase 1 implemented (2026-12-01), released in 0.8.0: the pre-liquidation return, `pert after-tax`, schema 16 and the summary's after-tax rows. Phases 2 (mark-to-liquidation) and 3 (the after-tax three-year σ) remain, on issue 10. Accepted by the owner on 2026-11-30: all eight open questions as recommended. See Owner's answers, and As built
+- **Status:** Phase 1 implemented (2026-12-01), released in 0.8.0: the pre-liquidation return, `pert after-tax`, schema 16 and the summary's after-tax rows. Phase 3, the after-tax three-year σ, implemented the same day, released in 0.10.0 (see Phase 3, as decided and built). Phase 2 (mark-to-liquidation) remains, on issue 10. Accepted by the owner on 2026-11-30: all eight open questions as recommended. See Owner's answers, and As built
 - **Date:** 2026-11-30
 - **Milestone:** v0.2, issue 10 (P2); roadmap item 12
 - **Governs:** the USIPC After-Tax Performance Standards (revised effective 1 January 2011), not GIPS; `PORT-GIPS-H08` (supplemental information); `docs/gips-standard.md` §7.1; `CLAUDE.md` invariants 1, 6, 9 and 10, and its traps on wash sales, return of capital and tax advice
@@ -368,6 +368,58 @@ Where the code settles what the text above left open:
   is required, for a reinvested dividend too, and a dividend without one is
   refused with exit 2. An importer still records an unknown character as
   unknown, and the after-tax return refuses it there.
+
+## Phase 3, as decided and built (2026-12-01)
+
+USIPC A.4.h requires, as of each annual period end, "the three-year
+annualized ex-post standard deviation (using monthly returns) of both the
+after-tax composite and the benchmark". The owner accepted three
+recommendations on 2026-12-01:
+
+1. **The benchmark is the before-tax total-return index**, said so in
+   the output: §9 computes no after-tax benchmark.
+   - Over months set beside Cash (0%), its deviation reads 0.00% with the
+     Cash disclosure, as `pert risk` shows it.
+   - It is not refused, as ADR 0054's relative figures are: the deviation
+     of a known 0% series is true, and tracking error against 0% was
+     misleading.
+2. **The before-tax deviation is shown beside it**, net of fees, over the
+   same months. The standard does not ask for it. It shows how much taxes
+   change the volatility.
+3. **Net-of-fees only**, the after-tax return's own basis (§6). No
+   `--basis`, and the note says why `pert risk`'s gross-of-fees default
+   does not apply.
+
+As built:
+
+- **The months are `pert risk`'s.** `after_tax_table` builds a
+  `risk_report` at net of fees. For each fiscal year it takes that report's
+  row and that row's 36 counted months.
+  - Each month's after-tax return is `after_tax` over the month's own
+    window, from the same tax events as the table's rows.
+  - The deviation goes through `annualized_deviation`, the function
+    `pert risk` uses (`PORT-GIPS-F03`'s rule, applied by analogy).
+- **The before-tax and benchmark figures are that row's**, so they equal
+  `pert risk --basis net_of_fees` exactly, and a test holds them to it.
+- **A month whose after-tax return is refused ends the run.** Before tax
+  still stands.
+  - The refusal is `PT-E-RISK-TOO-FEW-MONTHS`, with the month and its
+    reason.
+  - `context.cause` carries the original code, for example
+    `PT-E-AFTER-TAX-INTEREST-UNDECLARED`.
+  - `months` counts the run that did have an after-tax return.
+- **Where `pert risk` has no three-year figure**, every deviation carries
+  its refusal and the count of months that did count.
+- **The benchmark disclosures** of the risk report travel with the table
+  (`benchmark_disclosures`), so the Cash (0%) months are explained beside
+  the 0.00% they produce.
+- **`after-tax-1.1`**: each year's `deviation` object, a top-level
+  `deviation` stating the method, and `benchmark_disclosures`. Nothing in
+  1.0 changed. The summary's after-tax rows are unchanged, so it stays at
+  `summary-1.2`.
+- **The test** recomputes 2025's figure without the report's walk. For each
+  month it takes `time_weighted_return`, deducts that month's taxes with
+  `after_tax`, and then takes `statistics.stdev`.
 
 ## Consequences
 

@@ -18,6 +18,29 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01
+
+### Added
+
+- **The after-tax three-year standard deviation in `pert after-tax`**
+  (issue 10, phase 3, [ADR 0053](docs/adr/0053-after-tax-performance.md)).
+  USIPC A.4.h requires it as of each annual period end. Each fiscal year now
+  gives three figures over the 36 calendar months `pert risk` counts, each
+  the sample deviation annualized by √12:
+  - the after-tax monthly returns' deviation;
+  - beside it, the same months net of fees before tax;
+  - the benchmark's deviation.
+
+  How it is decided:
+  - A month whose after-tax return cannot be stated ends the run, with the
+    reason.
+  - The benchmark is the before-tax index, with its disclosures. No
+    after-tax benchmark is computed.
+  - Net of fees, the after-tax return's own basis.
+
+  JSON as **`after-tax-1.1`**: each year's `deviation`, a top-level
+  `deviation` and `benchmark_disclosures`. Nothing in 1.0 changed.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added

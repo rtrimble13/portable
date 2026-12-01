@@ -274,7 +274,7 @@ benchmark, and the portfolio against the benchmark.
   the 36 months has a day at Cash (0%). The report-level `relative` object
   states each definition.
 
-`pert after-tax` (`after-tax-1.0`, ADR 0053) is the pre-liquidation
+`pert after-tax` (`after-tax-1.1`, ADR 0053) is the pre-liquidation
 after-tax return over every period of `pert periods`, set beside the
 net-of-fees return it is taken from.
 
@@ -292,6 +292,12 @@ net-of-fees return it is taken from.
 - **`years`** holds each fiscal year's unrealized gains and their share of
   value, the rate on ordinary income and the harvesting benefit. Each is
   null when it does not apply, never 0.
+- **Each year's `deviation`** (new in 1.1) holds the three-year standard
+  deviation after tax, before tax and of the benchmark, with `months` and
+  `is_estimated`. These are USIPC A.4.h's figures, over `pert risk`'s 36
+  months. Each is a value or its refusal, never both and never neither. The
+  top-level `deviation` states the method, and `benchmark_disclosures`
+  explains the benchmark.
 - **What it rests on travels with it:**
   - `rates` gives each taxable account's schedules and relief method;
   - `sheltered_accounts` lists the accounts that owe nothing here;
