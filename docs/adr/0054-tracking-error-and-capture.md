@@ -1,6 +1,6 @@
 # ADR 0054 — Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one
 
-- **Status:** Accepted (owner, 2026-12-01): all five open questions as recommended. See Owner's answers
+- **Status:** Implemented (2026-12-01), released in 0.9.0. Accepted by the owner the same day: all five open questions as recommended. See Owner's answers, and As built
 - **Date:** 2026-12-01
 - **Milestone:** v0.2, issue 83 (P1); roadmap item 10, which ADR 0051 left unfinished
 - **Governs:** `PORT-GIPS-F03` (matched periodicity and method), `F04` (the return basis risk figures use), `B07` (nothing under a year annualized), `G02` (a benchmark or a reason); `CLAUDE.md` invariants 1, 6, 9 and 10
@@ -137,14 +137,13 @@ issue asked for. (Question 4.)
     never both and never neither;
   - `up_months`, `down_months` and `flat_months`;
   - `active_annualized`, the information ratio's numerator;
-  - `method`, which states the capture definition and the active-return
-    definition.
+  - a report-level `relative` object, which states each definition.
 
   Published as **`risk-1.1`**. Nothing in 1.0 changes, so a 1.0 reader
   still reads it.
-- **The table** gains a third block under each row's two sides: "Relative
-  to the benchmark". Refusals are marked and footnoted as the other figures
-  already are.
+- **The table** gains four columns: tracking error, information ratio, up
+  capture and down capture. Refusals are marked and footnoted as the other
+  figures already are.
 - **`pert summary`'s risk section** shows the four figures, because it
   renders `pert risk`'s own table (ADR 0052). Its JSON embeds `risk-1.1`
   data, so the summary becomes **`summary-1.2`**.
@@ -224,6 +223,34 @@ All five as recommended:
 4. **36-month rows only.**
 5. **Gross-of-fees by default**, with `pert risk`'s `--basis`.
 
+## As built (2026-12-01)
+
+Where the code settles what the text above left open:
+
+- **Columns, not a block.** §6 had the table gain a block of its own under
+  each row. That would make `pert risk` a page of two tables, and the CSV
+  output holds one, so `pert risk --format csv` would be refused. The four
+  figures are columns of the one table instead.
+- **The information ratio's refusal** has its own code,
+  `PT-E-RISK-INFORMATION-RATIO-UNDEFINED`, for a tracking error of zero.
+  `active_annualized` is null with it.
+- **When the benchmark began** is read from the assignment history, not
+  from the row's months. A row whose months all fall before the first
+  assignment would otherwise name a date one day after its own end. The
+  refusal's context carries `first`, the first month at Cash (0%);
+  `months`, how many there are; and `benchmark_from`, null when no
+  benchmark has been assigned after them.
+- **Each refused figure is footnoted once per distinct reason.** One
+  BENCHMARK-DEFAULT refusal stands for all four figures.
+- **The pure functions** are `active_returns`, `tracking_error`,
+  `information_ratio` and `capture`. Each calls `require_parity` first, so
+  a mismatched pair raises (`F03`). The information ratio's numerator goes
+  through `periods.annualize`, the one annualizing function, by anniversary.
+- **The tests** set the T-bill index as the benchmark from inception on a
+  scratch copy. The 2024 row then has one index beside all 36 months, so
+  both legs are computed outside the report: the portfolio's months by
+  `time_weighted_return` and the index's from `sample_rf.bmk`'s levels.
+
 ## Consequences
 
 - No schema change and no migration. Two output schemas gain keys:
@@ -231,8 +258,8 @@ All five as recommended:
 - `services/risk.py` gains the relative figures, beside the sides it
   already computes, through the same months and the same deviation
   function.
-- New error codes: `PT-E-RISK-BENCHMARK-DEFAULT`, `PT-E-RISK-NO-UP-MONTHS`
-  and `PT-E-RISK-NO-DOWN-MONTHS`.
+- New error codes: `PT-E-RISK-BENCHMARK-DEFAULT`, `PT-E-RISK-NO-UP-MONTHS`,
+  `PT-E-RISK-NO-DOWN-MONTHS` and `PT-E-RISK-INFORMATION-RATIO-UNDEFINED`.
 - Issue 83 closes when this is built. The roadmap's item 10 records it.
 
 ## Alternatives considered
