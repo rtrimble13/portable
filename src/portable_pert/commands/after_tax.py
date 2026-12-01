@@ -26,6 +26,7 @@ from portable_core.services.after_tax import (
     AfterTaxRow,
     AfterTaxTable,
     TaxKind,
+    YearFigures,
     after_tax_table,
 )
 from portable_pert import state
@@ -65,6 +66,17 @@ LIMITS_NOTE: Final = (
     "Investment management fees are treated as not deductible. Dividends are taxed in "
     "full unless the instrument's tax character declares an exemption. No after-tax "
     "benchmark is shown beside these returns."
+)
+
+
+DEVIATION_NOTE: Final = (
+    "Three-year standard deviation (A.4.h): the sample deviation of 36 consecutive "
+    "calendar-month returns, annualized by sqrt(12), over the months `pert risk` "
+    "counts, each month taken after tax; a month whose after-tax return cannot be "
+    "stated ends the run. Beside it, the same months net of fees before tax, and the "
+    "benchmark's. The benchmark is the before-tax total-return index: no after-tax "
+    "benchmark is computed. Every figure here is net of fees, the after-tax return's "
+    "own basis, not `pert risk`'s gross-of-fees default."
 )
 
 
@@ -157,6 +169,22 @@ def _shown(row: AfterTaxRow) -> tuple[ReturnValue | None, ReturnValue | None]:
     return after_tax_value(row, annualized=longer and row.annualized is not None), before
 
 
+def _deviation_marks(year: YearFigures) -> list[str]:
+    """Why a three-year figure is missing, once per distinct reason."""
+    found = year.deviation
+    marks: list[str] = []
+    for what, refusal in (
+        ("no three-year standard deviation", found.after_tax_refusal),
+        ("no benchmark standard deviation", found.benchmark_refusal),
+    ):
+        if refusal is None or refusal.code == "PT-E-BENCHMARK-PORTFOLIO-ONLY":
+            continue
+        text = f"{year.label}, {what}: {refusal.message}."
+        if all(refusal.message not in mark for mark in marks):
+            marks.append(text)
+    return marks
+
+
 def _by_kind(row: AfterTaxRow) -> dict[str, Decimal]:
     found: dict[str, Decimal] = {}
     if row.found is not None:
@@ -240,6 +268,9 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
             Column("share", "Share of value", ColumnKind.RATE),
             Column("ordinary", "Tax rate on ordinary income", ColumnKind.RATE),
             Column("harvesting", "Tax-loss harvesting benefit", ColumnKind.RATE),
+            Column("deviation", "Std dev, 3 yr, after tax", ColumnKind.RATE),
+            Column("before_deviation", "Std dev, before tax", ColumnKind.RATE),
+            Column("benchmark_deviation", "Benchmark std dev", ColumnKind.RATE),
         ),
         rows=tuple(
             {
@@ -248,11 +279,15 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
                     mark(f"{y.label}: {y.unrealized_refusal.message}.")
                     if y.unrealized_refusal
                     else ""
-                ),
+                )
+                + "".join(mark(text) for text in _deviation_marks(y)),
                 "unrealized": y.unrealized_gains,
                 "share": y.unrealized_share,
                 "ordinary": y.ordinary_income_rate,
                 "harvesting": y.harvesting_benefit,
+                "deviation": y.deviation.after_tax,
+                "before_deviation": y.deviation.before_tax,
+                "benchmark_deviation": y.deviation.benchmark,
             }
             for y in table.years
         ),
@@ -263,6 +298,8 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
             "and, in a year whose realized losses exceed its realized gains, the tax "
             "value of the net losses over the average of the beginning and ending "
             "values (B.3.b). Empty where a figure does not apply, never zero.",
+            DEVIATION_NOTE,
+            *table.benchmark_disclosures,
         ),
     )
     scope = table.periods.account or "portfolio"
@@ -297,7 +334,7 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
         as_of=table.periods.through,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="after-tax-1.0.json",
+        schema_ref="after-tax-1.1.json",
     )
 
 
@@ -356,6 +393,16 @@ def _data(table: AfterTaxTable) -> dict[str, Any]:
                 "unrealized_refusal": _refusal(y.unrealized_refusal),
                 "ordinary_income_rate": y.ordinary_income_rate,
                 "harvesting_benefit": y.harvesting_benefit,
+                "deviation": {
+                    "after_tax": y.deviation.after_tax,
+                    "after_tax_refusal": _refusal(y.deviation.after_tax_refusal),
+                    "before_tax": y.deviation.before_tax,
+                    "before_tax_refusal": _refusal(y.deviation.before_tax_refusal),
+                    "benchmark": y.deviation.benchmark,
+                    "benchmark_refusal": _refusal(y.deviation.benchmark_refusal),
+                    "months": y.deviation.months,
+                    "is_estimated": y.deviation.is_estimated,
+                },
             }
             for y in table.years
         ],
@@ -378,6 +425,15 @@ def _data(table: AfterTaxTable) -> dict[str, Any]:
             for account, schedules in table.rates
         ],
         "sheltered_accounts": list(table.found.sheltered),
+        "deviation": {
+            "statistic": "sample",
+            "periodicity": "monthly",
+            "months": 36,
+            "annualized_by": "sqrt(12)",
+            "basis": str(AFTER_TAX_BASIS),
+            "benchmark": "the before-tax total-return index; no after-tax benchmark",
+        },
+        "benchmark_disclosures": list(table.benchmark_disclosures),
         "notes": general_notes(table),
         "tax_disclaimer": TAX_DISCLAIMER,
         "wash_sales_not_detected": list(WASH_SALES_NOT_DETECTED),

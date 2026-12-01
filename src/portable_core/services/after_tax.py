@@ -47,6 +47,7 @@ from portable_core.errors.kinds import (
     E_AFTER_TAX_INTEREST_UNDECLARED,
 )
 from portable_core.persistence.repositories import Repositories
+from portable_core.services import risk
 from portable_core.services.holdings import holdings_on
 from portable_core.services.periods import PeriodRow, PeriodTable, annualize, period_table
 from portable_core.services.replay import effective_ledger
@@ -649,6 +650,30 @@ class AfterTaxRow:
 
 
 @dataclass(frozen=True, slots=True)
+class YearDeviation:
+    """The three-year standard deviation at one fiscal year end. USIPC A.4.h.
+
+    ADR 0053, phase 3: of the after-tax monthly returns, beside the
+    net-of-fees ones they are taken from and the benchmark's, over the same
+    36 months `pert risk` counts. Each a value or its reason.
+    """
+
+    after_tax: Decimal | None
+    after_tax_refusal: PortableError | None
+    before_tax: Decimal | None
+    before_tax_refusal: PortableError | None
+    benchmark: Decimal | None
+    benchmark_refusal: PortableError | None
+    #: The run of months to the year end with an after-tax return, up to 36.
+    months: int
+    is_estimated: bool
+
+    @classmethod
+    def refused(cls, why: PortableError, months: int = 0) -> YearDeviation:
+        return cls(None, why, None, why, None, why, months, False)
+
+
+@dataclass(frozen=True, slots=True)
 class YearFigures:
     """What ADR 0053 §7 reports at one fiscal year end."""
 
@@ -662,6 +687,8 @@ class YearFigures:
     ordinary_income_rate: Decimal | None
     #: Only in a year whose realized losses exceed its realized gains (B.3.b).
     harvesting_benefit: Decimal | None
+    #: The three-year standard deviation as of the year end (A.4.h).
+    deviation: YearDeviation
 
 
 @dataclass(frozen=True, slots=True)
@@ -673,6 +700,8 @@ class AfterTaxTable:
     found: Taxes
     #: Each taxable account taking part, with the schedules it was taxed at.
     rates: tuple[tuple[Account, tuple[TaxRateSchedule, ...]], ...]
+    #: What must be said about the benchmarks the year-end deviations used.
+    benchmark_disclosures: tuple[str, ...] = ()
 
     @property
     def rows(self) -> tuple[AfterTaxRow, ...]:
@@ -711,8 +740,21 @@ def after_tax_table(
     summary = tuple(_row(row, found) for row in table.summary)
     fiscal_years = tuple(_row(row, found) for row in table.fiscal_years)
     taxable = [a for a in accounts if a.account_type is AccountType.TAXABLE]
+    try:
+        # Net-of-fees, the after-tax return's own basis (ADR 0053 §6), whatever
+        # `pert risk` defaults to: the before-tax figure is the one taxes act on.
+        report: risk.RiskReport | PortableError = risk.risk_report(
+            repos,
+            as_of=through,
+            account=account,
+            staleness_days=staleness_days,
+            basis=AFTER_TAX_BASIS,
+            estimate=estimate,
+        )
+    except PortableError as refusal:
+        report = refusal
     years = tuple(
-        _year(repos, row, found, taxable, staleness_days)
+        _year(repos, row, found, taxable, staleness_days, report)
         for row in table.fiscal_years
         if row.result is not None
     )
@@ -723,6 +765,9 @@ def after_tax_table(
         years=years,
         found=found,
         rates=tuple((a, tuple(repos.accounts.rate_schedules(a.account_id))) for a in taxable),
+        benchmark_disclosures=(
+            report.benchmark_disclosures if isinstance(report, risk.RiskReport) else ()
+        ),
     )
 
 
@@ -749,6 +794,7 @@ def _year(
     found: Taxes,
     taxable: Sequence[Account],
     staleness_days: int,
+    report: risk.RiskReport | PortableError,
 ) -> YearFigures:
     assert row.result is not None
     result = row.result
@@ -801,4 +847,61 @@ def _year(
         unrealized_refusal=refusal,
         ordinary_income_rate=ordinary_income_rate(events),
         harvesting_benefit=benefit,
+        deviation=_deviation(report, result.end, found),
+    )
+
+
+def _deviation(
+    report: risk.RiskReport | PortableError, end: date, found: Taxes
+) -> YearDeviation:
+    """USIPC A.4.h at *end*: the months `pert risk` counts, each taken after tax.
+
+    A month whose after-tax return is refused ends the run, as an unmeasured
+    month ends `pert risk`'s (ADR 0053, phase 3). The benchmark is the
+    before-tax index: there is no after-tax benchmark (ADR 0053 §9).
+    """
+    if isinstance(report, PortableError):
+        return YearDeviation.refused(report)
+    row = next((r for r in report.rows if r.as_of == end), None)
+    if row is None:
+        return YearDeviation.refused(
+            risk.too_few_months(
+                f"the months do not reach {end.isoformat()}", as_of=end.isoformat(), counted=0
+            )
+        )
+    before, benchmark = row.portfolio, row.benchmark
+    if before.deviation is None:
+        assert before.deviation_refusal is not None
+        refused = before.deviation_refusal
+        return YearDeviation(
+            None, refused, None, refused, benchmark.deviation, benchmark.deviation_refusal,
+            row.months_counted, False,
+        )  # fmt: skip
+    stop = next(i for i, month in enumerate(report.months) if month.last == end)
+    run = report.months[stop - risk.MONTHS + 1 : stop + 1]
+    values: list[Decimal] = []
+    why: PortableError | None = None
+    for month in reversed(run):
+        assert month.result is not None
+        try:
+            values.append(after_tax(month.result, found).value)
+        except PortableError as refusal:
+            why = risk.too_few_months(
+                f"{len(values)} consecutive month(s) to {end.isoformat()} have an after-tax "
+                f"return, not {risk.MONTHS}: {month.first:%B %Y} has none: {refusal.message}",
+                as_of=end.isoformat(),
+                counted=len(values),
+                cause=refusal.code,
+            )
+            break
+    values.reverse()
+    return YearDeviation(
+        after_tax=risk.annualized_deviation(values) if why is None else None,
+        after_tax_refusal=why,
+        before_tax=before.deviation,
+        before_tax_refusal=None,
+        benchmark=benchmark.deviation,
+        benchmark_refusal=benchmark.deviation_refusal,
+        months=len(values),
+        is_estimated=row.is_estimated,
     )

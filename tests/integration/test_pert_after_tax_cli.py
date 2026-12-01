@@ -11,13 +11,20 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import statistics
 from contextlib import closing
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from portable_core.domain.dates import month_end
+from portable_core.persistence.connection import open_portfolio
+from portable_core.persistence.repositories import Repositories
+from portable_core.services.after_tax import after_tax, taxes
+from portable_core.services.returns import RETURN_CONTEXT, time_weighted_return
 from tests.integration.conftest import ROOT, CliRunner
 from tests.unit.test_json_schemas import _validator
 
@@ -38,8 +45,8 @@ def sample(tmp_path: Path) -> str:
 
 def _after_tax(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", "2025-12-31", "after-tax", *args).json()
-    assert payload["$schema"] == "after-tax-1.0.json"
-    errors = sorted(_validator("after-tax-1.0.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "after-tax-1.1.json"
+    errors = sorted(_validator("after-tax-1.1.json").iter_errors(payload), key=str)
     assert not errors, [f"{list(e.absolute_path)}: {e.message}" for e in errors[:5]]
     assert payload["disclaimer"]
     data: dict[str, Any] = payload["data"]
@@ -192,3 +199,87 @@ def test_interest_of_undeclared_character_refuses_until_declared(
         restored["realized_taxes"]
         == _after_tax(run_pert, str(SAMPLE))["summary"][-1]["realized_taxes"]
     )
+
+
+# ── the three-year standard deviation (USIPC A.4.h, ADR 0053 phase 3) ────────
+
+
+def _year_figures(data: dict[str, Any], label: str) -> dict[str, Any]:
+    (found,) = (y for y in data["years"] if y["label"] == label)
+    figures: dict[str, Any] = found["deviation"]
+    return figures
+
+
+def test_the_after_tax_deviation_by_hand_from_each_months_own_return(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """2025: each calendar month's TWR measured on its own, its taxes deducted, then stdev.
+
+    Not the report's walk: `time_weighted_return` over each month, through the
+    same tax events, so the reference reaches each figure another way.
+    """
+    figures = _year_figures(_after_tax(run_pert, sample), "2025")
+    con = open_portfolio(sample)
+    try:
+        repos = Repositories(con)
+        found = taxes(repos, accounts=repos.accounts.all(), through=date(2025, 12, 31))
+        values = []
+        first = date(2023, 1, 1)
+        while first <= date(2025, 12, 1):
+            last = month_end(first)
+            result = time_weighted_return(repos, start=first, end=last, staleness_days=5)
+            values.append(after_tax(result, found).value)
+            first = last + timedelta(days=1)
+    finally:
+        con.close()
+    assert len(values) == 36
+    with localcontext(RETURN_CONTEXT):
+        reference = statistics.stdev(values) * Decimal(12).sqrt()
+    assert figures["months"] == 36
+    assert abs(Decimal(figures["after_tax"]) - reference) < Decimal("1e-28")
+    assert Decimal(figures["after_tax"]) != Decimal(figures["before_tax"])
+
+
+def test_the_before_tax_and_benchmark_deviations_are_pert_risks_at_net_of_fees(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """The same 36 months and the same function: `pert risk --basis net_of_fees`'s figures."""
+    data = _after_tax(run_pert, sample)
+    risk = run_pert(
+        "--port", sample, "--as-of", "2025-12-31", "risk", "--basis", "net_of_fees"
+    ).json()["data"]  # fmt: skip
+    for label in ("2024", "2025"):
+        row = next(r for r in risk["rows"] if r["label"] == label)
+        figures = _year_figures(data, label)
+        assert figures["before_tax"] == row["portfolio"]["deviation"]
+        assert figures["benchmark"] == row["benchmark"]["deviation"]
+    assert data["deviation"]["basis"] == "net_of_fees"
+    assert any("Cash (0%)" in note for note in data["benchmark_disclosures"])
+
+
+def test_under_36_months_every_deviation_is_refused_with_its_count(
+    run_pert: CliRunner, sample: str
+) -> None:
+    data = _after_tax(run_pert, sample)
+    for label, counted in (("2021", 11), ("2022", 23), ("2023", 35)):
+        figures = _year_figures(data, label)
+        assert (figures["after_tax"], figures["before_tax"]) == (None, None)
+        assert figures["after_tax_refusal"]["code"] == "PT-E-RISK-TOO-FEW-MONTHS"
+        assert figures["months"] == counted
+
+
+def test_a_month_with_no_after_tax_return_ends_the_after_tax_run(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """Undeclared Treasury interest refuses its months after tax; before tax still stands."""
+    with closing(sqlite3.connect(sample)) as con:
+        con.execute("DROP TRIGGER trg_instrument_tax_character_no_delete")
+        con.execute("DELETE FROM instrument_tax_character")
+        con.commit()
+    figures = _year_figures(_after_tax(run_pert, sample), "2025")
+    assert figures["after_tax"] is None
+    refusal = figures["after_tax_refusal"]
+    assert refusal["code"] == "PT-E-RISK-TOO-FEW-MONTHS"
+    assert refusal["context"]["cause"] == "PT-E-AFTER-TAX-INTEREST-UNDECLARED"
+    assert figures["months"] == 0
+    assert figures["before_tax"] is not None
