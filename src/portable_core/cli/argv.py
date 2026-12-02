@@ -19,12 +19,19 @@ The rule is deliberately conservative, and the reason is in
 
 from __future__ import annotations
 
-from collections.abc import Set
+from collections.abc import Sequence, Set
+from typing import Any
 
-__all__ = ["normalise_argv"]
+__all__ = ["normalise_argv", "options_declared_by"]
 
 
-def normalise_argv(argv: list[str], *, flags: Set[str], value_flags: Set[str]) -> list[str]:
+def normalise_argv(
+    argv: list[str],
+    *,
+    flags: Set[str],
+    value_flags: Set[str],
+    command: Any = None,
+) -> list[str]:
     """Move global flags ahead of the subcommand.
 
     *flags* are the CLI's global flags that take no value, *value_flags* those
@@ -45,6 +52,11 @@ def normalise_argv(argv: list[str], *, flags: Set[str], value_flags: Set[str]) -
        than silently reinterpreting it. Anybody who genuinely wants such a
        value should write ``--note=--as-of``, which rule 1 already leaves
        untouched.
+    4. **A subcommand's own option is never moved.** Where *command*, the CLI's
+       click command tree, is given, a global flag the subcommand being invoked
+       also declares is left with it: ``pt price set X --source "statement"``
+       is the price's source, not the market-data source. Moved, it was
+       silently read as the global flag, and the price recorded as "manual".
     """
     if not argv:
         return argv
@@ -71,7 +83,12 @@ def normalise_argv(argv: list[str], *, flags: Set[str], value_flags: Set[str]) -
             index += 1
             continue
 
-        movable = arg in flags or arg in value_flags
+        owned = (
+            options_declared_by(command, _subcommand_words(leading, rest))
+            if command is not None
+            else frozenset()
+        )
+        movable = (arg in flags or arg in value_flags) and arg not in owned
         preceded_by_unknown_option = (
             previous.startswith("-") and previous not in flags and previous not in value_flags
         )
@@ -88,6 +105,43 @@ def normalise_argv(argv: list[str], *, flags: Set[str], value_flags: Set[str]) -
         index += 1
 
     return [*leading, *rest]
+
+
+def _subcommand_words(leading: Sequence[str], rest: Sequence[str]) -> list[str]:
+    """The words from the subcommand on: the last non-flag of *leading*, then *rest*."""
+    start = _insertion_point(list(leading))
+    return [*leading[start:], *rest]
+
+
+def options_declared_by(command: Any, words: Sequence[str]) -> frozenset[str]:
+    """The options the subcommand *words* name declares itself, under the root *command*.
+
+    *command* is a click command tree, as ``typer.main.get_command`` gives it.
+    Read by attribute, not by class: Typer vendors its own click. *words* run
+    from the subcommand on; each word that names a subcommand of the group
+    reached so far descends into it, and the first that does not ends the
+    walk. A word that is an option ends it too. Nothing is declared by the
+    root group itself here: its options are the global flags.
+    """
+    current = command
+    walked = False
+    for word in words:
+        subcommands = getattr(current, "commands", None)
+        if word.startswith("-") or not isinstance(subcommands, dict):
+            break
+        found = subcommands.get(word)
+        if found is None:
+            break
+        current = found
+        walked = True
+    if not walked:
+        return frozenset()
+    return frozenset(
+        str(opt)
+        for param in current.params
+        if param.param_type_name == "option"
+        for opt in (*param.opts, *param.secondary_opts)
+    )
 
 
 def _insertion_point(leading: list[str]) -> int:

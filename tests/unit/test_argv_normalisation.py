@@ -97,3 +97,40 @@ def test_the_flag_still_moves_when_it_follows_a_known_global_flag() -> None:
         "json",
         "holdings",
     ]
+
+
+# ── a subcommand's own option of a global flag's name ────────────────────────
+
+
+def test_a_subcommands_own_option_is_not_taken_for_the_global_flag() -> None:
+    """`pt price set --source` is the price's source, not the market-data source.
+
+    Moved, it was read as the global flag and the price silently recorded as
+    "manual"; `bmk schedule set` and `bmk event add` refused to run at all.
+    """
+    from portable_bmk.argv import normalise_argv as bmk_normalise
+
+    assert normalise_argv(
+        ["price", "set", "SPY", "--price", "1", "--source", "statement", "--format", "json"]
+    ) == ["--format", "json", "price", "set", "SPY", "--price", "1", "--source", "statement"]
+    assert bmk_normalise(["schedule", "set", "BIL", "--source", "fafnir", "--as-of", "x"]) == [
+        "--as-of",
+        "x",
+        "schedule",
+        "set",
+        "BIL",
+        "--source",
+        "fafnir",
+    ]
+
+
+def test_a_global_flag_still_moves_past_a_subcommand_without_its_own() -> None:
+    from portable_bmk.argv import normalise_argv as bmk_normalise
+
+    assert normalise_argv(["price", "load", "--source", "fafnir"]) == [
+        "--source",
+        "fafnir",
+        "price",
+        "load",
+    ]
+    assert bmk_normalise(["refresh", "--source", "fafnir"]) == ["--source", "fafnir", "refresh"]

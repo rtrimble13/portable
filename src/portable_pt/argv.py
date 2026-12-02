@@ -8,7 +8,10 @@ the two together.
 
 from __future__ import annotations
 
-from typing import Final
+import functools
+from typing import Any, Final
+
+import typer
 
 from portable_core.cli import argv as _argv
 
@@ -48,4 +51,18 @@ GLOBAL_VALUE_FLAGS: Final[frozenset[str]] = frozenset(
 
 def normalise_argv(argv: list[str]) -> list[str]:
     """``pt holdings --format json`` becomes ``pt --format json holdings``."""
-    return _argv.normalise_argv(argv, flags=GLOBAL_FLAGS, value_flags=GLOBAL_VALUE_FLAGS)
+    return _argv.normalise_argv(
+        argv, flags=GLOBAL_FLAGS, value_flags=GLOBAL_VALUE_FLAGS, command=_command()
+    )
+
+
+@functools.cache
+def _command() -> Any:
+    """The command tree, so a subcommand's own option of a global flag's name stays put.
+
+    Imported here, not at the top: the app imports every command module, and
+    this module is imported by the entry point before the app is needed.
+    """
+    from portable_pt.app import app
+
+    return typer.main.get_command(app)
