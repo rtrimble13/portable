@@ -18,6 +18,47 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
+### Added
+
+- **A benchmark assignment is corrected on its own date**
+  ([ADR 0056](docs/adr/0056-benchmark-assignment-correction.md)).
+  `pt benchmark assign NAME --effective-from DATE --change-type retroactive
+  --reason TEXT --corrects` replaces the benchmark assigned from exactly that
+  date, over every day it covered. Before, a second assignment on a taken
+  date was refused, so a benchmark could only be replaced from the day
+  after, leaving a day of the old one in every since-inception return. The
+  replaced row is kept and no longer read. The change is disclosed as
+  retroactive (`PORT-GIPS-G04`), naming the benchmark it replaced, and
+  `pt benchmark show` lists each replaced row.
+
+- **`pt clone NEW.port --name NAME`** ([ADR 0057](docs/adr/0057-portfolio-clone.md)):
+  a new portfolio with the holdings and the history, for a what-if sandbox, a
+  copy to show someone, or a fresh start. It keeps the accounts, the
+  instruments, the whole ledger, lot designations, prices and valuation
+  snapshots. It also keeps the tax rate schedules and the return policy,
+  because the replay and the snapshots read them. It leaves behind
+  benchmarks, the risk-free rate, tax and dividend character, allocation,
+  statement positions, price acceptances and settings. The clone replays its
+  own lots and positions, and is refused (`PT-E-CLONE-DIVERGED`) unless they
+  come out as the source's, table by table, and every snapshot still holds.
+  It is built aside and moved into place, so a refused clone leaves nothing
+  behind, and it never overwrites a file.
+
+### Changed
+
+- **Schema 18.** `portfolio_benchmark.corrects_id` names the row a
+  correction replaces. Triggers hold a correction to the same date, to a
+  retroactive change, and to one per row, and refuse any update or delete of
+  an assignment. Additive: run `pt migrate`.
+
+### Fixed
+
+- **A global flag after a subcommand's on/off flag** is moved ahead of the
+  subcommand again. `pt benchmark assign ... --corrects --yes` was refused
+  with "No such option: --yes".
+
 ## [0.11.0] - 2026-12-02
 
 ### Added

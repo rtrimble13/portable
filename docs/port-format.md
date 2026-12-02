@@ -27,6 +27,16 @@ module permitted to register the `Decimal` adapter.
 checkpoints first, which is why it exists rather than the docs just saying "copy
 the file".
 
+**A clone is not a copy.** `pt clone NEW.port --name NAME` builds a new file
+with the holdings, the whole ledger, the prices and the valuation snapshots,
+and the configuration those need to come out the same: the tax rate
+schedules, because a realized gain carries its estimated tax, and the
+return policy, because a snapshot flags each large flow under it. The rest
+of the configuration stays behind: benchmarks, the risk-free rate, tax and
+dividend character, allocation, and statement positions. The clone's derived
+state is replayed, and the clone is refused unless that replay is the
+source's book (ADR 0057).
+
 ---
 
 ## Four classes of table

@@ -141,7 +141,14 @@ def history(repos: Repositories) -> list[Assignment]:
         GipsRefusalError: an assigned benchmark is price-only (``PORT-GIPS-G01``).
     """
     found = [Assignment(None, CASH_ZERO, _DEFAULT_REASON)]
-    for effective_from, benchmark, change_type, reason in repos.benchmarks.assignments():
+    replaced = _replaced(repos)
+    for (
+        effective_from,
+        benchmark,
+        change_type,
+        reason,
+        row_id,
+    ) in repos.benchmarks.assignments():
         if benchmark.return_type is BenchmarkReturnType.PRICE_ONLY:
             raise GipsRefusalError(
                 f"{benchmark.name}, assigned from {effective_from.isoformat()}, is a "
@@ -159,23 +166,58 @@ def history(repos: Repositories) -> list[Assignment]:
             raise ValidationError(
                 f"two benchmarks are assigned from {effective_from.isoformat()}: "
                 f"{previous.benchmark.name} and {benchmark.name}",
-                remedy="One date takes one benchmark. Reverse the assignment that is wrong.",
+                remedy=(
+                    "One date takes one benchmark. Correct the wrong one on its date: "
+                    "`pt benchmark assign ... --corrects` (ADR 0056)."
+                ),
                 effective_from=effective_from.isoformat(),
             )
-        found.append(
-            Assignment(
-                effective_from,
-                benchmark,
-                f"Benchmark changed on {effective_from.isoformat()} from "
-                f"{previous.benchmark.name} to {benchmark.name} ({change_type}): {reason}",
-                change_type,
-            )
+        disclosure = (
+            f"Benchmark changed on {effective_from.isoformat()} from "
+            f"{previous.benchmark.name} to {benchmark.name} ({change_type}): {reason}"
         )
+        if row_id in replaced:
+            # ADR 0056 §3: a correction names what it replaced, so a report printed
+            # before it, beside the old benchmark, is explained.
+            name, recorded = replaced[row_id]
+            disclosure = (
+                f"{disclosure.rstrip('. ')}. It replaces {name}, assigned from the same "
+                f"date on {recorded}."
+            )
+        found.append(Assignment(effective_from, benchmark, disclosure, change_type))
     if len(found) > 1:
         # Once a benchmark is assigned, "no benchmark has been assigned" is false:
         # the default covers only the days before the first assignment.
         found[0] = Assignment(None, CASH_ZERO, _default_disclosure(found[1].effective_from))
     return found
+
+
+def _replaced(repos: Repositories) -> dict[int, tuple[str, str]]:
+    """For each correcting row's id: the benchmark it replaced and the day that was recorded."""
+    rows = repos.benchmarks.assignment_rows(include_corrected=True)
+    by_id = {int(r["id"]): r for r in rows}
+    return {
+        int(r["corrected_by"]): (str(by_id[int(r["id"])]["name"]), str(r["created_at"])[:10])
+        for r in rows
+        if r["corrected_by"] is not None
+    }
+
+
+def replaced_assignments(repos: Repositories) -> list[dict[str, str]]:
+    """Every assignment a later one replaced on its own date, for `pt benchmark show`."""
+    rows = repos.benchmarks.assignment_rows(include_corrected=True)
+    by_id = {int(r["id"]): r for r in rows}
+    return [
+        {
+            "effective_from": str(r["effective_from"]),
+            "benchmark": str(r["name"]),
+            "recorded": str(r["created_at"])[:10],
+            "replaced_by": str(by_id[int(r["corrected_by"])]["name"]),
+            "replaced_on": str(by_id[int(r["corrected_by"])]["created_at"])[:10],
+        }
+        for r in rows
+        if r["corrected_by"] is not None
+    ]
 
 
 def in_effect(repos: Repositories, on: date) -> Assignment:
@@ -374,11 +416,17 @@ def assign(
     effective_from: date,
     change_type: str,
     reason: str,
+    corrects: bool = False,
 ) -> Assignment:
     """Make the benchmark *name* the portfolio's from *effective_from*. ``PORT-GIPS-G04``.
 
     The first day it covers is *effective_from*, so its return starts from the
     close before. A benchmark must have a level on or before that close.
+
+    With *corrects*, it replaces the assignment in force from exactly
+    *effective_from*, which is kept and no longer read (ADR 0056). That rewrites
+    history, so it must be retroactive, and it is disclosed naming what it
+    replaced.
 
     Raises:
         ValidationError: the portfolio holds no benchmark *name*, it has no
@@ -440,13 +488,43 @@ def assign(
             benchmark=name,
             first_level=levels[0].isoformat() if levels else None,
         )
-    for current in history(repos)[1:]:
-        if current.effective_from == effective_from:
+    same_day = [
+        row
+        for row in repos.benchmarks.assignment_rows()
+        if row["effective_from"] == effective_from.isoformat()
+    ]
+    if same_day and not corrects:
+        raise ValidationError(
+            f"{same_day[0]['name']} is already assigned from {effective_from.isoformat()}",
+            code=E_BENCHMARK_ASSIGNMENT,
+            remedy=(
+                "One date takes one benchmark. To replace it over the days it covers, "
+                "pass --corrects with --change-type retroactive (ADR 0056); it is kept, "
+                "and the change is disclosed naming it."
+            ),
+            effective_from=effective_from.isoformat(),
+        )
+    if corrects:
+        if not same_day:
             raise ValidationError(
-                f"{current.benchmark.name} is already assigned from "
-                f"{effective_from.isoformat()}",
+                f"nothing is assigned from {effective_from.isoformat()} to correct",
                 code=E_BENCHMARK_ASSIGNMENT,
-                remedy="One date takes one benchmark.",
+                remedy="Without --corrects, it is assigned from that date.",
+                effective_from=effective_from.isoformat(),
+            )
+        if change_type != "retroactive":
+            raise ValidationError(
+                "a correction replaces a benchmark over days already reported, so it is "
+                f"retroactive, not {change_type}",
+                code=E_BENCHMARK_ASSIGNMENT,
+                remedy="Pass --change-type retroactive.",
+                change_type=change_type,
+            )
+        if same_day[0]["name"] == benchmark.name:
+            raise ValidationError(
+                f"{benchmark.name} is already the benchmark from {effective_from.isoformat()}",
+                code=E_BENCHMARK_ASSIGNMENT,
+                remedy="There is nothing to correct.",
                 effective_from=effective_from.isoformat(),
             )
     repos.benchmarks.assign(
@@ -454,6 +532,7 @@ def assign(
         effective_from,
         change_type=change_type,
         change_reason=reason,
+        corrects_id=int(same_day[0]["id"]) if corrects else None,
     )
     return next(a for a in history(repos) if a.effective_from == effective_from)
 

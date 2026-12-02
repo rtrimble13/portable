@@ -134,3 +134,26 @@ def test_a_global_flag_still_moves_past_a_subcommand_without_its_own() -> None:
         "load",
     ]
     assert bmk_normalise(["refresh", "--source", "fafnir"]) == ["--source", "fafnir", "refresh"]
+
+
+# ── after a subcommand's on/off flag ─────────────────────────────────────────
+
+
+def test_a_global_flag_after_a_subcommands_switch_still_moves() -> None:
+    """`--corrects` takes no value, so the `--yes` after it is the global flag.
+
+    Left in place, `pt benchmark assign ... --corrects --yes` was refused with
+    "No such option: --yes" (ADR 0056).
+    """
+    assert normalise_argv(
+        ["benchmark", "assign", "X", "--reason", "r", "--corrects", "--yes"]
+    ) == ["--yes", "benchmark", "assign", "X", "--reason", "r", "--corrects"]
+
+
+def test_a_global_flag_after_an_unknown_option_is_still_its_value() -> None:
+    assert normalise_argv(["buy", "AAPL", "--note", "--as-of"]) == [
+        "buy",
+        "AAPL",
+        "--note",
+        "--as-of",
+    ]

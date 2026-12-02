@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal as D
 
 import pytest
 
@@ -10,7 +11,13 @@ from portable_core.domain.enums import BenchmarkReturnType
 from portable_core.domain.models import Benchmark
 from portable_core.errors import GipsRefusalError, ValidationError
 from portable_core.persistence.repositories import Repositories
-from portable_core.services.benchmarks import CASH_ZERO, history, in_effect
+from portable_core.services.benchmarks import (
+    CASH_ZERO,
+    assign,
+    history,
+    in_effect,
+    replaced_assignments,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -104,3 +111,70 @@ def test_two_benchmarks_from_one_date_is_ambiguous(repos: Repositories) -> None:
 
     with pytest.raises(ValidationError, match="two benchmarks are assigned from 2025-01-01"):
         history(repos)
+
+
+# ── ADR 0056: an assignment corrected on its own date ────────────────────────
+
+
+def _levelled(repos: Repositories, name: str) -> None:
+    index = _benchmark(repos, name)
+    repos.benchmarks.put_level(index, date(2024, 12, 31), D(100), source="test")
+
+
+@pytest.mark.gips
+def test_port_gips_g04_adr_0056_a_correction_replaces_the_assignment_over_every_day(
+    repos: Repositories,
+) -> None:
+    _levelled(repos, "SPY TR")
+    _levelled(repos, "Blend TR")
+    assign(repos, "SPY TR", effective_from=date(2025, 1, 2), change_type="retroactive",
+           reason="Market reference.")  # fmt: skip
+    assign(repos, "Blend TR", effective_from=date(2025, 1, 2), change_type="retroactive",
+           reason="What the portfolio holds.", corrects=True)  # fmt: skip
+
+    _cash, current = history(repos)
+    assert in_effect(repos, date(2025, 6, 30)).benchmark.name == "Blend TR"
+    assert current.disclosure == (
+        "Benchmark changed on 2025-01-02 from Cash (0%) to Blend TR (retroactive): What "
+        "the portfolio holds. It replaces SPY TR, assigned from the same date on "
+        f"{repos.clock.stamp()[:10]}."
+    )
+    ((replaced),) = replaced_assignments(repos)
+    assert (replaced["benchmark"], replaced["replaced_by"]) == ("SPY TR", "Blend TR")
+
+
+def test_adr_0056_a_correction_of_a_correction_resolves_to_the_last(
+    repos: Repositories,
+) -> None:
+    for name in ("A TR", "B TR", "C TR"):
+        _levelled(repos, name)
+    on = date(2025, 1, 2)
+    assign(repos, "A TR", effective_from=on, change_type="retroactive", reason="a")
+    assign(
+        repos, "B TR", effective_from=on, change_type="retroactive", reason="b", corrects=True
+    )
+    assign(
+        repos, "C TR", effective_from=on, change_type="retroactive", reason="c", corrects=True
+    )
+    assert [a.benchmark.name for a in history(repos)] == ["Cash (0%)", "C TR"]
+    assert "It replaces B TR" in history(repos)[1].disclosure
+    assert len(replaced_assignments(repos)) == 2
+
+
+def test_adr_0056_what_a_correction_refuses(repos: Repositories) -> None:
+    _levelled(repos, "SPY TR")
+    _levelled(repos, "Blend TR")
+    on = date(2025, 1, 2)
+    with pytest.raises(ValidationError, match="nothing is assigned from 2025-01-02"):
+        assign(repos, "Blend TR", effective_from=on, change_type="retroactive", reason="x",
+               corrects=True)  # fmt: skip
+    assign(repos, "SPY TR", effective_from=on, change_type="retroactive", reason="x")
+    with pytest.raises(ValidationError, match="already assigned") as plain:
+        assign(repos, "Blend TR", effective_from=on, change_type="retroactive", reason="x")
+    assert "--corrects" in (plain.value.remedy or "")
+    with pytest.raises(ValidationError, match=r"retroactive"):
+        assign(repos, "Blend TR", effective_from=on, change_type="prospective", reason="x",
+               corrects=True)  # fmt: skip
+    with pytest.raises(ValidationError, match="already the benchmark"):
+        assign(repos, "SPY TR", effective_from=on, change_type="retroactive", reason="x",
+               corrects=True)  # fmt: skip
