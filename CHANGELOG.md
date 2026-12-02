@@ -18,6 +18,8 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
 ### Added
 
 - **A benchmark assignment is corrected on its own date**
