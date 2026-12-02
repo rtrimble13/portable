@@ -171,7 +171,9 @@ tax. The test is an identity instead (Test obligations).
 - **No rate schedule in force on a taxable event's day:**
   `PT-E-TAX-NO-RATE-SCHEDULE`, as `pt tax` refuses (ADR 0011).
 - **A dividend whose `is_qualified` is unknown:** refused, naming it, until
-  it is declared. It is never assumed either way.
+  it is declared. It is never assumed either way. Since
+  [ADR 0055](0055-dividend-character.md), it may be declared per
+  instrument, from a date, where the ledger row says nothing.
 - **Interest exempt from state or federal tax:** see question 4. Until it is
   declared, the after-tax return of a portfolio holding a Treasury or a
   municipal bond is refused, naming the instrument. Taxing its coupons at the

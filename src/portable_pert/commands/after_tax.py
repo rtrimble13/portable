@@ -25,6 +25,7 @@ from portable_core.services.after_tax import (
     AFTER_TAX_BASIS,
     AfterTaxRow,
     AfterTaxTable,
+    Taxes,
     TaxKind,
     YearFigures,
     after_tax_table,
@@ -55,7 +56,9 @@ SUPPLEMENTAL_NOTE: Final = (
 EVENTS_NOTE: Final = (
     "Taxed: realized gains and losses on the trade date, at the tax `pt tax` "
     "estimates, losses credited in full (A.1.h); dividends on the ex-date, qualified "
-    "or ordinary as recorded; fund gain distributions by their term; bond interest "
+    "or ordinary as recorded, or where the row does not say, by the share its "
+    "instrument declares qualified (ADR 0055); fund gain distributions by their term; "
+    "bond interest "
     "as it accrues, less its declared exemption (A.1.c); interest on cash when "
     "credited, in full. Return of capital is not taxed: it reduces basis."
 )
@@ -227,9 +230,37 @@ def general_notes(table: AfterTaxTable) -> list[str]:
             + ": tax-deferred or tax-exempt, so no tax is deducted inside them, and the "
             "tax on a withdrawal is not modelled."
         )
+    notes.extend(declared_notes(table.found))
     notes.append(LIMITS_NOTE)
     notes.append(TAX_DISCLAIMER)
     notes.append("Wash sales not detected: " + "; ".join(WASH_SALES_NOT_DETECTED) + ".")
+    return notes
+
+
+def declared_notes(found: Taxes) -> list[str]:
+    """Which dividends were taxed by a declared character, not their row's (ADR 0055 §4).
+
+    One line per share and source, naming every payer taxed by it, so a
+    character the owner decided is never read as one the 1099-DIV stated.
+    """
+    groups: dict[tuple[Decimal, str], list[str]] = {}
+    for symbol, character in found.declared:
+        names = groups.setdefault((character.qualified_share, character.source), [])
+        if symbol not in names:
+            names.append(symbol)
+    notes = []
+    for (share, source), symbols in sorted(groups.items(), key=lambda g: (g[0][0], g[0][1])):
+        if share == 0:
+            described = "none of it qualified"
+        elif share == 1:
+            described = "all of it qualified"
+        else:
+            described = f"{share} of each dividend qualified"
+        notes.append(
+            "Dividends whose ledger row does not say whether they are qualified are "
+            f"taxed by their instrument's declared character (ADR 0055): {described}, "
+            f"from '{source}', for " + ", ".join(sorted(symbols)) + "."
+        )
     return notes
 
 

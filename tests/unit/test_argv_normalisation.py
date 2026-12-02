@@ -97,3 +97,63 @@ def test_the_flag_still_moves_when_it_follows_a_known_global_flag() -> None:
         "json",
         "holdings",
     ]
+
+
+# ── a subcommand's own option of a global flag's name ────────────────────────
+
+
+def test_a_subcommands_own_option_is_not_taken_for_the_global_flag() -> None:
+    """`pt price set --source` is the price's source, not the market-data source.
+
+    Moved, it was read as the global flag and the price silently recorded as
+    "manual"; `bmk schedule set` and `bmk event add` refused to run at all.
+    """
+    from portable_bmk.argv import normalise_argv as bmk_normalise
+
+    assert normalise_argv(
+        ["price", "set", "SPY", "--price", "1", "--source", "statement", "--format", "json"]
+    ) == ["--format", "json", "price", "set", "SPY", "--price", "1", "--source", "statement"]
+    assert bmk_normalise(["schedule", "set", "BIL", "--source", "fafnir", "--as-of", "x"]) == [
+        "--as-of",
+        "x",
+        "schedule",
+        "set",
+        "BIL",
+        "--source",
+        "fafnir",
+    ]
+
+
+def test_a_global_flag_still_moves_past_a_subcommand_without_its_own() -> None:
+    from portable_bmk.argv import normalise_argv as bmk_normalise
+
+    assert normalise_argv(["price", "load", "--source", "fafnir"]) == [
+        "--source",
+        "fafnir",
+        "price",
+        "load",
+    ]
+    assert bmk_normalise(["refresh", "--source", "fafnir"]) == ["--source", "fafnir", "refresh"]
+
+
+# ── after a subcommand's on/off flag ─────────────────────────────────────────
+
+
+def test_a_global_flag_after_a_subcommands_switch_still_moves() -> None:
+    """`--corrects` takes no value, so the `--yes` after it is the global flag.
+
+    Left in place, `pt benchmark assign ... --corrects --yes` was refused with
+    "No such option: --yes" (ADR 0056).
+    """
+    assert normalise_argv(
+        ["benchmark", "assign", "X", "--reason", "r", "--corrects", "--yes"]
+    ) == ["--yes", "benchmark", "assign", "X", "--reason", "r", "--corrects"]
+
+
+def test_a_global_flag_after_an_unknown_option_is_still_its_value() -> None:
+    assert normalise_argv(["buy", "AAPL", "--note", "--as-of"]) == [
+        "buy",
+        "AAPL",
+        "--note",
+        "--as-of",
+    ]

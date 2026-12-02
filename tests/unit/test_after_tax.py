@@ -24,12 +24,15 @@ from portable_core.services.after_tax import (
     Taxes,
     TaxEvent,
     TaxKind,
+    declare_dividend_character,
     declare_tax_character,
     deduct,
     ordinary_income_rate,
     taxes,
 )
 from portable_core.services.returns import RETURN_CONTEXT, dietz_parts
+from portable_pert.commands.after_tax import declared_notes
+from tests.conftest import append
 
 pytestmark = pytest.mark.unit
 
@@ -247,3 +250,167 @@ def test_a_declaration_is_a_share_with_a_source_once_a_date(
     (kept,) = repos.instruments.tax_characters(aapl.instrument_id)
     assert kept.state_exempt == D("0.9")
     assert len(repos.instruments.tax_characters(include_corrected=True)) == 2
+
+
+# ── a declared dividend character (ADR 0055) ─────────────────────────────────
+
+
+def _declare(
+    repos: Repositories,
+    instrument: Instrument,
+    share: str,
+    *,
+    on: date = date(2024, 1, 1),
+    source: str = "Owner: non-qualified",
+) -> None:
+    declare_dividend_character(
+        repos,
+        instrument.instrument_id,
+        effective_from=on,
+        qualified_share=D(share),
+        source=source,
+    )
+
+
+def test_adr_0055_an_undeclared_row_is_taxed_by_its_instruments_declaration(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """Share 0: 37% + 5% + 3.8% = 45.8% on 100.00, as an ordinary dividend."""
+    _declare(repos, aapl, "0")
+    _dividend(
+        repos, taxable_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10), qualified=None
+    )
+    found = _taxes(repos)
+    (event,) = found.events
+    assert (event.kind, event.rate, event.tax) == (
+        TaxKind.ORDINARY_DIVIDEND,
+        D("0.458"),
+        D("45.80"),
+    )
+    assert found.problems == ()
+    ((symbol, character),) = found.declared
+    assert (symbol, character.qualified_share) == ("AAPL", D("0"))
+
+
+def test_adr_0055_a_rows_own_character_wins_over_a_declaration(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    _declare(repos, aapl, "0")
+    _dividend(repos, taxable_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10))
+    found = _taxes(repos)
+    (event,) = found.events
+    assert (event.kind, event.tax) == (TaxKind.QUALIFIED_DIVIDEND, D("28.80"))
+    assert found.declared == ()
+
+
+def test_adr_0055_a_declaration_covers_only_ex_dates_from_its_first_day(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """Paid after the declaration's first day, but entitled before it: still refused."""
+    _declare(repos, aapl, "0", on=date(2024, 3, 5))
+    _dividend(
+        repos, taxable_account, aapl, ex=date(2024, 3, 1), pay=date(2024, 3, 10), qualified=None
+    )
+    (problem,) = _taxes(repos).problems
+    assert problem.refusal.code == "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
+    assert "dividend-character set AAPL" in (problem.refusal.remedy or "")
+
+
+def test_adr_0055_a_share_taxes_each_part_at_its_own_rate_to_the_cent(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """33.33 at 0.4 qualified: 13.33 x 28.8% = 3.84, and 20.00 x 45.8% = 9.16."""
+    _declare(repos, aapl, "0.4")
+    _dividend(
+        repos,
+        taxable_account,
+        aapl,
+        ex=date(2024, 3, 1),
+        pay=date(2024, 3, 10),
+        amount="33.33",
+        qualified=None,
+    )
+    qualified, ordinary = _taxes(repos).events
+    assert (qualified.kind, qualified.amount, qualified.tax) == (
+        TaxKind.QUALIFIED_DIVIDEND,
+        D("13.33"),
+        D("3.84"),
+    )
+    assert (ordinary.kind, ordinary.amount, ordinary.tax) == (
+        TaxKind.ORDINARY_DIVIDEND,
+        D("20.00"),
+        D("9.16"),
+    )
+
+
+def test_adr_0055_a_reinvested_dividend_is_covered_and_a_gain_distribution_is_not(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    """The reinvestment is taxed as declared; the long-term distribution keeps its term."""
+    _declare(repos, aapl, "0")
+    append(
+        repos,
+        taxable_account.account_id,
+        TransactionType.DIVIDEND_REINVEST,
+        date(2024, 3, 10),
+        instrument_id=aapl.instrument_id,
+        quantity=D("0.5"),
+        gross_amount=D("100.00"),
+        ex_date=date(2024, 3, 1),
+        pay_date=date(2024, 3, 10),
+    )
+    append(
+        repos,
+        taxable_account.account_id,
+        TransactionType.CAPITAL_GAIN_LT,
+        date(2024, 12, 20),
+        instrument_id=aapl.instrument_id,
+        net_cash_effect=D("100.00"),
+        gross_amount=D("100.00"),
+        ex_date=date(2024, 12, 18),
+        pay_date=date(2024, 12, 20),
+    )
+    reinvested, distribution = _taxes(repos).events
+    assert (reinvested.kind, reinvested.tax) == (TaxKind.ORDINARY_DIVIDEND, D("45.80"))
+    assert (distribution.kind, distribution.tax) == (TaxKind.LONG_TERM_DISTRIBUTION, D("28.80"))
+
+
+def test_adr_0055_the_report_names_each_payer_taxed_by_a_declaration(
+    repos: Repositories, taxable_account: Account, aapl: Instrument
+) -> None:
+    _declare(repos, aapl, "0", source="Owner: treated as non-qualified")
+    for ex in (date(2024, 3, 1), date(2024, 6, 3)):
+        _dividend(repos, taxable_account, aapl, ex=ex, pay=ex, qualified=None)
+    (note,) = declared_notes(_taxes(repos))
+    assert note == (
+        "Dividends whose ledger row does not say whether they are qualified are taxed "
+        "by their instrument's declared character (ADR 0055): none of it qualified, "
+        "from 'Owner: treated as non-qualified', for AAPL."
+    )
+
+
+def test_adr_0055_a_dividend_character_is_a_share_with_a_source_once_a_date(
+    repos: Repositories, aapl: Instrument
+) -> None:
+    def declare(**kw: object) -> None:
+        args: dict[str, object] = {
+            "effective_from": date(2024, 1, 1),
+            "qualified_share": D(0),
+            "source": "Owner",
+        }
+        args.update(kw)
+        declare_dividend_character(repos, aapl.instrument_id, **args)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError, match="from 0 to 1"):
+        declare(qualified_share=D("1.01"))
+    with pytest.raises(ValidationError, match="needs its source"):
+        declare(source=" ")
+    with pytest.raises(ValidationError, match="nothing is declared"):
+        declare(corrects=True)
+    declare()
+    with pytest.raises(ValidationError, match="already declared"):
+        declare()
+    declare(qualified_share=D("0.9"), corrects=True)
+    (kept,) = repos.instruments.dividend_characters(aapl.instrument_id)
+    assert kept.qualified_share == D("0.9")
+    assert len(repos.instruments.dividend_characters(include_corrected=True)) == 2

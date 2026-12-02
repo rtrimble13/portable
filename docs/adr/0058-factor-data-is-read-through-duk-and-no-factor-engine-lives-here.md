@@ -1,4 +1,4 @@
-# ADR 0055 — Factor data is read through `duk`, and no factor engine lives here: factor attribution and factor risk wait on fafnir's factor platform
+# ADR 0058 — Factor data is read through `duk`, and no factor engine lives here: factor attribution and factor risk wait on fafnir's factor platform
 
 - **Status:** Accepted (2026-12-02) by the owner, as a planning decision. Nothing is built by it
 - **Date:** 2026-12-02

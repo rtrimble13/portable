@@ -1733,6 +1733,7 @@ def show_benchmark() -> None:
         repos = ctx.require_portfolio()
         timeline = benchmarks.history(repos)
         current = benchmarks.in_effect(repos, ctx.as_of)
+        replaced = benchmarks.replaced_assignments(repos)
         return CommandResult(
             command="benchmark show",
             table=Table(
@@ -1756,7 +1757,13 @@ def show_benchmark() -> None:
                     for a in timeline
                 ),
                 title="Benchmark history",
-                footnotes=tuple(a.disclosure for a in timeline),
+                footnotes=tuple(a.disclosure for a in timeline)
+                + tuple(
+                    f"Replaced: {r['benchmark']}, assigned from {r['effective_from']} on "
+                    f"{r['recorded']}, was replaced by {r['replaced_by']} on "
+                    f"{r['replaced_on']} and is no longer read (ADR 0056)."
+                    for r in replaced
+                ),
             ),
             data={
                 "as_of": ctx.as_of.isoformat(),
@@ -1764,6 +1771,7 @@ def show_benchmark() -> None:
                 "description": current.benchmark.description,
                 "is_default": current.is_default,
                 "disclosures": [a.disclosure for a in timeline],
+                "replaced": replaced,
             },
             portfolio=ctx.portfolio_name(),
         )
@@ -1872,6 +1880,14 @@ def assign_benchmark(
         ),
     ],
     reason: Annotated[str, typer.Option("--reason", help="Why, as it will be disclosed.")],
+    corrects: Annotated[
+        bool,
+        typer.Option(
+            "--corrects",
+            help="Replace the assignment in force from this exact date; it is kept "
+            "as history. Retroactive only (ADR 0056).",
+        ),
+    ] = False,
 ) -> None:
     """Make a benchmark the portfolio's from a date (PORT-GIPS-G04).
 
@@ -1880,6 +1896,10 @@ def assign_benchmark(
     when it is recorded and while a report covers its date. The benchmark
     needs a level on or before the close before its first day. Before any
     assignment, the benchmark is Cash (0%) (ADR 0030).
+
+    One date takes one benchmark. --corrects replaces the one already assigned
+    from that date over every day it covered: it is kept, no longer read, and
+    the change is disclosed naming it (ADR 0056).
     """
 
     def action() -> CommandResult:
@@ -1888,7 +1908,12 @@ def assign_benchmark(
         first = resolve_date(effective_from, ctx, what="--effective-from")
         with ctx.write():
             made = benchmarks.assign(
-                repos, name, effective_from=first, change_type=change_type, reason=reason
+                repos,
+                name,
+                effective_from=first,
+                change_type=change_type,
+                reason=reason,
+                corrects=corrects,
             )
         return CommandResult(
             command="benchmark assign",

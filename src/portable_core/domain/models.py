@@ -685,6 +685,22 @@ class TaxCharacter:
 
 
 @dataclass(frozen=True, slots=True)
+class DividendCharacter:
+    """The share of an instrument's dividends taxed as qualified, from a date. ADR 0055."""
+
+    dividend_character_id: int
+    instrument_id: int
+    effective_from: date
+    qualified_share: Decimal
+    source: str
+    note: str | None = None
+    corrects_dividend_character_id: int | None = None
+
+    def __post_init__(self) -> None:
+        check_decimal_fields(self)
+
+
+@dataclass(frozen=True, slots=True)
 class RealizedGain:
     """A disposition with the estimated tax applied.
 

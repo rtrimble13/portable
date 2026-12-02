@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, Final, cast
 
 from portable_core.clock import SYSTEM_CLOCK, Clock
 from portable_core.decimals import to_text
@@ -39,6 +39,7 @@ from portable_core.domain.models import (
     Benchmark,
     CashFlow,
     CorporateAction,
+    DividendCharacter,
     Instrument,
     InstrumentEquivalence,
     Lot,
@@ -563,6 +564,49 @@ class InstrumentRepository(_Repository):
                 "SELECT symbol, valid_from, valid_to FROM instrument_symbol_history "
                 "WHERE instrument_id = ? ORDER BY valid_from, symbol",
                 (instrument_id,),
+            )
+        ]
+
+    def add_dividend_character(self, character: DividendCharacter) -> int:
+        """Record a declaration (ADR 0055). Never edited: a correction is a new row."""
+        cursor = self.con.execute(
+            "INSERT INTO instrument_dividend_character (instrument_id, effective_from, "
+            "qualified_share, source, note, created_at, corrects_dividend_character_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                character.instrument_id,
+                character.effective_from.isoformat(),
+                to_text(character.qualified_share),
+                character.source,
+                character.note,
+                self.clock.stamp(),
+                character.corrects_dividend_character_id,
+            ),
+        )
+        return int(cursor.lastrowid or 0)
+
+    def dividend_characters(
+        self, instrument_id: int | None = None, *, include_corrected: bool = False
+    ) -> list[DividendCharacter]:
+        """Declarations by instrument and date: the ones in force, unless told otherwise."""
+        clauses = []
+        params: list[Any] = []
+        if instrument_id is not None:
+            clauses.append("d.instrument_id = ?")
+            params.append(instrument_id)
+        if not include_corrected:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM instrument_dividend_character c "
+                "WHERE c.corrects_dividend_character_id = d.dividend_character_id)"
+            )
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        return [
+            mappers.to_dividend_character(r)
+            for r in self.con.execute(
+                "SELECT * FROM instrument_dividend_character d"  # noqa: S608 -- fixed clauses only; values are bound
+                + where
+                + " ORDER BY d.instrument_id, d.effective_from, d.dividend_character_id",
+                params,
             )
         ]
 
@@ -2495,6 +2539,12 @@ class AllocationRepository(_Repository):
         ]
 
 
+#: An assignment no later row corrects: the one in force on its date (ADR 0056).
+_LIVE_ASSIGNMENT: Final = (
+    "NOT EXISTS (SELECT 1 FROM portfolio_benchmark c WHERE c.corrects_id = pb.id)"
+)
+
+
 class BenchmarkRepository(_Repository):
     def add(self, benchmark: Benchmark) -> int:
         cursor = self.con.execute(
@@ -2530,18 +2580,29 @@ class BenchmarkRepository(_Repository):
         ]
 
     def assign(
-        self, benchmark_id: int, effective_from: date, *, change_type: str, change_reason: str
+        self,
+        benchmark_id: int,
+        effective_from: date,
+        *,
+        change_type: str,
+        change_reason: str,
+        corrects_id: int | None = None,
     ) -> int:
-        """Make *benchmark_id* the portfolio's benchmark from *effective_from* (G04)."""
+        """Make *benchmark_id* the portfolio's benchmark from *effective_from* (G04).
+
+        With *corrects_id*, it replaces that assignment, of the same date, which
+        is kept and no longer read (ADR 0056).
+        """
         cursor = self.con.execute(
             "INSERT INTO portfolio_benchmark (benchmark_id, effective_from, change_type, "
-            "change_reason, created_at) VALUES (?, ?, ?, ?, ?)",
+            "change_reason, created_at, corrects_id) VALUES (?, ?, ?, ?, ?, ?)",
             (
                 benchmark_id,
                 effective_from.isoformat(),
                 change_type,
                 change_reason,
                 self.clock.stamp(),
+                corrects_id,
             ),
         )
         return int(cursor.lastrowid or 0)
@@ -2634,13 +2695,21 @@ class BenchmarkRepository(_Repository):
             ],
         )
 
-    def assignment_rows(self) -> list[dict[str, Any]]:
-        """Every assignment row, with when it was recorded (for G04's timing)."""
+    def assignment_rows(self, *, include_corrected: bool = False) -> list[dict[str, Any]]:
+        """Every assignment row in force, with when it was recorded (for G04's timing).
+
+        With *include_corrected*, the rows a later one replaced too (ADR 0056),
+        each with ``corrected_by``, the id of the row that replaced it.
+        """
+        where = "" if include_corrected else f" WHERE {_LIVE_ASSIGNMENT}"
         return [
             dict(r)
             for r in self.con.execute(
-                "SELECT pb.*, b.name FROM portfolio_benchmark pb JOIN benchmark b "
-                "USING (benchmark_id) ORDER BY pb.effective_from, pb.id"
+                "SELECT pb.*, b.name, (SELECT c.id FROM portfolio_benchmark c "  # noqa: S608 -- fixed clauses only
+                "WHERE c.corrects_id = pb.id) AS corrected_by "
+                "FROM portfolio_benchmark pb JOIN benchmark b USING (benchmark_id)"
+                + where
+                + " ORDER BY pb.effective_from, pb.id"
             )
         ]
 
@@ -2667,19 +2736,24 @@ class BenchmarkRepository(_Repository):
             )
         ]
 
-    def assignments(self) -> list[tuple[date, Benchmark, str, str]]:
-        """Every assignment: its date, the benchmark, the change type and reason, by date."""
+    def assignments(self) -> list[tuple[date, Benchmark, str, str, int]]:
+        """Every assignment in force: date, benchmark, change type, reason and row id.
+
+        A row a later one corrects is not in force (ADR 0056).
+        """
         return [
             (
                 date.fromisoformat(r["effective_from"]),
                 mappers.to_benchmark(r),
                 str(r["change_type"]),
                 str(r["change_reason"]),
+                int(r["assignment_id"]),
             )
             for r in self.con.execute(
-                "SELECT pb.effective_from, pb.change_type, pb.change_reason, b.* "
+                "SELECT pb.effective_from, pb.change_type, pb.change_reason, "  # noqa: S608 -- fixed clauses only
+                "pb.id AS assignment_id, b.* "
                 "FROM portfolio_benchmark pb JOIN benchmark b USING (benchmark_id) "
-                "ORDER BY pb.effective_from, pb.id"
+                f"WHERE {_LIVE_ASSIGNMENT} ORDER BY pb.effective_from, pb.id"
             )
         ]
 
@@ -2898,6 +2972,8 @@ class Repositories:
         "risk_free_assignment",
         # ADR 0053: which income is exempt from federal or state tax.
         "instrument_tax_character",
+        # ADR 0055: the share of an instrument's dividends taxed as qualified.
+        "instrument_dividend_character",
         "return_policy",
         "allocation_policy",
         "allocation_target",
@@ -2908,6 +2984,52 @@ class Repositories:
         # After the ledger: each row names the ledger row it gives a meaning.
         "lot_designation",
     )
+
+    def table_names(self) -> list[str]:
+        """Every table the schema has made, by name, sorted."""
+        return sorted(
+            str(row[0])
+            for row in self.con.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' "
+                "AND name NOT LIKE 'sqlite_%'"
+            )
+        )
+
+    def row_count(self, table: str) -> int:
+        """How many rows *table* holds; a table the schema has not made is refused."""
+        if table not in self.table_names():
+            raise ValidationError(f"{table!r} is not a table", code="PT-E-USAGE")
+        (count,) = self.con.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()  # noqa: S608 -- table checked against sqlite_master
+        return int(count)
+
+    def copy_rows_from(self, source: Repositories, table: str) -> int:
+        """Copy every row of *table* from *source* into this file, ids and all.
+
+        For `pt clone` (ADR 0057). Values pass through as SQLite stored them,
+        never through Python's numbers, so a decimal ``TEXT`` stays the text
+        it was. The two files must be at one schema version, which the caller
+        checks: columns are named from this file's table and read by those
+        names from the source's.
+        """
+        if table not in self.table_names():
+            raise ValidationError(f"{table!r} is not a table", code="PT-E-USAGE")
+        columns = [str(r["name"]) for r in self.con.execute(f'PRAGMA table_info("{table}")')]
+        keys = [
+            str(r["name"])
+            for r in self.con.execute(f'PRAGMA table_info("{table}")')
+            if int(r["pk"]) > 0
+        ]
+        selected = ", ".join(f'"{c}"' for c in columns)
+        ordering = ", ".join(f'"{k}"' for k in keys) if keys else selected
+        placeholders = ", ".join("?" for _ in columns)
+        rows = source.con.execute(
+            f'SELECT {selected} FROM "{table}" ORDER BY {ordering}'  # noqa: S608 -- table checked against sqlite_master, columns from PRAGMA
+        ).fetchall()
+        self.con.executemany(
+            f'INSERT INTO "{table}" ({selected}) VALUES ({placeholders})',  # noqa: S608 -- as above
+            [tuple(row) for row in rows],
+        )
+        return len(rows)
 
     def export_table(self, table: str) -> list[dict[str, Any]]:
         """Every row of one exportable table, as JSON-ready values.
