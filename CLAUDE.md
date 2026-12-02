@@ -468,6 +468,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0055 | A dividend's character is declared per instrument, from a date, where the ledger row says nothing |
   | 0056 | A benchmark assignment is corrected on its own date, and the correction is disclosed as a retroactive change |
   | 0057 | A clone keeps the holdings, the ledger and what values it, and proves it replays to the same book |
+  | 0058 | Factor data is read through `duk`, and no factor engine lives here: factor attribution and factor risk wait on fafnir's factor platform |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager
