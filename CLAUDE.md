@@ -466,6 +466,8 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0053 | After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it |
   | 0054 | Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one |
   | 0055 | A dividend's character is declared per instrument, from a date, where the ledger row says nothing |
+  | 0056 | A benchmark assignment is corrected on its own date, and the correction is disclosed as a retroactive change |
+  | 0057 | A clone keeps the holdings, the ledger and what values it, and proves it replays to the same book |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager

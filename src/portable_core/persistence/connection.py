@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from portable_core.clock import Clock
 from portable_core.decimals import from_text, to_text
 from portable_core.errors import PortfolioFileError
 from portable_core.errors.kinds import (
@@ -93,6 +94,23 @@ def open_portfolio(
         noun="portfolio",
         remedy="Create it with `pt init {path}` or check --port / PORTABLE_PORT.",
     )
+
+
+def create_portfolio(path: Path | str, *, clock: Clock) -> tuple[sqlite3.Connection, int]:
+    """A new `.port` file at the current schema, and the version it is at.
+
+    Every migration's ``applied_at`` is read from *clock* (ADR 0035). The file
+    must not exist; the caller checks, and says what to do instead.
+    """
+    from portable_core.schema import migrations
+
+    con = open_portfolio(path, must_exist=False)
+    try:
+        version = migrations.initialise(con, clock=clock)
+    except BaseException:
+        con.close()
+        raise
+    return con, version
 
 
 def open_index(
