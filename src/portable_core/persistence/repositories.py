@@ -39,6 +39,7 @@ from portable_core.domain.models import (
     Benchmark,
     CashFlow,
     CorporateAction,
+    DividendCharacter,
     Instrument,
     InstrumentEquivalence,
     Lot,
@@ -563,6 +564,49 @@ class InstrumentRepository(_Repository):
                 "SELECT symbol, valid_from, valid_to FROM instrument_symbol_history "
                 "WHERE instrument_id = ? ORDER BY valid_from, symbol",
                 (instrument_id,),
+            )
+        ]
+
+    def add_dividend_character(self, character: DividendCharacter) -> int:
+        """Record a declaration (ADR 0055). Never edited: a correction is a new row."""
+        cursor = self.con.execute(
+            "INSERT INTO instrument_dividend_character (instrument_id, effective_from, "
+            "qualified_share, source, note, created_at, corrects_dividend_character_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                character.instrument_id,
+                character.effective_from.isoformat(),
+                to_text(character.qualified_share),
+                character.source,
+                character.note,
+                self.clock.stamp(),
+                character.corrects_dividend_character_id,
+            ),
+        )
+        return int(cursor.lastrowid or 0)
+
+    def dividend_characters(
+        self, instrument_id: int | None = None, *, include_corrected: bool = False
+    ) -> list[DividendCharacter]:
+        """Declarations by instrument and date: the ones in force, unless told otherwise."""
+        clauses = []
+        params: list[Any] = []
+        if instrument_id is not None:
+            clauses.append("d.instrument_id = ?")
+            params.append(instrument_id)
+        if not include_corrected:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM instrument_dividend_character c "
+                "WHERE c.corrects_dividend_character_id = d.dividend_character_id)"
+            )
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        return [
+            mappers.to_dividend_character(r)
+            for r in self.con.execute(
+                "SELECT * FROM instrument_dividend_character d"  # noqa: S608 -- fixed clauses only; values are bound
+                + where
+                + " ORDER BY d.instrument_id, d.effective_from, d.dividend_character_id",
+                params,
             )
         ]
 
@@ -2898,6 +2942,8 @@ class Repositories:
         "risk_free_assignment",
         # ADR 0053: which income is exempt from federal or state tax.
         "instrument_tax_character",
+        # ADR 0055: the share of an instrument's dividends taxed as qualified.
+        "instrument_dividend_character",
         "return_policy",
         "allocation_policy",
         "allocation_target",

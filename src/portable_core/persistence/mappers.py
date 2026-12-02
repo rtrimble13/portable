@@ -46,6 +46,7 @@ from portable_core.domain.models import (
     BondDetail,
     CashFlow,
     CorporateAction,
+    DividendCharacter,
     Instrument,
     InstrumentEquivalence,
     Lot,
@@ -164,6 +165,18 @@ def to_tax_rate_schedule(row: sqlite3.Row) -> TaxRateSchedule:
         qualified_dividend=to_optional_decimal(row["qualified_dividend"]),
         note=row["note"],
         corrects_rate_id=row["corrects_rate_id"],
+    )
+
+
+def to_dividend_character(row: sqlite3.Row) -> DividendCharacter:
+    return DividendCharacter(
+        dividend_character_id=int(row["dividend_character_id"]),
+        instrument_id=int(row["instrument_id"]),
+        effective_from=to_date(row["effective_from"]),
+        qualified_share=to_decimal(row["qualified_share"]),
+        source=str(row["source"]),
+        note=row["note"],
+        corrects_dividend_character_id=row["corrects_dividend_character_id"],
     )
 
 
