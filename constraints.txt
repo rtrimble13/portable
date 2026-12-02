@@ -1,7 +1,7 @@
 # Lockfile-style constraints. Regenerate with:
 #     pip install -r requirements-dev.txt && pip freeze > constraints.txt
 #
-# These are the versions CI resolves and the versions the owner's Windows
+# These are the versions CI resolves and the versions the owner's Linux
 # environment is expected to reproduce. Bump them deliberately, in their own
 # commit, with `make check` green.
 click==8.3.0

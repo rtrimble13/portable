@@ -135,8 +135,8 @@ def _open(
             con = sqlite3.connect(file_path, isolation_level=None)
         _configure(con, read_only=read_only)
     except sqlite3.DatabaseError as exc:
-        # Closed before raising: an open handle keeps the file locked on
-        # Windows. DatabaseError rather than only OperationalError, because a
+        # Closed before raising, so no handle outlives the error.
+        # DatabaseError rather than only OperationalError, because a
         # file that is not a database ("file is not a database") raises the
         # base class, and reached the user as an unexpected error.
         if con is not None:

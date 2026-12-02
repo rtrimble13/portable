@@ -1,15 +1,14 @@
-"""What `pt` writes does not depend on the console's code page.
+"""What `pt` writes does not depend on the locale's encoding.
 
-On Windows, once stdout is a pipe or a file -- a redirect, ``| jq``, an agent,
-this harness -- Python encodes it in the ANSI code page, cp1252 on a US
-install. ``PYTHONIOENCODING=cp1252`` gives a Linux run the same stdout, so CI
-on both platforms reproduces what the owner's console does.
+Once stdout is a pipe or a file -- a redirect, ``| jq``, an agent, this
+harness -- Python encodes it in the locale's encoding, which under
+``LANG=en_US.ISO-8859-1`` is Latin-1. ``PYTHONIOENCODING=latin-1`` gives a run
+that stdout.
 
-Before `portable_core.cli.streams`, a ``→`` or a ``Δ`` in the output raised
-``UnicodeEncodeError`` after the command had done its work, and a ``—`` came
-out as a different byte on Windows than everywhere else. The harness decodes
-stdout as strict UTF-8, so a cp1252 byte fails these tests as surely as the
-exception did.
+Before `portable_core.cli.streams`, a ``→``, a ``Δ`` or a ``—`` in the output
+raised ``UnicodeEncodeError`` after the command had done its work. The
+harness decodes stdout as strict UTF-8, so a Latin-1 byte fails these tests as
+surely as the exception did (invariant 6).
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ from tests.integration.conftest import (
 
 pytestmark = [pytest.mark.integration]
 
-CP1252 = {"PYTHONIOENCODING": "cp1252"}
+LATIN1 = {"PYTHONIOENCODING": "latin-1"}
 UTF8 = {"PYTHONIOENCODING": "utf-8"}
 
 
@@ -103,11 +102,11 @@ def _without_clock(json_text: str) -> str:
     return re.sub(r'"generated_at": "[^"]*"', '"generated_at": ""', json_text)
 
 
-def test_a_table_with_an_arrow_is_written_to_a_cp1252_console(
+def test_a_table_with_an_arrow_is_written_to_a_latin1_stdout(
     run_pt: CliRunner, held: Path
 ) -> None:
     """The reported crash: `pt ca convert`, whose table title is ``FUNDI → FUNDR``."""
-    converted = _convert(run_pt, held, fmt="table", env=CP1252).ok()
+    converted = _convert(run_pt, held, fmt="table", env=LATIN1).ok()
 
     assert "FUNDI → FUNDR in B, 2024-03-10" in converted.stdout
     # The write the crash used to hide happened, and the next command sees it.
@@ -122,25 +121,25 @@ def test_json_is_the_same_whatever_the_console_encoding(run_pt: CliRunner, held:
     A dry run, so the same conversion can be rendered twice from the same
     ledger (ADR 0026): its title carries ``→``.
     """
-    utf8, cp1252 = (
+    utf8, latin1 = (
         _convert(run_pt, held, fmt="json", env=env, dry_run=True).stdout
-        for env in (UTF8, CP1252)
+        for env in (UTF8, LATIN1)
     )
     assert "FUNDI → FUNDR" in utf8
-    assert _without_clock(cp1252) == _without_clock(utf8)
+    assert _without_clock(latin1) == _without_clock(utf8)
 
 
 def test_a_lot_reads_the_same_whatever_the_console_encoding(
     run_pt: CliRunner, held: Path
 ) -> None:
-    """`pt lot show`: ``Basis Δ`` and ``Qty Δ``, neither of which cp1252 has."""
+    """`pt lot show`: ``Basis Δ`` and ``Qty Δ``, neither of which Latin-1 has."""
     (lot,) = run_pt("--port", str(held), "lot", "list").data["rows"]
     for fmt in ("table", "json", "markdown", "csv"):
-        utf8, cp1252 = (
+        utf8, latin1 = (
             run_pt(
                 "--port", str(held), "lot", "show", str(lot["lot_id"]), fmt=fmt, extra_env=env
             ).stdout
-            for env in (UTF8, CP1252)
+            for env in (UTF8, LATIN1)
         )
         assert "Basis Δ" in utf8, fmt
-        assert _without_clock(cp1252) == _without_clock(utf8), fmt
+        assert _without_clock(latin1) == _without_clock(utf8), fmt

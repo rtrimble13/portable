@@ -15,8 +15,6 @@ BuildInfo build_info() {
     compiler << "Clang " << __clang_major__ << "." << __clang_minor__;
 #elif defined(__GNUC__)
     compiler << "GNU " << __GNUC__ << "." << __GNUC_MINOR__;
-#elif defined(_MSC_VER)
-    compiler << "MSVC " << _MSC_VER;
 #else
     compiler << "unknown";
 #endif

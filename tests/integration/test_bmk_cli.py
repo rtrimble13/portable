@@ -56,7 +56,6 @@ class Bmk:
             "PYTHONPATH": str(ROOT / "src"),
             "NO_COLOR": "1",
             "HOME": str(self.root),
-            "USERPROFILE": str(self.root),
             "PORTABLE_SOURCE": "file",
             "PORTABLE_PRICE_FILE": str(self.root / "px.csv"),
             "PORTABLE_ACTION_FILE": str(self.root / "ca.csv"),

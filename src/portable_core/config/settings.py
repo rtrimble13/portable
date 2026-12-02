@@ -40,15 +40,11 @@ PROJECT_CONFIG: Final = Path("portable.toml")
 def user_config_path() -> Path | None:
     """The user config file, or None when there is no home directory.
 
-    Resolved lazily, and this is not fussiness. ``Path.home()`` **raises** on
-    Windows when neither ``USERPROFILE`` nor ``HOMEDRIVE``/``HOMEPATH`` is set,
-    and calling it at module scope made ``import portable_core.config`` fail
-    outright in that environment -- taking the whole CLI with it, since
-    everything imports config eventually.
-
-    POSIX hides the bug: ``Path.home()`` there falls back to a ``pwd`` lookup
-    and succeeds. So this failed only on Windows, which is exactly the platform
-    the owner works on.
+    Resolved lazily, and this is not fussiness. ``Path.home()`` **raises**
+    when ``HOME`` is unset and the user has no ``pwd`` entry, as in a
+    container running under an arbitrary UID. Calling it at module scope made
+    ``import portable_core.config`` fail outright there -- taking the whole
+    CLI with it, since everything imports config eventually.
 
     A library must not fail to import because of its environment. No home
     directory simply means no user config, which is a perfectly ordinary state

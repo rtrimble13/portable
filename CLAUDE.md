@@ -314,9 +314,9 @@ answer — non-interactive operation is a requirement, not a nicety.
 when `--format json` is active. Never let a bare exception reach the user.
 
 **Output.** Full precision in `json` and `csv`; formatted in `table` and `markdown`.
-Every format is UTF-8 on every platform: a CLI's entry point calls
-`portable_core.cli.streams.configure_streams()` first, because Windows otherwise
-encodes a piped stdout in cp1252. `Decimal` serializes as a string in JSON, never as
+Every format is UTF-8 whatever the locale: a CLI's entry point calls
+`portable_core.cli.streams.configure_streams()` first, because a non-UTF-8 locale
+would otherwise encode a piped stdout in its own code page (invariant 6). `Decimal` serializes as a string in JSON, never as
 a float. Explicit `null` — never let blank and zero mean the same thing. Every
 performance report carries the disclaimer from `docs/gips-standard.md` §9.3; in
 `--format json` it is an envelope field, not a rendered string, so a consumer cannot
@@ -335,7 +335,7 @@ how we know the fast path is right.
 ## Running things
 
 ```bash
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows — creates the venv
+scripts/bootstrap.sh          # creates the venv
 make lint                     # ruff check + format --check + the no-float and
                               # GIPS-language lint rules
 make types                    # mypy
@@ -375,9 +375,8 @@ valued at, and stores a snapshot for every account and day, so `pert twr` runs o
 the committed file; `tests/integration/test_sample_returns.py` checks two of its
 returns against arithmetic done by hand from that CSV.
 
-The owner works on **Windows**. CI runs Linux only (ADR 0042), so nothing in CI catches
-a Windows break: do not introduce POSIX-only assumptions — paths, shell invocations,
-or line endings — and expect the owner's `make check` to be the only Windows run.
+`portable` runs on **Linux only** (ADR 0055), and so does CI. Nothing is written,
+tested or documented for Windows or macOS.
 
 **Before declaring any task done:** `make check` is green, and any new invariant has a
 test that fails without your change. A change to what ships carries its version and
@@ -452,7 +451,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0039 | Return of capital reduces basis in replay, entitled on the ex-date |
   | 0040 | Time-weighted return: daily sub-periods from stored snapshots, Modified Dietz across gaps |
   | 0041 | A bond is held at face, priced by its quote basis, and carries its accrued interest |
-  | 0042 | CI runs Linux only, for now |
+  | 0042 | CI runs Linux only, for now (superseded by 0055) |
   | 0043 | The pure-Python CI job skips the integration tests while nothing computes natively |
   | 0044 | A return over unpriced days is estimated only on request, marked, and never linked into the track record |
   | 0045 | Multi-period returns: one walk, rows that stand alone, and a record that breaks where nothing was held |
@@ -465,6 +464,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0052 | A one-page summary: returns beside the benchmark, risk, allocation, and the notes each figure already carries |
   | 0053 | After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it |
   | 0054 | Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one |
+  | 0055 | `portable` runs on Linux only: what existed only for Windows is removed, and what Linux needs too is kept |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager

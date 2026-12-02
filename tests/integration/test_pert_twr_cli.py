@@ -277,14 +277,14 @@ def test_the_output_validates_against_its_schema(
     assert all(entry["is_estimated"] is False for entry in payload["data"]["returns"])
 
 
-def test_the_report_is_utf8_whatever_the_code_page(
+def test_the_report_is_utf8_whatever_the_locale(
     run_pt: CliRunner, run_pert: CliRunner, invested: str
 ) -> None:
-    """The disclaimer's ``®`` is 0xAE in cp1252; decoded as UTF-8, that byte
+    """The disclaimer's ``®`` is 0xAE in Latin-1; decoded as UTF-8, that byte
     fails. `pert` sets its streams as `pt` does (portable_core.cli.streams)."""
     _value(run_pt, invested)
     table = run_pert("--port", invested, "twr", "--to", "2024-01-05", fmt="table",
-                     extra_env={"PYTHONIOENCODING": "cp1252"}).stdout  # fmt: skip
+                     extra_env={"PYTHONIOENCODING": "latin-1"}).stdout  # fmt: skip
     assert "GIPS®" in table
 
 

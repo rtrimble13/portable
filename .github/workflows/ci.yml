@@ -54,12 +54,7 @@ jobs:
 
   # ── The suite, across the supported Pythons ───────────────────────────────
   #
-  # Linux only for now (ADR 0042). Windows comes back by adding a runner to
-  # this job's matrix and to the cpp job's. If it does: ONE COMMAND PER `run:`.
-  # On Windows a step runs in PowerShell, which reports only the exit code of a
-  # script's *last* command -- a step of `coverage run -m pytest` then
-  # `coverage report` once went green with "4 failed" in its own summary.
-  # tests/unit/test_ci_workflow.py holds every Windows-capable job to this.
+  # Linux only (ADR 0055).
   test:
     name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }}
     runs-on: ubuntu-latest
@@ -153,8 +148,7 @@ jobs:
         run: pytest -q -n auto -m "not integration"
 
   # ── C++ ───────────────────────────────────────────────────────────────────
-  # Linux only for now (ADR 0042). MSVC's `/Zc:__cplusplus` (ADR 0008) is no
-  # longer exercised in CI.
+  # Linux only (ADR 0055): GCC.
   cpp:
     name: cpp
     runs-on: ubuntu-latest

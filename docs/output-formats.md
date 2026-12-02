@@ -353,14 +353,12 @@ improved. `pt introspect` publishes the full list.
 Same inputs, identical bytes. Keys are sorted; nothing depends on dict insertion
 order, the locale, or unordered iteration.
 
-**Every format is UTF-8, on every platform**, stdout and stderr both. Python
-would otherwise encode a redirected or piped stdout in the console's code page
--- cp1252 on a Western Windows install -- which crashed on a `→` and wrote a `—`
-as a different byte than Linux does. `pt` sets both streams to UTF-8 before it
-writes anything, whatever `PYTHONIOENCODING` says
-(`portable_core/cli/streams.py`). Line endings are the platform's. On Windows,
-read a saved file as UTF-8 (`Get-Content -Encoding utf8` in Windows PowerShell
-5.1, whose default is the ANSI code page).
+**Every format is UTF-8, whatever the locale**, stdout and stderr both. Python
+would otherwise encode a redirected or piped stdout in the locale's encoding.
+Under a Latin-1 locale that crashes on a `→` and writes a `—` as a different
+byte. `pt` sets both streams to UTF-8 before it writes anything, whatever
+`PYTHONIOENCODING` says (`portable_core/cli/streams.py`). Line endings are LF,
+except CSV rows, which end in CRLF as RFC 4180 specifies.
 
 `generated_at` is the one wall-clock value, and it is **excluded from the content
 hash** along with `portable_version` — neither is part of what the command

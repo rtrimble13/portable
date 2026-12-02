@@ -477,8 +477,8 @@ def _write_prices_csv(path: Path, rows: list[tuple[str, date, Decimal]]) -> None
     """The prices the sample holds, as a file `pt price load` reads.
 
     Written by the generator, never by hand, so that it cannot disagree with
-    the prices in `examples/sample.port`. LF line endings on every platform,
-    so that a build on Windows writes the same bytes.
+    the prices in `examples/sample.port`. LF line endings, written explicitly,
+    so the committed bytes are the bytes a build gives.
     """
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")

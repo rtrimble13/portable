@@ -38,14 +38,14 @@ Requires Python 3.11+. A C++ compiler and CMake are optional (see below).
 ```bash
 git clone https://github.com/rtrimble13/portable
 cd portable
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows
+scripts/bootstrap.sh
 ```
 
 That creates a virtualenv, installs the pinned dependencies, and installs
 `portable` editable. Then:
 
 ```bash
-source .venv/bin/activate     # or .venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pt --version
 ```
 

@@ -85,8 +85,7 @@ pt --version
 ```
 
 That is the whole upgrade for most releases. `make install` is in every
-release's notes, even one that changes only Python (`scripts/bootstrap.ps1`
-does the same on Windows). An editable install reads the Python from the
+release's notes, even one that changes only Python. An editable install reads the Python from the
 checkout, but two records of the version do not:
 - **pip's record**, which `pip show portable` reads;
 - **the native extension**, compiled with the number it was built with.

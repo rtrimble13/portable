@@ -18,6 +18,25 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-02
+
+### Changed
+
+- **`portable` runs on Linux only** ([ADR 0055](docs/adr/0055-linux-only.md),
+  superseding ADR 0042). What existed only for Windows is removed:
+  - `scripts/bootstrap.ps1` and the instructions that pointed to it;
+  - the `Makefile`'s Windows branch;
+  - the MSVC flags in `cpp/`;
+  - `tests/unit/test_ci_workflow.py`;
+  - the test harness's `.cmd` shim and `USERPROFILE` entries;
+  - `.ps1` and `.bat` from the GIPS-language lint's file list;
+  - the Windows notes in the docs.
+
+  What Linux needs too stays: UTF-8 output whatever the locale (its tests now
+  use a Latin-1 stdout), a missing home directory meaning no user config,
+  batched `duk` calls, and LF line endings. The package declares
+  `Operating System :: POSIX :: Linux`. No command's output changes.
+
 ## [0.10.1] - 2026-12-02
 
 ### Fixed

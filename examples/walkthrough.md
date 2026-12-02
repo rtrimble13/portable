@@ -14,8 +14,8 @@ warehouse, a network connection, or a compiler.
 ```bash
 git clone https://github.com/rtrimble13/portable
 cd portable
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows
-source .venv/bin/activate     # or .venv\Scripts\Activate.ps1
+scripts/bootstrap.sh
+source .venv/bin/activate
 pt --version
 ```
 
@@ -47,7 +47,7 @@ From here on, every command needs to know which file. Rather than typing
 `--port demo.port` fifty times:
 
 ```bash
-export PORTABLE_PORT=demo.port          # PowerShell: $env:PORTABLE_PORT="demo.port"
+export PORTABLE_PORT=demo.port
 ```
 
 ---

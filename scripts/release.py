@@ -2,8 +2,7 @@
 """Set the version a pull request releases, and tell the release workflow what to publish.
 
 Every version that reaches main is a release (ADR 0049): merging the pull request
-publishes it. This is rtrimble13/fafnir's ``scripts/release.sh``, in Python so it
-runs the same on the owner's Windows machine as on CI's Linux.
+publishes it. This is rtrimble13/fafnir's ``scripts/release.sh``, in Python.
 
 Usage:
   scripts/release.py                    this checkout's version, main's, the last

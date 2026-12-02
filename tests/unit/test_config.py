@@ -230,15 +230,11 @@ def test_the_config_module_imports_without_a_home_directory(
 ) -> None:
     """A library must not fail to import because of its environment.
 
-    `Path.home()` **raises** on Windows when neither USERPROFILE nor
-    HOMEDRIVE/HOMEPATH is set. Resolving the user config path at module scope
-    therefore made `import portable_core.config` fail outright there -- and,
-    since everything imports config eventually, took the whole CLI with it.
-
-    POSIX hid it: `Path.home()` there falls back to a `pwd` lookup and
-    succeeds. So this passed on Linux and failed only on Windows, which is the
-    platform the owner works on. The monkeypatch reproduces the Windows
-    behaviour on any platform.
+    `Path.home()` **raises** when HOME is unset and the user has no `pwd`
+    entry, as in a container under an arbitrary UID. Resolving the user config
+    path at module scope therefore made `import portable_core.config` fail
+    outright there -- and, since everything imports config eventually, took
+    the whole CLI with it. The monkeypatch reproduces that environment.
     """
     from portable_core.config.settings import user_config_path
 

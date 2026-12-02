@@ -102,7 +102,7 @@ def test_what_an_install_runs_ships(path: str) -> None:
         "scripts/check_version.py",
         "scripts/release.py",
         "scripts/build_sample_portfolio.py",
-        "scripts/bootstrap.ps1",
+        "scripts/bootstrap.sh",
         "src/portable_core/__pycache__/x.cpython-313.pyc",
         "srcfoo/x.py",
     ],

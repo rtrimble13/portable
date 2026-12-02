@@ -115,8 +115,6 @@ _SUFFIXES: frozenset[str] = frozenset(
         ".j2",
         ".jinja",
         ".sh",
-        ".ps1",
-        ".bat",
         ".cpp",
         ".hpp",
         ".h",

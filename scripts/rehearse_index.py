@@ -135,7 +135,6 @@ class Bmk:
             "PORTABLE_SOURCE": "fafnir",
             "PORTABLE_BMK": str(index),
             "HOME": str(self.work),
-            "USERPROFILE": str(self.work),
         }
         done = subprocess.run(
             [sys.executable, "-m", "portable_bmk", "--format", "json", *args],

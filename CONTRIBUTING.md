@@ -30,7 +30,7 @@ mechanics.
 ## Setup
 
 ```bash
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows
+scripts/bootstrap.sh
 source .venv/bin/activate
 pre-commit install
 ```

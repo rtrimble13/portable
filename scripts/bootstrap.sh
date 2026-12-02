@@ -3,8 +3,7 @@
 #
 #   scripts/bootstrap.sh [--no-native]
 #
-# Idempotent: safe to re-run. The Windows equivalent is scripts/bootstrap.ps1
-# and the two must stay in step -- the owner works on Windows and CI runs both.
+# Idempotent: safe to re-run. Linux only (ADR 0055).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

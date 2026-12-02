@@ -132,7 +132,6 @@ def test_a_global_flag_means_the_same_in_either_position(
     sample = tmp_path / "sample.port"
     shutil.copyfile(SAMPLE, sample)
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.delenv("PORTABLE_PORT", raising=False)
     given = [flag, VALUES[flag]] if flag in VALUES else [flag]
     # --as-of is always given, so that pert's period ends where the sample is
@@ -159,7 +158,6 @@ def _run_module(
         "PYTHONPATH": str(ROOT / "src"),
         "NO_COLOR": "1",
         "HOME": str(tmp_path),
-        "USERPROFILE": str(tmp_path),
     }
     env.pop("PORTABLE_PORT", None)
     return subprocess.run(
