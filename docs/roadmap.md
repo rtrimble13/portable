@@ -287,6 +287,9 @@ reimplementation.**
 1. Vendor `portopt` and expose it through its existing pybind11 bindings;
    reconcile the CMake dependency sets.
 2. `.port` → optimizer input: expected returns, covariance, current weights.
+   The covariance of the securities held is meant to come from fafnir's
+   factor model (factor covariance, exposures and specific risk), read
+   through `duk`; see [the dependency below](#depends-on-fafnirs-factor-platform).
 3. Optimizer output → proposed trades, as a `pt`-consumable file, closing the
    round trip.
 4. **Tax-aware optimization** — penalise realizing short-term gains, respect
@@ -311,6 +314,10 @@ analytics.
 
 Option risk is the likeliest candidate for the first real C++ hot path.
 
+Factor exposures of the portfolio, and risk split into factor and specific
+parts, read fafnir's factor data and estimate nothing here; see
+[the dependency below](#depends-on-fafnirs-factor-platform).
+
 ---
 
 ## v1.0 and cross-cutting
@@ -325,6 +332,36 @@ Option risk is the likeliest candidate for the first real C++ hot path.
 | Transaction cost analysis using fafnir intraday data | P2 |
 | Brinson-Fachler attribution — outside GIPS entirely; cite the practitioner literature and an ADR | P2 |
 | Position- and security-level analysis — contribution, turnover, win rate | P2 |
+| Factor-based performance attribution — return split into factor contributions and specific return, from fafnir's factor data. Outside GIPS entirely, supplemental, and beside Brinson-Fachler. [Depends on fafnir's factor platform](#depends-on-fafnirs-factor-platform) | P2 |
+
+### Depends on fafnir's factor platform
+
+fafnir is gaining a factor database: a Barra-style equity model estimated
+daily from 1999 by a separate tool, `fu`, and served by `duk factor …`. Its
+master roadmap is in fafnir:
+[operation-fafnir-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-master-roadmap.md).
+[ADR 0055](adr/0055-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md)
+decides how `portable` uses it: factor data is read through `duk` in
+`providers/fafnir.py`, as decimal text, joined on fafnir's `security_id`.
+No factor model and no factor mathematics live here.
+
+Three items wait on it. None is part of that project, which adds no code
+here, and none starts before its factor read API is released (its milestone
+M7) and its full history is loaded and reviewed (M9).
+
+| Item | Where | Needs from fafnir |
+|---|---|---|
+| Covariance of the securities held | v0.3, `po`, item 2 | `duk factor covariance`, `exposures`, `specific` |
+| Portfolio factor exposures; risk split into factor and specific parts | v0.4, `risky` | the same three reads |
+| Factor-based performance attribution | v1.0, `pert`, P2 | `duk factor exposures`, `returns`, `specific` |
+
+Before any of them is built, an ADR answers the questions ADR 0055 lists:
+how a float-estimated figure is shown in a `Decimal` report, whether the
+attribution arithmetic is `fu`'s or done here, the residual between the
+factor model's return and `pert`'s, a typed link to fafnir's `security_id`
+(a migration), and where the output sits beside the performance reports.
+The first model covers common stocks only, so funds and ETFs have no
+exposures and a report must say what share of the portfolio that is.
 
 ---
 
