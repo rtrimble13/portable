@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections.abc import Sequence, Set
 from typing import Any
 
-__all__ = ["normalise_argv", "options_declared_by"]
+__all__ = ["normalise_argv", "options_declared_by", "switches_declared_by"]
 
 
 def normalise_argv(
@@ -57,6 +57,10 @@ def normalise_argv(
        also declares is left with it: ``pt price set X --source "statement"``
        is the price's source, not the market-data source. Moved, it was
        silently read as the global flag, and the price recorded as "manual".
+    5. **After a subcommand's own on/off flag, a global flag still moves.**
+       Where *command* is given, rule 3 does not apply to a flag that takes no
+       value: ``pt benchmark assign ... --corrects --yes`` is two flags, and
+       ``--yes`` cannot be ``--corrects``'s value.
     """
     if not argv:
         return argv
@@ -83,14 +87,17 @@ def normalise_argv(
             index += 1
             continue
 
-        owned = (
-            options_declared_by(command, _subcommand_words(leading, rest))
-            if command is not None
-            else frozenset()
-        )
+        words = _subcommand_words(leading, rest)
+        owned = options_declared_by(command, words) if command is not None else frozenset()
+        switches = switches_declared_by(command, words) if command is not None else frozenset()
         movable = (arg in flags or arg in value_flags) and arg not in owned
+        # Rule 3, narrowed by rule 5: an on/off flag of the subcommand takes no
+        # value, so what follows it is never its value.
         preceded_by_unknown_option = (
-            previous.startswith("-") and previous not in flags and previous not in value_flags
+            previous.startswith("-")
+            and previous not in flags
+            and previous not in value_flags
+            and previous not in switches
         )
 
         if movable and not preceded_by_unknown_option:
@@ -113,15 +120,14 @@ def _subcommand_words(leading: Sequence[str], rest: Sequence[str]) -> list[str]:
     return [*leading[start:], *rest]
 
 
-def options_declared_by(command: Any, words: Sequence[str]) -> frozenset[str]:
-    """The options the subcommand *words* name declares itself, under the root *command*.
+def _resolve(command: Any, words: Sequence[str]) -> Any | None:
+    """The subcommand *words* name under the root *command*, or None for the root itself.
 
     *command* is a click command tree, as ``typer.main.get_command`` gives it.
     Read by attribute, not by class: Typer vendors its own click. *words* run
     from the subcommand on; each word that names a subcommand of the group
     reached so far descends into it, and the first that does not ends the
-    walk. A word that is an option ends it too. Nothing is declared by the
-    root group itself here: its options are the global flags.
+    walk. A word that is an option ends it too.
     """
     current = command
     walked = False
@@ -134,12 +140,36 @@ def options_declared_by(command: Any, words: Sequence[str]) -> frozenset[str]:
             break
         current = found
         walked = True
-    if not walked:
+    return current if walked else None
+
+
+def options_declared_by(command: Any, words: Sequence[str]) -> frozenset[str]:
+    """The options the subcommand *words* name declares itself (rule 4).
+
+    Nothing is declared by the root group itself here: its options are the
+    global flags.
+    """
+    found = _resolve(command, words)
+    if found is None:
         return frozenset()
     return frozenset(
         str(opt)
-        for param in current.params
+        for param in found.params
         if param.param_type_name == "option"
+        for opt in (*param.opts, *param.secondary_opts)
+    )
+
+
+def switches_declared_by(command: Any, words: Sequence[str]) -> frozenset[str]:
+    """Those of the subcommand's own options that take no value: on/off flags (rule 5)."""
+    found = _resolve(command, words)
+    if found is None:
+        return frozenset()
+    return frozenset(
+        str(opt)
+        for param in found.params
+        if param.param_type_name == "option"
+        and (getattr(param, "is_flag", False) or getattr(param, "count", False))
         for opt in (*param.opts, *param.secondary_opts)
     )
 
