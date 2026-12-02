@@ -81,6 +81,7 @@ __all__ = [
     "risk_free_history",
     "risk_free_return",
     "risk_report",
+    "too_few_months",
     "tracking_error",
 ]
 
@@ -662,7 +663,7 @@ def risk_report(
         )
     except ValueError:
         # The last month end before --as-of is before anything was held.
-        raise _too_few_error(
+        raise too_few_months(
             f"nothing was held at the close of {through.isoformat()}, the last month "
             f"end on or before {as_of.isoformat()}",
             as_of=as_of.isoformat(),
@@ -848,7 +849,7 @@ class _Context:
             last = min(last, record.termination)
         refused = [month for month in current if month.result is None]
         if refused:
-            why = refused[0].refusal or _too_few_error(
+            why = refused[0].refusal or too_few_months(
                 f"{refused[0].first:%B %Y} has no return: {refused[0].why_not}"
             )
             return SinceInception(record.inception, last, False, None, why, None, why)
@@ -1080,7 +1081,7 @@ class _Context:
             why = f"{breaking.first:%B %Y} does not count: {breaking.why_not}"
         else:
             why = f"the months begin in {window[0].first:%B %Y}"
-        return _too_few_error(
+        return too_few_months(
             f"{counted} consecutive month(s) to {end.isoformat()} count, not {MONTHS}: {why}",
             as_of=end.isoformat(),
             counted=counted,
@@ -1111,7 +1112,8 @@ class _Context:
         )
 
 
-def _too_few_error(message: str, **context: object) -> ValidationError:
+def too_few_months(message: str, **context: object) -> ValidationError:
+    """PT-E-RISK-TOO-FEW-MONTHS: fewer than 36 counted months, and why."""
     return ValidationError(
         message,
         code=E_RISK_TOO_FEW_MONTHS,

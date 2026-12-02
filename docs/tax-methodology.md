@@ -508,6 +508,11 @@ deductible. Not modelled, and listed on the report:
 - foreign tax credits;
 - the capital-loss limitation.
 
+At each fiscal year end the report also gives the three-year standard
+deviation of the after-tax monthly returns (USIPC A.4.h). It sits beside the
+same months before tax and the benchmark's, over the 36 months `pert risk`
+counts. A month whose taxes cannot be stated ends the run.
+
 **After-tax performance is outside the GIPS standards entirely.** It was removed
 at the *2010* edition — not 2020 — and transferred to the US country sponsor,
 because tax rules are jurisdiction-specific. The governing reference is the

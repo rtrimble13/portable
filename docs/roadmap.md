@@ -261,8 +261,10 @@ Then:
 
     Beside it at each year end: the unrealized-gain share, the tax rate on
     ordinary income, and the harvesting benefit. The summary carries it too.
-    *Still to come*: mark-to-liquidation (phase 2) and the after-tax
-    three-year standard deviation (phase 3).
+    *Phase 3 done*: the after-tax three-year standard deviation at each
+    fiscal year end (USIPC A.4.h). It sits beside the before-tax figure and
+    the benchmark's, over `pert risk`'s 36 months. *Still to come*:
+    mark-to-liquidation (phase 2).
 
 This order follows the project review of 2026-11-12: what drives a decision
 comes before what describes a result. Brinson-Fachler attribution and
