@@ -257,7 +257,10 @@ Then:
     `pert after-tax`, the pre-liquidation return over every period, with
     each tax counted on the day of its event:
     - gains at `pt tax`'s estimate, losses credited in full;
-    - dividends on the ex-date;
+    - dividends on the ex-date, by their row's character or the share
+      declared qualified with `pt instrument dividend-character` (schema 17,
+      [ADR 0055](adr/0055-dividend-character.md)), so an imported ledger
+      can be measured;
     - bond interest as it accrues, less the exemption declared with
       `pt instrument tax-character` (schema 16).
 

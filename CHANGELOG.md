@@ -18,6 +18,57 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02
+
+### Added
+
+- **A dividend's character is declared per instrument, from a date**
+  ([ADR 0055](docs/adr/0055-dividend-character.md)). A broker's activity
+  export does not say whether a dividend is qualified, so an imported
+  dividend did not either, and `pert after-tax` refused every period of an
+  imported ledger (`PT-E-AFTER-TAX-DIVIDEND-UNDECLARED`). The ledger is
+  append-only, so giving each row a character meant reversing and entering
+  it again. The 1099-DIV reports the character per payer and year, and it is
+  now declared that way:
+  - `pt instrument dividend-character set SYMBOL --qualified-share SHARE
+    --effective-from DATE --reference TEXT [--corrects]`, and `show`.
+  - A share from 0 to 1, because a fund's dividends are often partly
+    qualified. A share between 0 and 1 taxes each dividend in two parts, the
+    qualified part rounded to the cent.
+  - A ledger row that states its own character keeps it. The declaration
+    covers cash and reinvested dividends from their ex-date. A fund's
+    capital-gain distributions keep their own term.
+  - With neither, the refusal stands, and it now names the command.
+  - The after-tax notes name every payer taxed by a declaration, with its
+    source, so a character the owner decided is not read as one the
+    1099-DIV stated.
+
+### Changed
+
+- **Schema 17** (migration `0017_instrument_dividend_character`): one new
+  table, `instrument_dividend_character`, effective-dated, never edited, and
+  corrected on its own date (ADR 0025). Additive, so no rebuild. `pt
+  migrate` takes a backup first.
+
+### Fixed
+
+- **A subcommand's own option is no longer taken for a global flag of the
+  same name.** `pt`, `pert` and `bmk` move global flags written after the
+  subcommand to before it. That included `--source`, which `pt price set`,
+  `bmk schedule set` and `bmk event add` also declare for themselves:
+  - `pt price set X --source "statement"` recorded the price's source as
+    "manual", silently, and read "statement" as the market-data source.
+  - `bmk schedule set` and `bmk event add` refused to run: their required
+    `--source` was missing.
+
+  A flag the invoked subcommand declares now stays with it. Those three are
+  the only subcommands affected. The owner's file holds no hand-set price,
+  so no stored source was wrong.
+- **`pt benchmark show` no longer says "No benchmark has been assigned"
+  beside a benchmark that is.** Once one is assigned, the default's line
+  says that only the days before the first assignment are set beside
+  Cash (0%), as `pert`'s reports already did.
+
 ## [0.10.1] - 2026-12-02
 
 ### Fixed
