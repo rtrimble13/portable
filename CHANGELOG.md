@@ -18,6 +18,8 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-02
+
 ### Fixed
 
 - **`pt --dry-run migrate` no longer crashes on a file older than schema 12.**
