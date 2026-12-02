@@ -126,9 +126,10 @@ every instrument ever held, for every account-day since inception. Nothing below
 computes a return until that history is priced and reconciled. The owner has
 decided the source (fafnir through `duk`, files for the rest, ADR 0032) and,
 for now, the benchmark (cash at 0%, ADR 0030). The warehouse exists, and `duk`
-reaches it from the owner's machine over an SSH tunnel. What it carries for the
-mutual funds and delisted symbols held is answered on the real portfolio, in
-issue 58.
+reaches it from the owner's machine over an SSH tunnel. Issue 58 answered what
+it carries on the real portfolio: most of the funds held, not all, and its fund
+NAVs can lag its equities; the rest are priced from files
+([docs/reconciliation-rehearsal.md](reconciliation-rehearsal.md#the-real-run-issue-58-closed-2026-12-02)).
 
 Then:
 
@@ -141,15 +142,16 @@ Then:
    required *outcome* and never name a method: cite the archived 2011 Guidance
    Statement on Calculation Methodology for the formula, not a provision number.
 2. **Reconcile `pert twr` to the custodian's reported performance**, on the
-   real portfolio (issue 58, P0). Positions, cash and realized gains tie to the
-   custodian; returns do not yet, and everything below is built on them.
-   *Rehearsed* on samples of real securities priced from fafnir
-   ([docs/reconciliation-rehearsal.md](reconciliation-rehearsal.md)):
+   real portfolio (issue 58, P0) — *done* 2026-12-02. Net-of-fees TWR per
+   account and calendar year, 2022 (from funding) to 2025, against the
+   custodian's: 6 of 12 account-years within ±1 bp, all within ±8 bp, and the
+   residuals accepted by the owner. Net of fees is the custodian's basis.
+   First *rehearsed* on samples of real securities priced from fafnir:
    - 152 period returns matched references computed outside `portable` to
      0.0004 bp, through splits, monthly income, a mutual fund, flows and a fee;
    - a deliberately broken flow timing fails the rehearsal.
 
-   The real run still needs the owner's file and statements.
+   Both are in [docs/reconciliation-rehearsal.md](reconciliation-rehearsal.md).
 3. **The sample must produce a return** (issue 59) — *done*. The generator
    prices every instrument at each month end, at every external flow and the
    day before it, and either side of each corporate action, writes those
@@ -163,8 +165,8 @@ Then:
    on the days the measured path refuses and the bridge needs, marked
    `ESTIMATED` on every return and never linked into the track record. A
    judged estimate (`pt price set --estimate`) already counts, as
-   `PORT-GIPS-A09` allows; a carried price is not one. It does not shorten
-   issue 58, which remains the only route to a measured track record.
+   `PORT-GIPS-A09` allows; a carried price is not one. It did not shorten
+   issue 58, which measured the track record (item 2).
 5. **Multi-period reporting** (issue 5) — MTD, QTD, YTD, 1/3/5/10-year,
    since-inception, calendar-year table. Sub-one-year returns are never
    annualized — a requirement, not a convention (`PORT-GIPS-B07`). *Done*:

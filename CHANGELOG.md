@@ -18,6 +18,27 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+### Fixed
+
+- **`pt --dry-run migrate` no longer crashes on a file older than schema 12.**
+  The dry run counted the sales that designate lots by id by reading the
+  ledger through the current mapper before anything had migrated, and that
+  mapper names `accrued_interest`, which schema 12 adds. On the owner's
+  schema-9 file it stopped with `IndexError: No item with that key`. It now
+  migrates an in-memory copy and reads that (`migrations.rehearsed`), so the
+  file is still untouched (ADR 0026 §4) and the count no longer depends on
+  which columns a later migration adds. The real migration was never
+  affected: it reads the ledger after migrating.
+
+### Documentation
+
+- **Issue 58 is closed: `pert twr` reconciles to the custodian on the
+  owner's portfolio.** Net-of-fees TWR per account and calendar year, from
+  funding in 2022 to 2025: 6 of 12 account-years within ±1 bp of the
+  custodian's reported return, all within ±8 bp, the residuals accepted by
+  the owner. `docs/reconciliation-rehearsal.md` records the run without
+  returns, amounts or holdings; `docs/roadmap.md` marks it done.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

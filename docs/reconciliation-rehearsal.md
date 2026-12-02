@@ -5,7 +5,8 @@ owner's portfolio. That is the control that matters, and it needs the owner's
 file and statements. This rehearses the same comparison on sample portfolios
 of real securities, where the right answer can be worked out from outside
 `portable`. It checks that the engine is right in general, not that it fits
-one portfolio.
+one portfolio. The real run closed issue 58 on 2026-12-02; its result is
+[the last section](#the-real-run-issue-58-closed-2026-12-02).
 
 `scripts/rehearse_reconciliation.py` runs it. It needs `duk` reaching the
 fafnir warehouse, so CI cannot run it.
@@ -203,14 +204,14 @@ the distributions since it, a one-line change to `estimates._lowering`.
   both. The rehearsal tests `portable`'s mechanics, not the data.
 - **The owner's own file.** It cannot test the import mapping, the
   custodian's fee basis, flow timing and method, or instruments fafnir does
-  not carry. Issue 58 tests those, which is why it stays open.
+  not carry. Issue 58 tested those on the real file (the last section).
 
 ## Learned for issue 58 and for benchmarks
 
 - **fafnir carries mutual funds.** VFIAX and VTSAX have daily NAVs, and
   VFIAX's dividends are in `duk ca`. This is a general answer to part of ADR
-  0020's open question. Whether it carries the owner's own funds and
-  delisted symbols is still issue 58's to find out.
+  0020's open question. On the owner's file it carried most of the funds
+  held, but not all of them (the last section).
 - **fafnir's prices are unadjusted and its dividends as paid.** NVDA's closes
   drop tenfold on 2024-06-10, and its dividends read 0.16, then 0.04, then
   0.01 across the two splits. So `pt`'s unadjusted accounting gets exactly
@@ -223,3 +224,62 @@ the distributions since it, a one-line change to `estimates._lowering`.
   (issue 6) considers an ETF's adjusted series as a total-return benchmark,
   this is the convention it would inherit. ADR 0006 has fafnir declare no
   benchmark capability, and that stands until such an ADR says otherwise.
+
+## The real run (issue 58, closed 2026-12-02)
+
+The owner's three accounts at one custodian, from funding in May 2022 to
+2026-11-30, against the custodian's reported performance for each account
+and calendar year. This section gives no returns, amounts or holdings: only
+how far `pert` was from the custodian. The custodian's figures and the
+comparison are kept with the owner's file, outside the repository.
+
+**What was compared.** `pert periods` per account, at every basis, beside
+the custodian's annual return per account. The 2022 row is the partial
+year from funding; the custodian's year-to-date figure was taken on a later
+day than the ledger reaches, so it was not compared to the basis point.
+
+**It reconciled.**
+- **Net of fees is the basis the custodian reports.** Gross of fees is about
+  100 bp away from it in every full year, and about 55 bp in the partial one.
+- **12 account-years: 6 within ±1 bp, all within ±8 bp.** The custodian
+  rounds to the basis point. The largest residuals are 7.8 bp and 5.7 bp; the
+  rest are 4.9 bp or less. The owner accepted them.
+- **The residuals have no single cause found.** Two were ruled out. The
+  2022 start date: starting from funding is nearest for every account, and
+  starting at the first month end moves two accounts by more than 100 bp.
+  Ex-date timing: the custodian dates each distribution's ex-date, pay date
+  and posting the same day, and the import records them so. Placing the
+  residuals by month needs the custodian's monthly returns. Candidates are
+  method (daily valuation here; the custodian's is not published), the
+  owner-approved price fills (interpolated ETF prices in 2022–2023, prices
+  carried over missing export days), and month-end income the statements
+  credit a business day late.
+- **The reference can be wrong too.** Two accounts' figures for one year
+  first differed by +89 bp and −86 bp. Swapped, they were within 3 bp. The
+  owner had transposed them in transcription. Every account ties to its own
+  statement each month, so the ledger could not have swapped them. Equal and
+  opposite residuals in two accounts point at the reference.
+
+**Before it could be measured.** These are what the real file needed that
+the samples did not.
+- Every snapshot written before the ex-date accrual and the two flow levels
+  (ADR 0040's prerequisites) had to be valued again: `pt validate` names
+  each one, and `pt value` over the whole history clears them.
+- A file written at schema 9 migrates to the current schema. Two sales whose
+  lot designations were older than schema 10 waited for the owner (ADR 0036).
+- Every month-end statement since funding is recorded as a checkpoint, and
+  `pt price check` ties every line, with the owner's acceptances.
+
+**What it found about the data.**
+- **fafnir carries most of the funds held, but not all.** Four have no
+  prices there and are priced from the owner's daily NAV files. fafnir's
+  mutual fund NAVs can also lag its equities by weeks. A month-end gap is
+  filled from the statement's printed price, and the days between are
+  bridged by Modified Dietz inside the month (ADR 0040).
+- **The custodian renames accounts between exports.** `[account_aliases]`
+  absorbs it, and ADR 0033 keeps every committed row recognised.
+- **Without a lot report, FIFO matched the custodian.** One month's sales
+  carried no lot report; every lot FIFO relieved tied to the statement's
+  basis, term and gain to the cent. That is evidence for that month, not a
+  rule: an update with sales still asks for the lot report.
+

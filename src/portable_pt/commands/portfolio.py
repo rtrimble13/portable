@@ -313,10 +313,14 @@ def migrate(
         }
         if options.dry_run:
             # A migration writes a file, so its dry run reports rather than
-            # rehearses (ADR 0026 §4). Recovery needs the migrated schema.
-            data["old_designations"] = len(
-                designations.old_designations(repos.transactions.in_ledger_order())
-            )
+            # rehearses on it (ADR 0026 §4). Recovery needs the migrated
+            # schema, so the ledger is read from a migrated copy in memory.
+            with M.rehearsed(repos.con, clock=repos.clock) as copy:
+                data["old_designations"] = len(
+                    designations.old_designations(
+                        Repositories(copy, clock=repos.clock).transactions.in_ledger_order()
+                    )
+                )
             return dry_run_note(CommandResult(command="migrate", data=data))
 
         # ADR 0036. Record what each designation by lot id meant, then rebuild:

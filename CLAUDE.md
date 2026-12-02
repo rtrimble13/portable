@@ -493,7 +493,9 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
 - `docs/reconciliation-rehearsal.md` — issue 58's comparison rehearsed on
   sample portfolios of real securities priced from fafnir, against references
   computed outside `portable`, and the estimate tier on prices withheld
-  from them: what was built, what it found, and what it cannot test
+  from them: what was built, what it found, and what it cannot test. Its
+  last section is the real run that closed issue 58: how far `pert` was from
+  the custodian, with no returns, amounts or holdings
 - `docs/roadmap.md` — what is coming and in which milestone
 - `docs/releasing.md` — how a version is chosen and published (every merge that
   ships is a release), and what to run after a `git pull`

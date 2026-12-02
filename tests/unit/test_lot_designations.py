@@ -7,12 +7,14 @@ loss into a 500.00 gain, and a reversal of an unrelated buy that tripled it.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from portable_core.domain.enums import (
     AccountType,
@@ -46,6 +48,7 @@ from portable_core.services.lots import (
 )
 from portable_core.services.replay import ReplayEngine
 from portable_core.services.trading import TradeIntent, TradingService
+from portable_pt.app import app
 
 pytestmark = pytest.mark.unit
 
@@ -415,30 +418,35 @@ def test_a_pending_row_must_say_why_and_a_decided_one_who(repos: Repositories) -
 # ── the migration ────────────────────────────────────────────────────────────
 
 
+def _schema_9_file(path: Path) -> tuple[sqlite3.Connection, Repositories, Book, int, int]:
+    """A file written before schema 10: two buys and a sale designating lot id 2."""
+    con = open_portfolio(path, must_exist=False)
+    for migration in M.available_migrations():
+        if migration.version <= 9:
+            M._apply(con, migration)
+    assert M.schema_version(con) == 9
+    repos = Repositories(con)
+    with transaction(con):
+        for key, value in {
+            "portfolio_name": "old",
+            "inception_date": "2024-01-02",
+            "base_currency": "USD",
+            "fiscal_year_end": "12-31",
+            "schema_version": "9",
+        }.items():
+            repos.meta.set(key, value)
+        book = Book(repos)
+        book.buy(JAN_10, "100.00")
+        intended = book.buy(JAN_20, "200.00")
+        sale = book.old_sale(FEB_01, "2:10")
+    return con, repos, book, intended, sale
+
+
 def test_a_schema_9_file_keeps_what_its_designations_meant(tmp_path: Path) -> None:
     """The owner's path: a file written before schema 10, migrated and recovered."""
     path = tmp_path / "old.port"
-    con = open_portfolio(path, must_exist=False)
+    con, repos, book, intended, sale = _schema_9_file(path)
     try:
-        for migration in M.available_migrations():
-            if migration.version <= 9:
-                M._apply(con, migration)
-        assert M.schema_version(con) == 9
-        repos = Repositories(con)
-        with transaction(con):
-            for key, value in {
-                "portfolio_name": "old",
-                "inception_date": "2024-01-02",
-                "base_currency": "USD",
-                "fiscal_year_end": "12-31",
-                "schema_version": "9",
-            }.items():
-                repos.meta.set(key, value)
-            book = Book(repos)
-            book.buy(JAN_10, "100.00")
-            intended = book.buy(JAN_20, "200.00")
-            sale = book.old_sale(FEB_01, "2:10")
-
         M.migrate(con, path, backup=False)
         assert M.schema_version(con) == M.CURRENT_SCHEMA_VERSION
         with transaction(con):
@@ -451,3 +459,31 @@ def test_a_schema_9_file_keeps_what_its_designations_meant(tmp_path: Path) -> No
         assert book.gain(sale) == D("-500.00")
     finally:
         con.close()
+
+
+def test_a_dry_run_migration_of_a_schema_9_file_counts_its_designations(
+    tmp_path: Path,
+) -> None:
+    """`pt --dry-run migrate` reads the ledger only once it is migrated, on a copy.
+
+    It read a schema-9 ledger through the current mapper, which names columns
+    later migrations add, and crashed with "No item with that key" on the
+    owner's file. The file itself is left exactly as it was.
+    """
+    path = tmp_path / "old.port"
+    con, *_ = _schema_9_file(path)
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    con.close()
+    before = path.read_bytes()
+
+    result = CliRunner().invoke(
+        app, ["--format", "json", "--port", str(path), "--dry-run", "migrate"]
+    )
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)["data"]
+    assert (data["from_version"], data["to_version"]) == (9, M.CURRENT_SCHEMA_VERSION)
+    assert data["old_designations"] == 1
+    assert data["backup"] is None
+    assert path.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["old.port"]

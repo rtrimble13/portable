@@ -24,7 +24,8 @@ import hashlib
 import re
 import shutil
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -549,6 +550,32 @@ def backup_path(path: Path) -> Path:
     """
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return path.with_name(f"{path.name}.{stamp}.backup")
+
+
+@contextmanager
+def rehearsed(
+    con: sqlite3.Connection, *, clock: Clock = SYSTEM_CLOCK
+) -> Iterator[sqlite3.Connection]:
+    """An in-memory copy of *con*'s database, migrated to the current schema.
+
+    What a dry run of `pt migrate` reads, so that it can read the ledger as it
+    will be after migrating without writing the file (ADR 0026 §4). The file's
+    own schema can be older than the columns this build reads, so reading it
+    in place fails. The copy is discarded on exit.
+    """
+    check_openable(con, allow_older=True)
+    copy = sqlite3.connect(":memory:")
+    try:
+        con.backup(copy)
+        copy.row_factory = con.row_factory
+        copy.execute("PRAGMA foreign_keys = ON")
+        before = schema_version(copy)
+        for migration in available_migrations():
+            if migration.version > before:
+                _apply(copy, migration, clock)
+        yield copy
+    finally:
+        copy.close()
 
 
 def migrate(
