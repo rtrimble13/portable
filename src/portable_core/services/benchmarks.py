@@ -106,6 +106,16 @@ _DEFAULT_REASON: Final = (
 )
 
 
+def _default_disclosure(first_assigned: date | None) -> str:
+    """What the default says: that nothing is assigned, or only before the first assignment."""
+    if first_assigned is None:
+        return _DEFAULT_REASON
+    return (
+        f"Before {first_assigned.isoformat()}, no benchmark was assigned, and those days "
+        "are set beside Cash (0%), a return of exactly zero, not a market's (ADR 0030)."
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Assignment:
     """One benchmark, from one date until the next assignment."""
@@ -161,6 +171,10 @@ def history(repos: Repositories) -> list[Assignment]:
                 change_type,
             )
         )
+    if len(found) > 1:
+        # Once a benchmark is assigned, "no benchmark has been assigned" is false:
+        # the default covers only the days before the first assignment.
+        found[0] = Assignment(None, CASH_ZERO, _default_disclosure(found[1].effective_from))
     return found
 
 
@@ -694,16 +708,8 @@ def disclosures(
     # The default first: it is what the earliest days are set beside.
     for benchmark in sorted(benchmarks.values(), key=lambda b: b is not CASH_ZERO):
         if benchmark is CASH_ZERO:
-            notes.append(
-                _DEFAULT_REASON
-                if len(found) == 1
-                else (
-                    "Before "
-                    f"{found[1].effective_from.isoformat()}, no benchmark was "  # type: ignore[union-attr]
-                    "assigned, and those days are set beside Cash (0%), a return of "
-                    "exactly zero, not a market's (ADR 0030)."
-                )
-            )
+            first_assigned: date | None = found[1].effective_from if len(found) > 1 else None
+            notes.append(_default_disclosure(first_assigned))
             continue
         text = f"{benchmark.name}: {benchmark.description.rstrip('. ')}"
         if benchmark.source == BMK_SOURCE:

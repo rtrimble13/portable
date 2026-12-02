@@ -60,6 +60,25 @@ def test_port_gips_g04_leaving_the_default_is_a_change_disclosed_with_date_and_r
 
 
 @pytest.mark.gips
+def test_port_gips_g04_once_one_is_assigned_the_default_no_longer_says_none_is(
+    repos: Repositories,
+) -> None:
+    """Saying "no benchmark has been assigned" beside one that is would be false.
+
+    The default then covers only the days before the first assignment, and says so.
+    """
+    index = _benchmark(repos, "Blend 60/40 TR")
+    repos.benchmarks.assign(
+        index, date(2025, 1, 1), change_type="retroactive", change_reason="IPS adopted"
+    )
+
+    default = history(repos)[0]
+    assert default.is_default
+    assert "No benchmark has been assigned" not in default.disclosure
+    assert default.disclosure.startswith("Before 2025-01-01, no benchmark was assigned")
+
+
+@pytest.mark.gips
 def test_port_gips_g01_a_price_only_benchmark_is_refused_not_warned_about(
     repos: Repositories,
 ) -> None:
