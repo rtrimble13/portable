@@ -30,7 +30,7 @@ mechanics.
 ## Setup
 
 ```bash
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows
+scripts/bootstrap.sh
 source .venv/bin/activate
 pre-commit install
 ```
@@ -132,18 +132,12 @@ has a test that fails without your change.
 
 ---
 
-## C++
+## No C++
 
-**Every C++ path keeps a pure-Python reference implementation and a differential
-test comparing them. No exceptions** — that fallback is how we know the fast path
-is right.
-
-The Python reference is written **first** and is **normative**. No native-only
-functionality, ever. `Decimal` does not cross the pybind11 boundary. ADR 0008 and
-`docs/architecture.md` §10 have the full contract.
-
-Profile before you optimise. `docs/roadmap.md` lists the candidate hot paths;
-none of them is a good idea until a profile says so.
+`portable` is pure Python ([ADR 0061](docs/adr/0061-po-from-first-principles.md)).
+`po`'s solvers are compiled libraries called through CVXPY, and floating point
+is confined to `portable_core/optimize/`. A native need, if a profile ever shows
+one, starts with a new ADR.
 
 ---
 
@@ -153,7 +147,7 @@ none of them is a good idea until a profile says so.
 ([ADR 0049](docs/adr/0049-every-version-on-main-is-a-release.md), the model
 rtrimble13/fafnir, dorq and alpha-tango use). A pull request that changes what
 ships raises the version, with the change. What ships is `src/`, `schemas/`,
-`cpp/`, `pyproject.toml` and `scripts/xlsx_to_csv.py`.
+`pyproject.toml` and `scripts/xlsx_to_csv.py`.
 
 ```bash
 make version                  # the version here, on main, and the last release

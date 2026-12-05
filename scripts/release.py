@@ -2,8 +2,7 @@
 """Set the version a pull request releases, and tell the release workflow what to publish.
 
 Every version that reaches main is a release (ADR 0049): merging the pull request
-publishes it. This is rtrimble13/fafnir's ``scripts/release.sh``, in Python so it
-runs the same on the owner's Windows machine as on CI's Linux.
+publishes it. This is rtrimble13/fafnir's ``scripts/release.sh``, in Python.
 
 Usage:
   scripts/release.py                    this checkout's version, main's, the last
@@ -289,7 +288,7 @@ class Changes:
     """What a release changes that the owner acts on after `git pull`."""
 
     previous: str | None
-    #: What changed that pip must also act on: dependencies, or C++ to compile.
+    #: What changed that pip must also act on: the dependencies.
     #: `make install` is in every release's notes whatever this holds.
     reinstall: list[str]
     migrations: list[str]
@@ -314,7 +313,6 @@ def changes_since(version: str) -> Changes:
             for p in changed
             if p in {"pyproject.toml", "requirements-dev.txt", "constraints.txt"}
         }
-        | {"cpp/" for p in changed if p.startswith("cpp/")}
     )
     added = git("diff", "--name-only", "--diff-filter=A", previous, "HEAD", check=False)
     schemas = git("ls-tree", "-r", "--name-only", previous, "--", "schemas", check=False)
@@ -339,14 +337,14 @@ def _why_install(changes: Changes) -> str:
     """Why `make install` follows the pull: every release changes the version.
 
     An editable install reads the Python from the checkout, but pip's record
-    and the compiled extension keep the number they were installed with until
-    pip runs again, and `make check` holds both to the source.
+    keeps the number it was installed with until pip runs again, and
+    `make check` holds it to the source.
     """
     if changes.previous is None:
         return "this is the first release"
     if changes.reinstall:
         return f"every release, and {', '.join(changes.reinstall)} changed"
-    return "every release: pip and the native extension record the version"
+    return "every release: pip records the version"
 
 
 def notes(version: str, changes: Changes, changelog: str, repository: str) -> str:

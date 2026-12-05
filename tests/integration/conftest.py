@@ -76,7 +76,6 @@ def run_pert(tmp_path: Path) -> CliRunner:
             "PYTHONPATH": str(ROOT / "src"),
             "NO_COLOR": "1",
             "HOME": str(tmp_path),
-            "USERPROFILE": str(tmp_path),
         }
         env.pop("PORTABLE_PORT", None)
         env |= extra_env or {}
@@ -118,12 +117,8 @@ def make_runner(tmp_path: Path) -> CliRunner:
             "PYTHONPATH": str(ROOT / "src"),
             "NO_COLOR": "1",
             # Point the home directory at the temp tree so the run never sees
-            # the developer's real ~/.portablerc. USERPROFILE is the one that
-            # matters on Windows -- HOME alone leaves Path.home() unable to
-            # resolve there, which is a different failure from the one this is
-            # isolating.
+            # the developer's real ~/.portablerc.
             "HOME": str(tmp_path),
-            "USERPROFILE": str(tmp_path),
         }
         # Never inherit a portfolio path from the developer's environment.
         env.pop("PORTABLE_PORT", None)
@@ -131,10 +126,10 @@ def make_runner(tmp_path: Path) -> CliRunner:
         completed = subprocess.run(
             [sys.executable, "-m", "portable_pt", "--format", fmt, *args],
             capture_output=True,
-            # What `pt` writes is UTF-8 on every platform
+            # What `pt` writes is UTF-8 whatever the locale
             # (portable_core.cli.streams). Decoding it with the locale's
-            # encoding instead, the default, would read it as cp1252 on
-            # Windows and hand every test mojibake.
+            # encoding instead, the default, would hand every test mojibake
+            # under a non-UTF-8 locale.
             encoding="utf-8",
             check=False,
             cwd=tmp_path,
@@ -359,8 +354,8 @@ def unreachable_duk(tmp_path: Path) -> tuple[str, Path]:
 
     Returns ``(path, seen)``: name it with ``PORTABLE_DUK_PATH``; ``seen`` is a
     file each call appends the ``FAFNIR_DSN`` it was given to, so a test can
-    check which warehouse portable sent it to. An executable script on POSIX, a
-    ``.cmd`` shim on Windows -- CI runs both, and ``shutil.which`` must find it.
+    check which warehouse portable sent it to. An executable script, which
+    ``shutil.which`` must find.
     """
     folder = tmp_path / "fake-duk"
     folder.mkdir()
@@ -374,11 +369,7 @@ def unreachable_duk(tmp_path: Path) -> tuple[str, Path]:
     )
     script = folder / "duk_impl.py"
     script.write_text(body, encoding="utf-8")
-    if os.name == "nt":
-        shim = folder / "duk.cmd"
-        shim.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
-    else:
-        shim = folder / "duk"
-        shim.write_text(f"#!{sys.executable}\n" + body, encoding="utf-8")
-        shim.chmod(0o755)
+    shim = folder / "duk"
+    shim.write_text(f"#!{sys.executable}\n" + body, encoding="utf-8")
+    shim.chmod(0o755)
     return str(shim), seen

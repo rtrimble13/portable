@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from portable_core.decimals import (
     allocate,
@@ -166,7 +166,7 @@ class ReplayResult:
 
 
 @dataclass(frozen=True, slots=True)
-class Walk(Generic[T]):
+class Walk[T]:
     """What :meth:`ReplayEngine.walk` saw: one result per date, in date order."""
 
     results: tuple[T, ...]
@@ -1660,7 +1660,7 @@ class ReplayEngine:
             )
 
 
-def over_dates(
+def over_dates[T](
     repos: Repositories, dates: Iterable[date], visit: Callable[[date], T]
 ) -> Walk[T]:
     """:meth:`ReplayEngine.walk`, skipping the replay when it cannot matter.
@@ -1679,7 +1679,7 @@ def over_dates(
     return ReplayEngine(repos).walk(wanted, visit)
 
 
-def state_on(repos: Repositories, on: date, read: Callable[[], T]) -> Walk[T]:
+def state_on[T](repos: Repositories, on: date, read: Callable[[], T]) -> Walk[T]:
     """Run *read* against derived state as it stood at the end of *on*.
 
     For a command that reports positions, lots, cash or gains "as of" a date:

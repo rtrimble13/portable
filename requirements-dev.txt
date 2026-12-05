@@ -2,22 +2,22 @@
 #     pip install -r requirements-dev.txt -c constraints.txt
 -r requirements.txt
 
-# build
-scikit-build-core>=0.9
-pybind11>=2.12
+# build: pure Python (ADR 0061)
+hatchling>=1.25
+editables>=0.5    # hatchling's editable install, with --no-build-isolation
 
 # lint, format, types
 ruff>=0.6
 mypy>=1.11
 
 # test
+skfolio>=0.7        # an independent optimizer, used only as an oracle in tests (ADR 0061 §8)
 pytest>=8.0
 pytest-xdist>=3.6   # -n auto: the suite is bound by `pt` subprocesses, so one worker per core
 pytest-cov>=7.0     # coverage across xdist workers; `coverage run` measures only the controller
 hypothesis>=6.100
 coverage[toml]>=7.5
 jsonschema>=4.22
-pyyaml>=6.0          # tests/unit/test_ci_workflow.py reads the workflow
 
 # hooks
 pre-commit>=3.7

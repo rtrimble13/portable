@@ -9,8 +9,7 @@ how a table is clipped to a track record and never linked across one.
 
 Regenerate the golden files, after a change that is meant to move them, with
 `PORTABLE_REGENERATE_GOLDEN=1 pytest tests/integration/test_pert_periods_cli.py`.
-Each is compared as text read in universal-newline mode, so a checkout that
-turns LF into CRLF, as Git for Windows can, does not fail it.
+Each is compared as text.
 """
 
 from __future__ import annotations

@@ -1,16 +1,13 @@
-"""`docs/schema.md` is what the generator writes, on every platform.
+"""`docs/schema.md` is what the generator writes, whatever the locale.
 
-On Windows, Python encodes a redirected stdout in the ANSI code page, cp1252 on
-a US install, so `make docs` -- then ``docgen > docs/schema.md`` -- wrote each
-``—`` as byte ``0x97`` and raised ``UnicodeEncodeError`` at the first ``─``,
-leaving the reference truncated. ``PYTHONIOENCODING=cp1252`` gives a Linux run
-the same stdout, so CI on both platforms reproduces the owner's console.
+Under a locale whose encoding is not UTF-8, Python encodes a redirected stdout
+in that encoding, so ``docgen > docs/schema.md`` raised ``UnicodeEncodeError``
+at the first ``—`` and left the reference truncated.
+``PYTHONIOENCODING=latin-1`` gives a run that stdout.
 
 Each run compares the generator's bytes with the committed file, so these
 tests also hold the reference to the DDL comments: a comment edited without
-``make docs`` fails here. Only the committed copy has CRLF normalised, because
-git may convert line endings in a Windows checkout. The generator's own output
-must have none.
+``make docs`` fails here. The generator's output must have no CR.
 """
 
 from __future__ import annotations
@@ -30,8 +27,8 @@ ROOT = repo_root()
 COMMITTED = ROOT / "docs" / "schema.md"
 REMEDY = "Run `make docs` and commit docs/schema.md."
 
-#: A Windows console's stdout once it is redirected to a file.
-CP1252 = {"PYTHONIOENCODING": "cp1252"}
+#: A stdout under a Latin-1 locale.
+LATIN1 = {"PYTHONIOENCODING": "latin-1"}
 
 
 def _python(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
@@ -52,7 +49,7 @@ def _docgen(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[byte
 
 
 def _expected() -> bytes:
-    return COMMITTED.read_bytes().replace(b"\r\n", b"\n")
+    return COMMITTED.read_bytes()
 
 
 def _explain(actual: bytes, expected: bytes) -> str:
@@ -70,25 +67,25 @@ def _explain(actual: bytes, expected: bytes) -> str:
     return f"docs/schema.md is stale: {len(want)} lines, generated {len(got)}. {REMEDY}"
 
 
-def test_the_harness_reproduces_a_redirect_on_windows() -> None:
+def test_the_harness_reproduces_a_latin1_redirect() -> None:
     """Otherwise the tests below would pass whatever the generator did."""
-    completed = _python("-c", "import sys; print(sys.stdout.encoding)", env=CP1252)
-    assert completed.stdout.strip() == b"cp1252"
+    completed = _python("-c", "import sys; print(sys.stdout.encoding)", env=LATIN1)
+    assert completed.stdout.strip() == b"iso8859-1"
 
 
-def test_reference_written_to_stdout_is_utf8_whatever_the_code_page() -> None:
-    """``docgen > docs/schema.md`` gives the committed bytes under cp1252."""
-    actual = _docgen(env=CP1252).stdout
+def test_reference_written_to_stdout_is_utf8_whatever_the_locale() -> None:
+    """``docgen > docs/schema.md`` gives the committed bytes under Latin-1."""
+    actual = _docgen(env=LATIN1).stdout
     expected = _expected()
     assert actual == expected, _explain(actual, expected)
 
 
-def test_reference_written_with_out_is_utf8_with_lf_whatever_the_code_page(
+def test_reference_written_with_out_is_utf8_with_lf_whatever_the_locale(
     tmp_path: Path,
 ) -> None:
     """`make docs` writes the committed bytes, and nothing to stdout."""
     out = tmp_path / "schema.md"
-    completed = _docgen("--out", str(out), env=CP1252)
+    completed = _docgen("--out", str(out), env=LATIN1)
     assert completed.stdout == b""
     actual = out.read_bytes()
     expected = _expected()
@@ -98,6 +95,6 @@ def test_reference_written_with_out_is_utf8_with_lf_whatever_the_code_page(
 def test_the_bmk_reference_is_what_the_generator_writes(tmp_path: Path) -> None:
     """ADR 0050: the .bmk schema is documented from its DDL, as the .port's is."""
     out = tmp_path / "bmk-schema.md"
-    _docgen("--bmk", "--out", str(out), env=CP1252)
-    committed = (ROOT / "docs" / "bmk-schema.md").read_bytes().replace(b"\r\n", b"\n")
+    _docgen("--bmk", "--out", str(out), env=LATIN1)
+    committed = (ROOT / "docs" / "bmk-schema.md").read_bytes()
     assert out.read_bytes() == committed, "Run `make docs` and commit docs/bmk-schema.md."

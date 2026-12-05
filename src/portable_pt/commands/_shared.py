@@ -80,7 +80,7 @@ def dispatch(action: Callable[[], CommandResult]) -> None:
         )
     finally:
         # Every connection the command opened, closed whether it succeeded or
-        # not. An open handle keeps the file locked on Windows.
+        # not, so no handle outlives the command.
         state.close_opened()
     raise typer.Exit(code)
 

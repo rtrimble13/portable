@@ -19,8 +19,8 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=2048"]
       - id: mixed-line-ending
-        # The owner works on Windows and CI runs both. Normalise in the repo
-        # and let git handle checkout, so a CRLF does not change a golden file.
+        # LF everywhere, so a stray CRLF from an editor does not change a
+        # golden file or a migration's checksum.
         args: ["--fix=lf"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit

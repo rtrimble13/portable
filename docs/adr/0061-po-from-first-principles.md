@@ -1,0 +1,403 @@
+# ADR 0061 — `po` from first principles: Python on a convex modelling layer, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++
+
+- **Status:** Accepted (owner, 2026-12-05). The owner asked for `po` to be
+  reconsidered from first principles, with no prior ADR binding it, and
+  accepted the recommendation, both answers below, and `.bmk` as the only
+  allocation input
+- **Date:** 2026-12-05
+- **Milestone:** v0.3
+- **Relates:** [ADR 0058](0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md),
+  accepted on `main` while this ADR was drafted. Its decision stands: no factor
+  model and no factor mathematics in `portable`, and factor data through `duk`.
+  Two of its premises no longer hold. `portable` now depends on numpy and
+  scipy, confined to `optimize/`. And it runs on Linux only (ADR 0059). §3
+  below reconciles the two ADRs.
+- **Supersedes:**
+  - [ADR 0060](0060-portopt-integration.md), proposed and never accepted;
+  - [ADR 0008](0008-cpp-integration-and-fallback.md): the C++ extension and
+    its reference-implementation rule;
+  - [ADR 0043](0043-pure-python-job-skips-integration-tests.md): the job with
+    the extension off.
+- **Amends:** [ADR 0005](0005-decimal-representation-and-rounding.md): a rounding boundary
+  for optimizer weights (§6)
+- **Governs:**
+  - `src/portable_po/` and the new `src/portable_core/optimize/`;
+  - the removal of `cpp/`, the build backend, and CI;
+  - `CLAUDE.md` "C++" and "Where things go";
+  - issues #12–#18, #36, #32 and #65.
+
+## Context
+
+### What `po` is for
+
+The owner wants a capable portfolio optimizer:
+- **Methods:** mean-variance, Black-Litterman views, tax efficiency, expected
+  shortfall (CVaR), and the related utilities and techniques.
+- **Inputs:** a `.port` file, with its accounts, lots and tax schedules, and
+  an allocation alone, with no accounting behind it.
+- **Constraints on the build:** C++ or Python, and reasonable open-source
+  libraries are allowed.
+
+### `portopt`, read and built on 2026-12-02
+
+[`rtrimble13/po`](https://github.com/rtrimble13/po) is well made, and its
+diagnostics, input hashes and typed errors are worth copying. But it is one
+hand-written solver: Nesterov-accelerated projected gradient over a budget and
+box constraints. Everything else is fitted around that solver:
+- **Group limits** are soft penalties, so a group may end slightly over its cap.
+- **Tracking error** is an outer loop on a Lagrange multiplier, not a
+  constraint.
+- **Minimum CVaR** is a ridge-smoothed approximation, not the
+  Rockafellar–Uryasev linear program.
+- **There is no integer support,** so whole shares, minimum trade sizes and
+  cardinality are out of reach.
+
+The problem that makes `po` worth having is lot-level, multi-account,
+tax-aware optimization. It is linear in sales, partly integer, and its
+constraints are specific to this book. In `portopt`, every new kind of
+constraint is new solver code in C++.
+
+### What size the problems are
+
+A personal portfolio has tens to hundreds of assets and thousands of lots. A
+CVaR program over 2,500 scenarios and 200 assets is a linear program an
+interior-point solver finishes in seconds. Speed is not a reason for C++ here.
+The mature solvers are already compiled: Clarabel is Rust, HiGHS is C++.
+
+## Decision
+
+### 1. Python, on a convex modelling layer and proven solvers
+
+| Layer | Choice | Licence | Role |
+|---|---|---|---|
+| Modelling | **CVXPY** | Apache-2.0 | Every problem is written as objective and constraints. CVXPY verifies convexity (DCP) or that the program is a valid MIP, then hands it to a solver |
+| Continuous | **Clarabel** | Apache-2.0 | The default. Interior point for LP, QP, SOCP and exponential cones (log utility). Accurate and deterministic |
+| Integer | **HiGHS** (`highspy`) | MIT | Whole shares, minimum trade size, cardinality, wash-sale exclusion. Run single-threaded so the answer does not depend on scheduling |
+| Fallback | OSQP, SCS | Apache-2.0, MIT | Installed with CVXPY. Never chosen silently: a fallback is named on the result |
+| Numerics | numpy, scipy | BSD | Linear algebra, hierarchical clustering for HRP |
+| Test references | **skfolio**, Riskfolio-Lib | BSD | Development dependencies only. Independent implementations of mean-variance, CVaR, risk parity, HRP and Black-Litterman, used as oracles in the tests |
+
+MOSEK or Gurobi plug into CVXPY unchanged if the owner ever licenses one.
+Nothing depends on that.
+
+### 2. Two inputs: `.port` and `.bmk`
+
+One **holdings model**, `portable_core/optimize/book.py`, is loaded from
+either file:
+
+- **From a `.port`:**
+  - accounts and their tax status;
+  - open lots, with basis, holding-period start and quantity;
+  - cash per account;
+  - rate schedules, and wash-sale history and declared substantially
+    identical securities;
+  - the policy allocation and the assigned benchmark.
+- **From a `.bmk`:** the weights a custom-weighted index declares on a date.
+  These are its membership, so no build is needed. Prices and levels are read
+  only when history is wanted. There is no other allocation format.
+  - A model portfolio is written with `bmk init` and `bmk reconstitute`.
+  - `bmk reconstitute --from weights.csv` reads weights from a file into a
+    `.bmk`, for anyone who prefers to type them. The CSV is an input to `bmk`,
+    not a format `po` reads.
+
+What the input supports decides what can be asked:
+
+| Input | Gives | Refuses, with its reason |
+|---|---|---|
+| `.bmk` | A target allocation, which `po` can write back as a new, dated reconstitution of the same `.bmk` | Trades, tax, accounts, lots, whole shares |
+| `.port` | A target allocation **and** the trades, per account and per lot, that reach it | Nothing for lack of data. Each method states its own data needs (§3) |
+
+Because a model is a `.bmk`, a target `po` proposes can be built, imported
+with `pt benchmark import`, assigned, and measured against the real portfolio
+by `pert`.
+
+### 3. Estimation, recorded with what it came from
+
+`portable_core/optimize/estimate.py`, shared with `risky` (#21):
+
+- **Returns** come from **adjusted** prices: correct for return estimation,
+  wrong for valuation, which keeps unadjusted prices.
+  - From fafnir they come through a separately named provider method backed
+    by `duk ph --adj`, so the choice stays visible at the call site.
+  - From a file, they come through the file provider.
+- **Covariance:** sample, Ledoit–Wolf, OAS or EWMA (λ stated), estimated from
+  the held securities' own returns. This is the "later ADR" that
+  [ADR 0058](0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md)
+  §4 left `po` item 2's sample covariance to.
+  - A **factor** covariance is never estimated here (ADR 0058 §1). When
+    fafnir's factor platform is released, it is assembled from the factor
+    covariance, exposures and specific risk read through `duk`, as decimal
+    text, keyed by `security_id` (ADR 0058 §2–§3).
+  - A holding the factor model does not cover is reported, not given zero
+    exposure.
+- **Expected returns:**
+  - historical;
+  - equilibrium, π = δΣw, from market or benchmark weights;
+  - Black–Litterman, the He–Litterman posterior with optional Idzorek
+    confidences, from a views file;
+  - or supplied.
+- **Scenarios for CVaR:** historical, block bootstrap, or Monte Carlo from a
+  stated seed.
+
+Every estimate records its source, window, method, parameters and a hash of
+its input. An instrument with too little history is reported, never dropped
+and never zero-filled. A covariance that is not positive semi-definite is
+refused, never repaired.
+
+### 4. Problems built from tested blocks
+
+`portable_core/optimize/blocks/` holds small functions, each returning CVXPY
+expressions and constraints, each with its own tests:
+
+- **Risk:**
+  - variance;
+  - tracking error against a benchmark: a `.bmk`, or the `.port`'s assigned
+    benchmark;
+  - CVaR (Rockafellar–Uryasev, exact);
+  - semi-variance;
+  - risk budgets.
+- **Return and utility:**
+  - mean–variance;
+  - log utility (Kelly);
+  - maximum diversification;
+  - risk parity (Spinu's convex form);
+  - HRP, which is an algorithm, not a program: scipy's clustering, made
+    deterministic.
+  - Robust mean–variance with an ellipsoidal uncertainty set, and resampled
+    mean–variance with a stated seed.
+- **Costs:** transaction costs (linear and quadratic) and **tax** (§5).
+- **Constraints:**
+  - budget, box, group (hard), turnover;
+  - per-account cash, so cash never crosses accounts without a stated
+    transfer;
+  - long-only by default;
+  - whole shares, minimum position and trade size, and cardinality, which are
+    integer.
+
+A method is a composition of blocks. The resolved set of blocks, with every
+parameter, is recorded on the result: an optimization cannot be read without
+the constraints that produced it.
+
+### 5. The tax model
+
+For a `.port`, the decision variables are **the quantity sold from each open
+lot** and **the quantity bought of each asset in each account**.
+
+- **Tax is linear in those sales:**
+  - each lot's sale × (price − basis per unit) × its rate;
+  - the rate depends on whether the lot is short-term or long-term **on the
+    proposal's date**, and on the account's schedule;
+  - a sheltered account's rate is 0.
+  - A loss is a negative tax, so loss harvesting is part of the same
+    objective, not a separate feature.
+- **Wash sales:** a loss sale of an instrument excludes a purchase of it, or of
+  anything declared substantially identical, in any account within the
+  window, whether in the proposal or in the ledger's last 30 days.
+  - These are binary constraints, for HiGHS.
+  - The limits of detection (ADR 0037) are stated on every proposal, as on
+    every tax report.
+- **Lots near the long-term threshold** carry a stated penalty for being sold
+  before it.
+- **Asset location** follows from holdings variables per account.
+- **The objective** is expected return, less a risk penalty, less transaction
+  cost, less tax, all over the value of the portfolio.
+- **Rebalancing (#36) is a special case of this:**
+  - the target is the policy allocation, or a `.bmk`;
+  - the objective is distance to the target plus tax plus cost;
+  - cash-flow-driven rebalancing forbids sales.
+
+  It lives in `po`, not in `pt` or a fifth CLI.
+
+### 6. Optimize in floating point, then check exactly in `Decimal`
+
+The solvers work in IEEE doubles; there is no way around that. Invariant 1
+holds because no money figure `po` reports comes from the solver:
+
+- **Floats live in `portable_core/optimize/` only.**
+  - The no-float rule's list of money-critical packages is unchanged, and
+    `optimize/` is not on it.
+  - Every conversion there is explicit, made through the `Decimal`'s string,
+    and carries the rule's marker with its reason.
+  - A layering test holds every other module to importing neither numpy nor
+    CVXPY.
+- **Weights cross back as `Decimal`, quantized to 1e-10.** That is a new
+  rounding boundary in ADR 0005's list. A weight is never used as a float
+  afterwards.
+- **Trades are made in `Decimal`:**
+  - quantities from weights, values and prices, rounded to whole shares where
+    the account requires it;
+  - lots designated by lineage, as `pt sell --lots` takes them.
+- **Every proposal is replayed before it is shown.** The trades are applied
+  to the real ledger and rolled back, [ADR 0026](0026-dry-run-rehearses-the-write.md)'s dry run, through the same
+  engines `pt` uses. That yields exactly:
+  - the realized gains, each lot's holding period, and the tax;
+  - the wash sales;
+  - the cash per account, and the resulting weights.
+
+  These exact figures are what the proposal reports. Where they differ from
+  the optimizer's own estimate by more than a stated tolerance, the proposal
+  is refused, with the difference, rather than shown with either number.
+- **Every solve is checked:**
+  - the solver status;
+  - the primal and dual residuals;
+  - each constraint re-evaluated on the returned point.
+
+  Infeasible, unbounded, unconverged and inaccurate results are refused with
+  their reason, and never rounded into an answer (invariant 9).
+- **`po` never writes the ledger.** A proposal is a file, and the trades are
+  recorded when their fills are imported from the broker.
+
+### 7. Determinism
+
+- Solver versions are pinned in `constraints.txt` and recorded on every
+  result, with the solver's name and tolerances.
+- No time limit is set on any solve, so the answer never depends on the
+  clock.
+- Integer solves run single-threaded.
+- Every seed is a stated parameter, recorded on the result.
+- Output is rounded at stated boundaries, so noise below them cannot change a
+  byte.
+
+A solver upgrade that moves an answer appears in the pinned-solve golden
+files, in the pull request that bumps it.
+
+### 8. How it is checked
+
+The C++ era's rule, a pure-Python reference for every native path, has
+nothing left to apply to. In its place:
+
+- **Closed forms:**
+  - the unconstrained minimum-variance portfolio, w = Σ⁻¹1 ⁄ 1′Σ⁻¹1;
+  - the tangency portfolio;
+  - mean–variance with only the budget constraint;
+  - the Black–Litterman posterior;
+  - CVaR of a fixed portfolio over a fixed scenario set.
+
+  Each is computed in `Decimal` in the tests.
+- **Oracles:** skfolio and Riskfolio-Lib on the same problems, within a
+  stated tolerance.
+- **Hand-worked tax cases:** a lot sold short-term against long-term, a loss
+  harvested, a wash sale excluded, and a sheltered account. Each is checked
+  against `pt tax` on the replayed proposal.
+- **Pinned solves:** golden files of weights and trades for a set of
+  problems, so a change in any library shows.
+
+### 9. No C++
+
+`cpp/`, `portable_native`, scikit-build-core, pybind11, Catch2, `make cpp`,
+and the CI jobs that build or skip the extension are removed. The wheel is
+pure Python, built by a pure-Python backend. #65's acceptance is met
+trivially: an install needs no compiler. A future native need, if a profile
+ever shows one, starts with a new ADR.
+
+### 10. Rounding, output and the standards
+
+- **Theoretical results are supplemental.** A backtest, a frontier or a
+  model's history is theoretical (`PORT-GIPS-J04`, `I11`). It is labelled
+  so, and is never linked to the portfolio's track record. The chain-linking
+  code refuses it structurally.
+- **Every output** is a versioned JSON schema in `schemas/`.
+- **Every proposal carries** the tax disclaimer and the list of wash sales
+  not detected.
+
+## Phases
+
+1. **Foundation** (#13, #14, #17, #18):
+   - the solver stack, `portable_core/optimize/` and the solve-and-check
+     step, with `cpp/` removed;
+   - the holdings model, read from a `.bmk`, and estimation;
+   - long-only mean–variance with budget, box, group, turnover and tracking
+     error;
+   - `po optimize`, the efficient frontier, and writing a target back to a
+     `.bmk`;
+   - `bmk reconstitute --from`.
+
+   The closed forms and oracles land with it.
+2. **Methods** (new issue): Black–Litterman with a views file, CVaR and
+   expected shortfall (objective and constraint), risk parity, HRP, maximum
+   diversification, log utility, robust and resampled mean–variance.
+3. **`.port` and tax** (#15, #16):
+   - the holdings model, read from a `.port`;
+   - trades from weights;
+   - the lot-level tax objective, with loss harvesting and wash-sale
+     exclusion;
+   - the `Decimal` replay check, and the proposal file and its schema.
+4. **Many accounts** (#36):
+   - asset location;
+   - rebalancing to a policy or a `.bmk`;
+   - cash-flow-driven rebalancing;
+   - whole shares, minimum trade size and cardinality.
+
+Each phase is a minor release, with its own as-built section here.
+
+## As built: #13, the foundation (2026-12-05)
+
+Where the code settles what the text above left open:
+
+- **The build is hatchling.** The wheel is `py3-none-any`, with every SQL
+  migration in it. `editables` joins the development requirements, because
+  `make install` builds without isolation. `PORTABLE_BUILD_*` variables are
+  still not read as configuration, so a shell that sets one is not told it
+  set a setting. `pt info` no longer reports a `native_implementation`.
+- **Python 3.12 is the floor** (the owner, 2026-12-05). numpy 2.5 and scipy
+  1.18 need it, so `requires-python`, ruff's and mypy's targets, the bootstrap
+  and CI moved from 3.11 to 3.12. CI tests 3.12 and 3.13, with coverage
+  measured on 3.12. Ruff's 3.12 target turned four generics into type
+  parameters. `constraints.txt` is now a full `pip freeze`, as its header
+  always said.
+- **Riskfolio-Lib is not installed yet.** skfolio is the oracle for #13.
+  Riskfolio-Lib joins with #90, if a method there needs a second one.
+- **The refusals** are `PT-E-OPT-INPUT`, `-INFEASIBLE`, `-UNBOUNDED`,
+  `-UNCONVERGED` and `-CONSTRAINT-VIOLATED`, each a validation error (exit 4).
+  - An inaccurate status is unconverged.
+  - **The feasibility tolerance is 1e-7.** Every named constraint is
+    re-evaluated on the returned point, and the largest violation is
+    recorded on the result.
+  - **An iteration cap is allowed** (deterministic); a time limit is not, and a
+    test holds the options of both solvers to that.
+- **The covariance is checked before it is used:**
+  - symmetry exactly, in `Decimal`, before any conversion;
+  - positive semi-definiteness to 1e-12 of the largest eigenvalue.
+
+  **It is solved scaled to its mean diagonal.** The skfolio oracle found this:
+  on monthly variances near 4e-5, Clarabel's absolute tolerances stopped it
+  1e-5 short of the optimum, in relative terms. Scaling changes no argmin, and
+  closes the gap.
+- **The oracle test compares two things:** the variance (ours no worse than
+  skfolio's) and the weights, to 1e-4. Where two assets are close
+  substitutes the optimum is nearly flat, and two correct solvers differ
+  along it by more than their tolerance at the same variance.
+
+## Consequences
+
+- **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
+  their C++ sections. "Some tools are Python front-ends over C++ back-ends"
+  stops being true.
+- **New runtime dependencies:** CVXPY, Clarabel, HiGHS, numpy and scipy, for
+  `po` only. They are installed with `portable` and imported only by
+  `optimize/`.
+- **New development dependencies:** skfolio and Riskfolio-Lib.
+- **`risky`'s covariance (#21)** comes from `optimize/estimate.py` and is not
+  written twice.
+- **`rtrimble13/po` is not a dependency.** Its feature list and good habits
+  are carried over: diagnostics on every result, input hashes, typed errors,
+  and an "explain" of active constraints.
+
+## Alternatives considered
+
+- **Integrate `portopt`** (ADR 0060). Its solver cannot express the tax
+  model, hard group limits or integer constraints without new C++ for each,
+  and its CVaR is approximate.
+- **Write the optimizer in C++ from scratch.** That rebuilds what Clarabel and
+  HiGHS already are, for no speed the problem sizes need.
+- **Adopt Riskfolio-Lib, PyPortfolioOpt or skfolio as the engine.** Each
+  covers the textbook methods, but none models lots, accounts, tax schedules
+  or wash sales. The tax problem would end up as constraints injected into
+  another library's CVXPY problem, coupled to its internals. They are more
+  valuable as independent oracles than as the thing being checked.
+- **A separate weights file as the allocation input.** It would be a second
+  format, with no history, no prices, and no path to being a benchmark.
+  `.bmk` already holds dated, validated weights.
+- **Keep the C++ toolchain against a future need.** That would mean scaffolding
+  with no caller, a compiler on every install, and CI jobs proving it builds.
+  A real need, when measured, can bring it back with its own ADR.

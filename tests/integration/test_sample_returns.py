@@ -49,7 +49,6 @@ def _run(cli: str, tmp_path: Path, *args: str) -> CliResult:
         "PYTHONPATH": str(ROOT / "src"),
         "NO_COLOR": "1",
         "HOME": str(tmp_path),
-        "USERPROFILE": str(tmp_path),
     }
     env.pop("PORTABLE_PORT", None)
     completed = subprocess.run(

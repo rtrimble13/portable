@@ -1,6 +1,6 @@
 # ADR 0058 — Factor data is read through `duk`, and no factor engine lives here: factor attribution and factor risk wait on fafnir's factor platform
 
-- **Status:** Accepted (2026-12-02) by the owner, as a planning decision. Nothing is built by it
+- **Status:** Accepted (2026-12-02) by the owner, as a planning decision. Nothing is built by it. Its decision stands; two premises of its Context changed on 2026-12-05. [ADR 0059](0059-linux-only.md) made `portable` Linux only. [ADR 0061](0061-po-from-first-principles.md) added numpy, scipy and CVXPY, confined to `optimize/`, and removed the C++ that ADR 0008 governed. ADR 0061 §3 is the later ADR §4 below allows for a sample covariance; a factor covariance is still read through `duk`, never estimated here
 - **Date:** 2026-12-02
 - **Milestone:** none in this repository. It records a dependency of v0.3 (`po`), v0.4 (`risky`) and v1.0 (attribution) on another project, the factor platform, whose master roadmap is in fafnir: [operation-fafnir-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-master-roadmap.md)
 - **Governs:** `CLAUDE.md` invariants 1, 6, 9 and 10; the placement rules for `providers/fafnir.py` and for business logic

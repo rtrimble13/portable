@@ -196,8 +196,8 @@ def test_committed_price_file_is_what_a_fresh_build_writes(fresh: Path) -> None:
     """`examples/sample_prices.csv` is generated beside the fixture, never edited.
 
     It holds the prices the fixture was valued at, so a return over the sample
-    can be checked by hand from it. Compared line by line, because a Windows
-    checkout may turn its line endings into CRLF.
+    can be checked by hand from it. Compared line by line, so a difference
+    names the row.
     """
     committed = PRICES.read_text(encoding="utf-8").splitlines()
     built = (fresh.parent / "sample_prices.csv").read_text(encoding="utf-8").splitlines()

@@ -22,7 +22,7 @@ failure mode**, worse than a crash and worse than a missing feature. When
 | **`pt`** | Portfolio and account definition, transactions, history | **built** (v0.1) |
 | `pert` | Performance, attribution, risk-adjusted returns | **partly built**: `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044); `twr` and `periods` set the benchmark and active return beside each return (ADR 0050); `pert risk` gives the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), with tracking error, information ratio and capture beside the benchmark (ADR 0054); `pert summary` puts it all on one page (ADR 0052); `pert after-tax` gives the USIPC pre-liquidation return and its three-year standard deviation, as supplemental information (ADR 0053, phases 1 and 3); the rest is milestone `v0.2` |
 | `bmk` | Benchmark and synthetic indexes in a `.bmk` file | **built**: custom, equal, cap and price weighting; `pt benchmark import` and `pt benchmark assign` make one a portfolio's benchmark ([ADR 0050](docs/adr/0050-benchmark-construction.md), [docs/bmk-format.md](docs/bmk-format.md)) |
-| `po` | Portfolio optimization (wraps [`rtrimble13/po`](https://github.com/rtrimble13/po)) | stub — milestone `v0.3` |
+| `po` | Portfolio optimization over a `.port` or a `.bmk`: mean-variance, Black-Litterman, CVaR, risk parity, tax-aware rebalancing | stub — designed in [ADR 0061](docs/adr/0061-po-from-first-principles.md), milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — milestone `v0.4` |
 | `portable` | Commands shared by the family: `portable config show` | **built** |
 
@@ -33,19 +33,19 @@ Each is standalone. No CLI imports another; shared logic lives in
 
 ## Install
 
-Requires Python 3.11+. A C++ compiler and CMake are optional (see below).
+Requires Python 3.12+ on Linux. Everything is Python; no compiler is needed.
 
 ```bash
 git clone https://github.com/rtrimble13/portable
 cd portable
-scripts/bootstrap.sh          # or scripts\bootstrap.ps1 on Windows
+scripts/bootstrap.sh
 ```
 
 That creates a virtualenv, installs the pinned dependencies, and installs
 `portable` editable. Then:
 
 ```bash
-source .venv/bin/activate     # or .venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pt --version
 ```
 
@@ -53,12 +53,6 @@ pt --version
 on [GitHub](https://github.com/rtrimble13/portable/releases). Each release's
 notes open with what to run after `git pull`: a reinstall, or `pt migrate` for
 each `.port` file. See [docs/releasing.md](docs/releasing.md).
-
-**The compiled extension is optional.** `PORTABLE_BUILD_NATIVE=OFF pip install .`
-produces a complete, correct, pure-Python install — not a degraded one. Every
-C++ path in `portable` keeps a pure-Python reference implementation, and a
-differential test compares them; that fallback is how we know the fast path is
-right. See [ADR 0008](docs/adr/0008-cpp-integration-and-fallback.md).
 
 ---
 
@@ -211,13 +205,12 @@ make lint        # ruff + the no-float and GIPS-language rules
 make types       # mypy, strict on portable_core
 make test        # unit + property + integration + golden
 make test-fast   # unit only -- the pre-commit subset
-make cpp         # configure, build, run Catch2
 make schemas     # validate JSON Schemas against real command output
 make docs        # regenerate docs/schema.md from the DDL comments
 make check       # everything CI runs
 ```
 
-CI runs Linux across Python 3.11, 3.12 and 3.13. Contributions:
+CI runs Linux across Python 3.12 and 3.13. Contributions:
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---

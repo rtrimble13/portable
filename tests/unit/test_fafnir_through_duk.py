@@ -787,7 +787,7 @@ def test_a_run_reads_every_tickers_history_in_one_duk_call(
 def test_a_large_run_is_read_in_batches_a_command_line_can_hold(
     fafnir: FafnirProvider, duk: _Duk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows caps a command line at 32,767 characters."""
+    """A command line has a length limit, so a long run is split."""
     monkeypatch.setattr("portable_core.providers.fafnir._TH_BATCH", 2)
 
     fafnir.prefetch(["A1", "A2", "A3", "A4", "A5"])

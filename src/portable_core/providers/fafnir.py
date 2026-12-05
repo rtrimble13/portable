@@ -204,8 +204,8 @@ class FafnirProvider(MarketDataProvider):
     def _run_duk(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         """Run `duk`, against portable's own warehouse override if there is one.
 
-        Output is decoded as UTF-8, not the locale's code page (`CLAUDE.md`
-        invariant 6; the owner works on Windows).
+        Output is decoded as UTF-8, not the locale's encoding (`CLAUDE.md`
+        invariant 6).
         """
         env = dict(os.environ)
         if self.dsn:
@@ -1068,8 +1068,8 @@ _CURVE_WINDOW_DAYS: Final = 14
 _DUK_TIMEOUT_SECONDS: Final = 300
 
 #: Tickers per `duk th` when a run reads them together (:meth:`prefetch`): a few
-#: thousand characters of arguments, far inside Windows' 32,767-character limit
-#: on a command line.
+#: thousand characters of arguments, far inside the kernel's limit on a
+#: command line, which is finite however large.
 _TH_BATCH: Final = 200
 
 _TENOR_UNITS: Final[dict[str, str]] = {"M": "month", "Y": "year"}

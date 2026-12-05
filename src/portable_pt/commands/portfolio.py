@@ -178,7 +178,6 @@ def info() -> None:
         accounts = repos.accounts.all()
 
         from portable_core.decimals import money_context
-        from portable_core.native import implementation
 
         # Cash and open positions are derived state, so they are read as they
         # stood on --as-of (ADR 0021). Read from stored state they would be
@@ -234,7 +233,6 @@ def info() -> None:
                 "fiscal_year_end": meta.get("fiscal_year_end"),
                 "schema_version": M.schema_version(repos.con),
                 "portable_version": __version__,
-                "native_implementation": implementation(),
                 "accounts": len(accounts),
                 "open_positions": open_positions,
                 "transactions": repos.transactions.count(),

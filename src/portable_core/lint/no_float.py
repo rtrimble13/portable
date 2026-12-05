@@ -61,12 +61,9 @@ MONEY_CRITICAL: tuple[str, ...] = (
     "src/portable_pt",
 )
 
-#: Modules exempt from the Python scan entirely: they are about the rule, or
-#: about the machine, not about money.
-_EXEMPT_PREFIXES: tuple[str, ...] = (
-    "src/portable_core/lint/",
-    "src/portable_core/native/",
-)
+#: Modules exempt from the Python scan entirely: they are about the rule, not
+#: about money.
+_EXEMPT_PREFIXES: tuple[str, ...] = ("src/portable_core/lint/",)
 
 _MARKER = re.compile(r"#\s*no-float:\s*allow\b(?P<rest>.*)$")
 _SQL_FLOAT_TYPE = re.compile(

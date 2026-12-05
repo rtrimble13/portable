@@ -1,15 +1,15 @@
 """One repository, one version. ADR 0049.
 
-Five places carried a version number before: `pyproject.toml`,
-`portable_core`, `portable_pt`, `portable_pert` and the C++ extension (in
-three files of its own), each a literal `0.1.0` that agreed by coincidence.
+Several places carried a version number before: `pyproject.toml`,
+`portable_core`, `portable_pt`, `portable_pert` and the C++ extension (removed
+since, ADR 0061), each a literal `0.1.0` that agreed by coincidence.
 Every merge that ships is now a release, so the number moves often, and a copy
 left behind would be a release that misreports itself.
 
 `src/portable_core/__init__.py` is now the only place it is written. The CLI
-packages re-export it, `pyproject.toml` reads it through scikit-build-core's
-regex provider, and CMake reads it from the same file. Each of those links is
-asserted here, so an edit that brings a literal back fails rather than drifts.
+packages re-export it, and `pyproject.toml` reads it through hatchling's
+version source. Each of those links is asserted here, so an edit that brings
+a literal back fails rather than drifts.
 This mirrors rtrimble13/fafnir's `test/fafnir/test_version.py`.
 """
 
@@ -118,7 +118,7 @@ def _line_of_assignment() -> int:
 
 
 def test_the_constant_is_a_plain_literal_a_build_can_read() -> None:
-    """pyproject.toml and CMake each read the line with a pattern, without
+    """pyproject.toml reads the line with a pattern, without
     importing the package: an annotation, an f-string or a call would make
     them miss it, or make a build run the code it builds."""
     tree = ast.parse(VERSION_FILE.read_text(encoding="utf-8"))
@@ -137,38 +137,8 @@ def test_pyproject_takes_its_version_from_the_constant() -> None:
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in text
     assert re.search(r"^version\s*=", text, re.MULTILINE) is None, "a static version"
-    assert 'provider = "scikit_build_core.metadata.regex"' in text
-    assert 'input = "src/portable_core/__init__.py"' in text
-
-
-def test_the_extension_reads_the_constant_and_writes_no_number_of_its_own() -> None:
-    """CMake reads the version from the source file, and the C++ uses the
-    definition it makes. A literal version in cpp/ would be a sixth copy."""
-    cmake = (ROOT / "cpp" / "CMakeLists.txt").read_text(encoding="utf-8")
-    assert "src/portable_core/__init__.py" in cmake
-    assert "VERSION ${PORTABLE_VERSION}" in cmake
-    literals = [
-        f"{path.relative_to(ROOT).as_posix()}: {line.strip()}"
-        for path in sorted((ROOT / "cpp").rglob("*"))
-        if path.suffix in {".cpp", ".hpp", ".txt"}
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if re.search(r'"\d+\.\d+\.\d+"', line) or re.search(r"VERSION \d+\.\d+\.\d+$", line)
-    ]
-    assert literals == [], literals
-
-
-@pytest.mark.needs_fresh_install
-def test_the_extension_reports_the_package_version() -> None:
-    """Built or not, `build_info()` names this version: the reference reads
-    the constant, and the extension the definition CMake made from it.
-
-    A built extension carries the number it was compiled with, so like pip's
-    record it lags an edit of the constant until the next `make install`.
-    That is why `make bump`, which has just made that edit, deselects it.
-    """
-    from portable_core import native
-
-    assert native.build_info().module_version == portable_core.__version__
+    assert "[tool.hatch.version]" in text
+    assert 'path = "src/portable_core/__init__.py"' in text
 
 
 @pytest.mark.skipif(not (ROOT / ".git").exists(), reason="not a git checkout")

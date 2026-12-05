@@ -23,9 +23,8 @@ replaces the earlier entry, keeping the table's and each column's description
 where the new text does not restate it. Indexes and triggers a rebuild
 recreates are listed once.
 
-The output is UTF-8 with LF line endings on every platform, written to
-``--out PATH`` or to stdout -- the same bytes either way, whatever the
-console's code page (see :func:`main`).
+The output is UTF-8 with LF line endings, written to ``--out PATH`` or to
+stdout -- the same bytes either way, whatever the locale (see :func:`main`).
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TextIO, TypeVar
+from typing import TextIO
 
 from portable_core.schema.migrations import CURRENT_SCHEMA_VERSION, available_migrations
 
@@ -54,7 +53,6 @@ _CREATE_TRIGGER = re.compile(
     r"^\s*CREATE\s+TRIGGER(\s+IF\s+NOT\s+EXISTS)?\s+(?P<name>\w+)", re.IGNORECASE
 )
 #: An index ``(name, columns)`` or a trigger ``(name, doc)``.
-_Named = TypeVar("_Named", tuple[str, str], tuple[str, list[str]])
 
 _ALTER_RENAME = re.compile(
     r'^\s*ALTER\s+TABLE\s+"?(?P<old>\w+)"?\s+RENAME\s+TO\s+"?(?P<new>\w+)"?', re.IGNORECASE
@@ -308,7 +306,9 @@ def _inherit(table: Table, previous: Table) -> None:
             table.triggers[mine[0]] = (trigger[0], trigger[1])
 
 
-def _put(items: list[_Named], item: _Named) -> None:
+def _put[Named: (tuple[str, str], tuple[str, list[str]])](
+    items: list[Named], item: Named
+) -> None:
     """Add *item*, replacing one of the same name: a rebuild recreates by name.
 
     A recreation that says nothing about itself keeps the earlier
@@ -509,13 +509,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Write the reference to ``--out PATH``, or to stdout, as UTF-8 with LF.
 
     The text is encoded here, once, and those bytes are what either path
-    writes. Leaving it to the stream would not do: on Windows, Python encodes a
-    redirected stdout in the ANSI code page, cp1252, so ``> docs/schema.md``
-    wrote each ``—`` as byte ``0x97``, raised ``UnicodeEncodeError`` at the
-    first character cp1252 lacks, and left the file truncated -- and a schema
-    whose comments held none of those would have committed cp1252 bytes and
-    exited 0. A text stream would also turn each ``\\n`` into ``\\r\\n`` there,
-    in a committed file.
+    writes. Leaving it to the stream would not do: under a locale whose
+    encoding is not UTF-8, Python encodes a redirected stdout in that
+    encoding, so ``> docs/schema.md`` raised ``UnicodeEncodeError`` at the
+    first character it lacks and left the file truncated -- or, for a schema
+    whose comments held none, committed bytes in that encoding and exited 0.
 
     ``make docs`` uses ``--out``, because a shell redirect empties the file
     before Python starts. With ``--out`` the document is complete before the

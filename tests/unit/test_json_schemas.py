@@ -70,8 +70,7 @@ def _run(*args: str) -> dict[str, Any]:
         check=False,
         cwd=ROOT,
         # Inherit the real environment rather than replacing it: a hand-built
-        # env with no PATH and no home works on POSIX and breaks on Windows,
-        # where Path.home() needs USERPROFILE and the interpreter needs SYSTEMROOT.
+        # env loses PATH, HOME and the locale the interpreter starts with.
         env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "NO_COLOR": "1"},
     )
     assert completed.returncode == 0, completed.stderr or completed.stdout

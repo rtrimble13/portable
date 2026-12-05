@@ -111,11 +111,11 @@ def _changes(**overrides: object) -> object:
 def test_the_notes_open_with_what_to_run_after_the_pull() -> None:
     changelog = release.with_section(CHANGELOG, "0.3.0", None, ON)
     plain = release.notes("0.3.0", _changes(), changelog, "rtrimble13/portable")
-    # Every release changes the number pip recorded and the extension was
-    # compiled with, so every release reinstalls, even one of Python alone.
+    # Every release changes the number pip recorded, so every release
+    # reinstalls, even one of Python alone.
     assert plain.startswith(
         "## Upgrading\n\n```bash\ngit pull\n"
-        "make install    # every release: pip and the native extension record the version\n"
+        "make install    # every release: pip records the version\n"
         "pt --version    # 0.3.0\n```"
     )
     assert "## What changed\n\n### Fixed\n\n- A fix." in plain

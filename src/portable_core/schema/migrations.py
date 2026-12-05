@@ -95,9 +95,8 @@ class Migration:
     def checksum(self) -> str:
         """SHA-256 of the migration text, over normalised line endings.
 
-        Normalised because the owner works on Windows and CI runs both: a
-        checkout that converted LF to CRLF must not read as a tampered
-        migration.
+        Normalised so that an editor or a git setting that converted LF to
+        CRLF does not make a migration read as tampered with.
         """
         normalised = self.sql.replace("\r\n", "\n").encode("utf-8")
         return hashlib.sha256(normalised).hexdigest()

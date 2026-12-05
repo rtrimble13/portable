@@ -30,6 +30,7 @@ __all__ = [
     "CENT",
     "PORTABLE_CONTEXT",
     "QUANTITY_PLACES",
+    "WEIGHT_QUANTUM",
     "ZERO",
     "allocate",
     "from_text",
@@ -37,6 +38,7 @@ __all__ = [
     "money_context",
     "quantize_money",
     "quantize_quantity",
+    "quantize_weight",
     "to_text",
 ]
 
@@ -77,6 +79,11 @@ CENT: Final[Decimal] = Decimal("0.01")
 #: Six places matches fafnir's ``NUMERIC(20,6)`` price and quantity scale, so a
 #: round trip through the warehouse cannot lose a digit.
 QUANTITY_PLACES: Final[Decimal] = Decimal("0.000001")
+
+#: The quantum an optimizer's weight is rounded to as it crosses back from the
+#: solver's floating point (ADR 0061 §6). Below one share of any position worth
+#: less than $10 billion, and far finer than any solver's own tolerance.
+WEIGHT_QUANTUM: Final[Decimal] = Decimal("1E-10")
 
 
 def money_context() -> AbstractContextManager[decimal.Context]:
@@ -155,6 +162,19 @@ def quantize_money(value: Decimal, *, quantum: Decimal = CENT) -> Decimal:
     """
     with money_context():
         return value.quantize(quantum, rounding=decimal.ROUND_HALF_EVEN)
+
+
+def quantize_weight(value: Decimal) -> Decimal:
+    """Round an optimizer's weight to :data:`WEIGHT_QUANTUM`. ADR 0061 §6.
+
+    The one boundary a weight crosses from the solver into `Decimal`. After it,
+    a weight is never a float again: share counts, trades and taxes are
+    computed from the `Decimal`. A negative zero, which a solver returns for a
+    weight it drove to nothing from below, comes back as zero.
+    """
+    with money_context():
+        rounded = value.quantize(WEIGHT_QUANTUM, rounding=decimal.ROUND_HALF_EVEN)
+    return rounded.copy_abs() if rounded.is_zero() else rounded
 
 
 def quantize_quantity(value: Decimal, *, places: Decimal = QUANTITY_PLACES) -> Decimal:

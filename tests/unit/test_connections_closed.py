@@ -3,8 +3,7 @@
 Commands opened the portfolio and never closed it. A process exiting closes
 it anyway, which is why nothing failed on Python 3.11 and 3.12. Python 3.13
 reports an unclosed connection as a ResourceWarning, which this suite treats as
-an error, and on Windows an open handle keeps the file locked for as long as
-the process lives. These run the CLI in-process, where a leak outlives the
+an error. These run the CLI in-process, where a leak outlives the
 command.
 
 Checked by using the connection afterwards, not by catching the warning, so

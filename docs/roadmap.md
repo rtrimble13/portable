@@ -284,27 +284,38 @@ in-kind lots and short sales.
 
 ## v0.3 — `po`, optimization
 
-Wraps [`rtrimble13/po`](https://github.com/rtrimble13/po). **Integration, not
-reimplementation.**
+Decided in [ADR 0061](adr/0061-po-from-first-principles.md): Python on CVXPY,
+with Clarabel for continuous problems and HiGHS for integer ones. `.port` and
+`.bmk` are the inputs. Every proposal is checked in `Decimal` by replaying it
+as a dry run, and there is no C++. `rtrimble13/po` (`portopt`) is a feature
+checklist, not a dependency.
 
-1. Vendor `portopt` and expose it through its existing pybind11 bindings;
-   reconcile the CMake dependency sets.
-2. `.port` → optimizer input: expected returns, covariance, current weights.
-   The covariance of the securities held is meant to come from fafnir's
-   factor model (factor covariance, exposures and specific risk), read
-   through `duk`; see [the dependency below](#depends-on-fafnirs-factor-platform).
-3. Optimizer output → proposed trades, as a `pt`-consumable file, closing the
-   round trip.
-4. **Tax-aware optimization** — penalise realizing short-term gains, respect
-   account-level tax treatment in asset location, honour spec-ID lot selection
-   when generating sells. This is the differentiator.
-5. Constraint surface in the CLI.
-6. **Rebalancing trades** (issue 36) — band-based and cash-flow-driven,
-   sharing the optimizer's objective and trade-proposal format. An ADR on
-   where it lives comes first.
-7. Efficient frontier and reporting. **Backtested results must never be linked
-   to the actual track record** (`PORT-GIPS-J04`) and are labelled theoretical
-   supplemental information.
+1. **Foundation**:
+   - the solver stack, `portable_core/optimize/` and the solve-and-check step,
+     with `cpp/` removed (#13). *Done*: the wheel is pure Python, and minimum
+     variance is solved and checked against its closed form and skfolio;
+   - the holdings model, `.bmk` first, and estimation (#14). Sample-based
+     covariance estimators of the securities held come first (ADR 0061). A
+     factor covariance, built from exposures and specific risk, is read from
+     fafnir's factor model through `duk` once that platform is released, and
+     is never estimated here ([ADR 0058](adr/0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md);
+     see [the dependency below](#depends-on-fafnirs-factor-platform));
+   - constraints (#17);
+   - `po optimize`, the frontier, and writing a target back to a `.bmk` (#18).
+2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
+   HRP, maximum diversification, log utility, robust and resampled
+   mean-variance (#90).
+3. **`.port` and tax**:
+   - trades from weights, the `Decimal` replay check and the proposal file
+     (#15);
+   - the lot-level tax objective, loss harvesting and wash-sale exclusion
+     (#16). **This is the differentiator.**
+4. **Many accounts**: asset location, rebalancing to a policy or a `.bmk`,
+   cash-flow-driven rebalancing, and whole shares, minimum trade size and
+   cardinality (#36).
+
+**Theoretical results are never linked to the actual track record**
+(`PORT-GIPS-J04`), and are labelled theoretical supplemental information.
 
 ---
 
@@ -315,7 +326,7 @@ backtesting · stress testing and historical replays · option greeks and scenar
 surfaces · fixed income duration and key-rate durations · drawdown and tail
 analytics.
 
-Option risk is the likeliest candidate for the first real C++ hot path.
+Python with numpy and scipy, sharing `po`'s estimation (ADR 0061). There is no C++.
 
 Factor exposures of the portfolio, and risk split into factor and specific
 parts, read fafnir's factor data and estimate nothing here; see
@@ -331,7 +342,6 @@ parts, read fafnir's factor data and estimate nothing here; see
 | MCP server, generated from `pt introspect` and the published schemas | P1 |
 | A second custodian through the tabular adapter, and OFX/QFX if one needs it | P1 |
 | Corporate action auto-ingestion from fafnir | P1 |
-| C++ hot paths — **profile first** | P2 |
 | Transaction cost analysis using fafnir intraday data | P2 |
 | Brinson-Fachler attribution — outside GIPS entirely; cite the practitioner literature and an ADR | P2 |
 | Position- and security-level analysis — contribution, turnover, win rate | P2 |
@@ -365,20 +375,6 @@ factor model's return and `pert`'s, a typed link to fafnir's `security_id`
 (a migration), and where the output sits beside the performance reports.
 The first model covers common stocks only, so funds and ETFs have no
 exposures and a report must say what share of the portfolio that is.
-
----
-
-## Candidate C++ hot paths
-
-Listed so nobody starts here by instinct. **Profile first** — none of these is a
-good idea until a profile says so, and every one of them keeps a pure-Python
-reference implementation and a differential test
-([ADR 0008](adr/0008-cpp-integration-and-fallback.md)).
-
-- lot-relief matching over long histories
-- daily valuation roll-forward
-- covariance estimation
-- Monte Carlo simulation
 
 ---
 

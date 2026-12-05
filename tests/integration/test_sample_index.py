@@ -51,7 +51,6 @@ def _bmk(tmp_path: Path, index: Path, *args: str) -> CliResult:
     env = dict(os.environ) | {
         "PYTHONPATH": str(ROOT / "src"),
         "HOME": str(tmp_path),
-        "USERPROFILE": str(tmp_path),
     }
     env.pop("PORTABLE_BMK", None)
     return CliResult(

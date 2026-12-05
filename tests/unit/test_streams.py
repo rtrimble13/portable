@@ -1,8 +1,9 @@
-"""`configure_streams`: a program's output is UTF-8 whatever the console's code page.
+"""`configure_streams`: a program's output is UTF-8 whatever the locale's encoding.
 
-The streams here are what Python hands a program on Windows once stdout is a
-pipe or a file: a text wrapper in cp1252. The end-to-end proof, through the
-real `pt` with a cp1252 stdout, is ``tests/integration/test_console_encoding_cli.py``.
+The streams here are what Python hands a program under a Latin-1 locale once
+stdout is a pipe or a file: a text wrapper in Latin-1. The end-to-end proof,
+through the real `pt` with a Latin-1 stdout, is
+``tests/integration/test_console_encoding_cli.py``.
 """
 
 from __future__ import annotations
@@ -33,14 +34,14 @@ def _bytes(stream: io.TextIOWrapper) -> bytes:
     return buffer.getvalue()
 
 
-def test_a_cp1252_stdout_cannot_write_the_sample_unconfigured() -> None:
+def test_a_latin1_stdout_cannot_write_the_sample_unconfigured() -> None:
     """The failure, so the test below is known to be testing something."""
     with pytest.raises(UnicodeEncodeError):
-        _console("cp1252").write(SAMPLE)
+        _console("latin-1").write(SAMPLE)
 
 
-def test_a_cp1252_stdout_writes_utf8_once_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    out, err = _console("cp1252"), _console("cp1252", "backslashreplace")
+def test_a_latin1_stdout_writes_utf8_once_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    out, err = _console("latin-1"), _console("latin-1", "backslashreplace")
     monkeypatch.setattr(sys, "stdout", out)
     monkeypatch.setattr(sys, "stderr", err)
 
@@ -53,7 +54,7 @@ def test_a_cp1252_stdout_writes_utf8_once_configured(monkeypatch: pytest.MonkeyP
 
 
 def test_stderr_becomes_utf8_and_still_cannot_raise(monkeypatch: pytest.MonkeyPatch) -> None:
-    err = _console("cp1252", "backslashreplace")
+    err = _console("latin-1", "backslashreplace")
     monkeypatch.setattr(sys, "stdout", _console("utf-8"))
     monkeypatch.setattr(sys, "stderr", err)
 
@@ -65,7 +66,7 @@ def test_stderr_becomes_utf8_and_still_cannot_raise(monkeypatch: pytest.MonkeyPa
 
 
 def test_a_stream_already_in_utf8_is_left_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Windows console, a UTF-8 locale, pytest's capture: nothing to change.
+    """A UTF-8 locale and pytest's capture: nothing to change.
 
     Reconfiguring with an encoding resets the error handler to strict, which
     would quietly undo a ``surrogateescape`` the interpreter chose for itself.

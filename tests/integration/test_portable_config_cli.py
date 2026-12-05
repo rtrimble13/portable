@@ -29,7 +29,6 @@ def _portable(tmp_path: Path, *args: str, env: dict[str, str] | None = None) -> 
         "PYTHONPATH": str(ROOT / "src"),
         "NO_COLOR": "1",
         "HOME": str(tmp_path),
-        "USERPROFILE": str(tmp_path),
     }
     environment |= env or {}
     return subprocess.run(

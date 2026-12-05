@@ -1,10 +1,13 @@
-"""A CLI writes UTF-8, whatever the console's code page.
+"""A CLI writes UTF-8, whatever the locale's encoding.
 
-Python encodes ``sys.stdout`` with the locale's encoding. On Linux and macOS
-that is UTF-8; on Windows, once stdout is a pipe or a file rather than the
-console itself, it is the ANSI code page -- cp1252 on a US or Western European
-install. That is the case for ``pt holdings --format json > out.json``, for
-``| jq``, for anything a script or an agent captures, and for the test harness.
+Python encodes ``sys.stdout`` with the locale's encoding. Usually that is
+UTF-8, but not under a Latin-1 locale (``LANG=en_US.ISO-8859-1``), and not
+when ``PYTHONIOENCODING`` names something else. That reaches
+``pt holdings --format json > out.json``, ``| jq``, anything a script or an
+agent captures, and the test harness. The failure was first seen on Windows,
+whose redirected stdout is cp1252; `portable` now runs on Linux only
+(ADR 0059), and the rule stays because a Linux locale can break it the same
+way.
 
 Two things followed, and both break a `CLAUDE.md` rule:
 
@@ -14,11 +17,11 @@ Two things followed, and both break a `CLAUDE.md` rule:
   had already committed its write, so the crash also hid what was written.
   A bare exception reached the user.
 * **A character inside the code page came out as different bytes.** ``—``, the
-  null placeholder in every table, was ``0x97`` on Windows and ``E2 80 94``
-  everywhere else, so the same command over the same portfolio produced
-  different bytes by locale. That is invariant 6 -- and JSON exchanged
-  between systems must be UTF-8 (RFC 8259 §8.1), so cp1252 JSON was not
-  something a consumer could be relied on to read.
+  null placeholder in every table, was ``0x97`` in cp1252 and ``E2 80 94`` in
+  UTF-8, so the same command over the same portfolio produced different bytes
+  by locale. That is invariant 6 -- and JSON exchanged between systems must
+  be UTF-8 (RFC 8259 §8.1), so JSON in a locale's code page was not something
+  a consumer could be relied on to read.
 
 So a CLI's streams are set to UTF-8 at its entry point, once, before anything
 is written: one rule that covers every character any formatter, any
@@ -33,7 +36,7 @@ The two alternatives were rejected for a reason each:
   never user data, and does nothing for JSON -- which is where the failure the
   tests caught actually was, since the JSON envelope carries the table title.
 
-Line endings are left as the platform sets them; only the encoding changes.
+Line endings are left as they are; only the encoding changes.
 """
 
 from __future__ import annotations
@@ -58,9 +61,8 @@ def configure_streams() -> None:
     * **stderr** keeps ``backslashreplace``, the handler Python gives it by
       default, so that reporting an error can never itself raise.
 
-    A stream already in UTF-8 is left exactly as it is: the Windows console
-    (which Python writes in UTF-16 regardless), a UTF-8 locale, and pytest's
-    capture all arrive here that way. ``PYTHONIOENCODING`` is overridden on
+    A stream already in UTF-8 is left exactly as it is: a UTF-8 locale and
+    pytest's capture both arrive here that way. ``PYTHONIOENCODING`` is overridden on
     purpose: the bytes a command writes are part of what invariant 6 holds
     fixed, and an environment variable that changed them would be a locale
     dependence by another name.
