@@ -289,7 +289,8 @@ checklist, not a dependency.
 
 1. **Foundation**:
    - the solver stack, `portable_core/optimize/` and the solve-and-check step,
-     with `cpp/` removed (#13);
+     with `cpp/` removed (#13). *Done*: the wheel is pure Python, and minimum
+     variance is solved and checked against its closed form and skfolio;
    - the holdings model, `.bmk` first, and estimation (#14);
    - constraints (#17);
    - `po optimize`, the frontier, and writing a target back to a `.bmk` (#18).

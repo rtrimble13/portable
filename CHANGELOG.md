@@ -18,10 +18,38 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
-## [0.10.2] - 2026-12-02
+## [0.11.0] - 2026-12-05
+
+### Added
+
+- **`portable_core.optimize`, the foundation `po` is built on** (issue #13,
+  [ADR 0057](docs/adr/0057-po-from-first-principles.md)). It has no command
+  yet; `po` stays a stub until #14–#18.
+  - **The one place floating point and numpy meet `portable`.** `Decimal`
+    inputs become arrays through their strings. Weights come back as `Decimal`
+    at a new 1e-10 rounding boundary (`decimals.quantize_weight`). A layering
+    test keeps numpy, CVXPY and the solvers out of every other package.
+  - **Every solve is checked.** An infeasible, unbounded, unconverged or
+    inaccurate result is refused, with `PT-E-OPT-*` codes. So is a point that
+    breaks a named constraint when re-evaluated.
+  - **Deterministic:** no solve sets a time limit, and integer programs run on
+    one thread. The solver, the versions and the options are recorded on the
+    result.
+  - **Minimum variance**, held to its closed form, computed in `Decimal`, and
+    to skfolio, an independent optimizer.
+  - CVXPY, Clarabel, HiGHS, numpy and scipy are new runtime dependencies.
+    skfolio is test-only.
 
 ### Changed
 
+- **`portable` is pure Python** ([ADR 0057](docs/adr/0057-po-from-first-principles.md)).
+  - **Removed with the C++ extension, which nothing called:** `cpp/`,
+    `portable_core.native`, pybind11, scikit-build-core, `make cpp`, and the
+    `cpp` and `no-native` CI jobs.
+  - **The build:** hatchling builds the wheel, which is `py3-none-any`, so an
+    install needs no compiler.
+  - **One output change:** `pt info` no longer reports `native_implementation`.
+  - **Pins:** `constraints.txt` is now a full `pip freeze`.
 - **`portable` runs on Linux only** ([ADR 0055](docs/adr/0055-linux-only.md),
   superseding ADR 0042). What existed only for Windows is removed:
   - `scripts/bootstrap.ps1` and the instructions that pointed to it;

@@ -64,6 +64,7 @@ and default to the wall clock.
 | `persistence/` | `domain/`, `schema/`, `errors/` | `services/`, `providers/`, `cli/` |
 | `providers/` | `domain/`, `config/`, `errors/` | `services/`, `persistence/`, `cli/` |
 | `formatters/` | `domain/`, `errors/` | `services/`, `persistence/`, `providers/` |
+| `optimize/` | `errors/`, `decimals`, and numpy, scipy, CVXPY and the solvers | everything else in core: it is handed arrays and returns `Decimal` weights (ADR 0057) |
 | `cli/` | everything in core | any other CLI package |
 
 `tests/unit/test_layering.py` enforces this by walking the import graph. It also
@@ -74,6 +75,8 @@ enforces the two placement rules that matter most:
   since ADR 0032 it reaches fafnir only by running `duk`.
 - **Nothing fafnir-shaped appears outside `providers/fafnir.py`.** (ADR 0006,
   ADR 0029, ADR 0032)
+- **numpy, scipy, CVXPY and the solvers appear only in `optimize/`.** (ADR 0057)
+  Floating point is confined there: weights leave it as `Decimal`.
 
 **No CLI imports another CLI.** If `pert` and `po` would need the same code, that
 code belongs in `portable_core`. This is not a style preference: it is what keeps

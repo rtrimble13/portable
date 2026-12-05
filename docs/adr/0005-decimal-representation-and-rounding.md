@@ -68,6 +68,7 @@ All engine arithmetic runs inside `with decimal.localcontext(PORTABLE_CONTEXT)`.
 | Rates and factors | not rounded in intermediate arithmetic; rendered at the formatter |
 | Human output (`table`, `markdown`) | formatter-only, per `docs/output-formats.md` |
 | `json` / `csv` output | **never rounded** — full stored precision, `Decimal` as a JSON string |
+| Optimizer weight, crossing back from the solver's floating point (ADR 0057 §6) | 1e-10, `ROUND_HALF_EVEN`, a negative zero returned as zero: `decimals.quantize_weight`. Never a float again after it |
 
 Intermediate results are **not** rounded. Allocation of a total across lots uses
 largest-remainder so the parts sum exactly to the whole; the residue is never

@@ -315,6 +315,42 @@ ever shows one, starts with a new ADR.
 
 Each phase is a minor release, with its own as-built section here.
 
+## As built: #13, the foundation (2026-12-05)
+
+Where the code settles what the text above left open:
+
+- **The build is hatchling.** The wheel is `py3-none-any`, with every SQL
+  migration in it. `editables` joins the development requirements, because
+  `make install` builds without isolation. `PORTABLE_BUILD_*` variables are
+  still not read as configuration, so a shell that sets one is not told it
+  set a setting. `pt info` no longer reports a `native_implementation`.
+- **numpy 2.3 and scipy 1.16 are pinned**: the newest releases that still
+  support Python 3.11, which `portable` declares and CI tests. numpy 2.5 and
+  scipy 1.18 need 3.12. Raising the floor is a decision of its own.
+  `constraints.txt` is now a full `pip freeze`, as its header always said.
+- **Riskfolio-Lib is not installed yet.** skfolio is the oracle for #13.
+  Riskfolio-Lib joins with #90, if a method there needs a second one.
+- **The refusals** are `PT-E-OPT-INPUT`, `-INFEASIBLE`, `-UNBOUNDED`,
+  `-UNCONVERGED` and `-CONSTRAINT-VIOLATED`, each a validation error (exit 4).
+  - An inaccurate status is unconverged.
+  - **The feasibility tolerance is 1e-7.** Every named constraint is
+    re-evaluated on the returned point, and the largest violation is
+    recorded on the result.
+  - **An iteration cap is allowed** (deterministic); a time limit is not, and a
+    test holds the options of both solvers to that.
+- **The covariance is checked before it is used:**
+  - symmetry exactly, in `Decimal`, before any conversion;
+  - positive semi-definiteness to 1e-12 of the largest eigenvalue.
+
+  **It is solved scaled to its mean diagonal.** The skfolio oracle found this:
+  on monthly variances near 4e-5, Clarabel's absolute tolerances stopped it
+  1e-5 short of the optimum, in relative terms. Scaling changes no argmin, and
+  closes the gap.
+- **The oracle test compares two things:** the variance (ours no worse than
+  skfolio's) and the weights, to 1e-4. Where two assets are close
+  substitutes the optimum is nearly flat, and two correct solvers differ
+  along it by more than their tolerance at the same variance.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
