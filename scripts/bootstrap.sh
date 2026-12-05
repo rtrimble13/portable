@@ -3,7 +3,7 @@
 #
 #   scripts/bootstrap.sh
 #
-# Idempotent: safe to re-run. Linux only (ADR 0055).
+# Idempotent: safe to re-run. Linux only (ADR 0059).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

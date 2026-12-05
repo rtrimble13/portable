@@ -32,7 +32,7 @@ ALLOWED: dict[str, frozenset[str]] = {
         {"portable_core.domain", "portable_core.errors", "portable_core.decimals"}
     ),
     "portable_core.errors": frozenset({"portable_core.errors"}),
-    # `po`'s optimizer (ADR 0057): arrays in, `Decimal` weights out. It reads
+    # `po`'s optimizer (ADR 0061): arrays in, `Decimal` weights out. It reads
     # nothing and writes nothing; the holdings it optimizes are handed to it.
     "portable_core.optimize": frozenset(
         {"portable_core.optimize", "portable_core.errors", "portable_core.decimals"}
@@ -256,7 +256,7 @@ def test_every_source_package_is_importable() -> None:
         importlib.import_module(package)
 
 
-#: The numerical stack, and the solvers behind it (ADR 0057 §6).
+#: The numerical stack, and the solvers behind it (ADR 0061 §6).
 NUMERICAL: frozenset[str] = frozenset(
     {"numpy", "scipy", "cvxpy", "clarabel", "highspy", "osqp", "scs", "sklearn", "skfolio"}
 )
@@ -279,7 +279,7 @@ def _numerical_imports(path: Path) -> Iterator[tuple[str, int]]:
 
 
 def test_only_optimize_imports_numpy_or_cvxpy() -> None:
-    """ADR 0057 §6: floating point is confined to `portable_core/optimize/`.
+    """ADR 0061 §6: floating point is confined to `portable_core/optimize/`.
 
     The no-float rule keeps floats out of the money-critical packages; this
     keeps the numerical stack, and the floats it brings, out of everything

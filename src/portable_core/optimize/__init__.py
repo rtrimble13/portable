@@ -1,4 +1,4 @@
-"""`po`'s optimizer: the one place floating point and numpy meet `portable`. ADR 0057.
+"""`po`'s optimizer: the one place floating point and numpy meet `portable`. ADR 0061.
 
 The solvers work in IEEE doubles, and there is no way around that. So the
 boundary is drawn here, once:
@@ -14,7 +14,7 @@ boundary is drawn here, once:
 
 Nothing outside this package imports numpy, scipy, CVXPY or a solver
 (`tests/unit/test_layering.py`). Every money figure a proposal reports is
-recomputed in `Decimal` elsewhere, by replaying it (ADR 0057 §6).
+recomputed in `Decimal` elsewhere, by replaying it (ADR 0061 §6).
 """
 
 from __future__ import annotations

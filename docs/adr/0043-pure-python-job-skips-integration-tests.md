@@ -1,6 +1,6 @@
 # ADR 0043 — The pure-Python CI job skips the integration tests while nothing computes natively
 
-- **Status:** Superseded by [ADR 0057](0057-po-from-first-principles.md) (2026-12-05): with no extension there is no job with it off. Accepted (owner, 2026-11-16)
+- **Status:** Superseded by [ADR 0061](0061-po-from-first-principles.md) (2026-12-05): with no extension there is no job with it off. Accepted (owner, 2026-11-16)
 - **Date:** 2026-11-16
 - **Milestone:** v0.2
 - **Amends:** [ADR 0008](0008-cpp-integration-and-fallback.md), Consequences, first bullet: the

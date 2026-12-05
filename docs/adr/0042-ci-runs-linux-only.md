@@ -1,6 +1,6 @@
 # ADR 0042 — CI runs Linux only, for now
 
-- **Status:** Superseded by [ADR 0055](0055-linux-only.md) (2026-12-02): `portable` runs on Linux only, not only its CI. Accepted (owner, 2026-11-16)
+- **Status:** Superseded by [ADR 0059](0059-linux-only.md) (2026-12-02): `portable` runs on Linux only, not only its CI. Accepted (owner, 2026-11-16)
 - **Date:** 2026-11-16
 - **Milestone:** v0.2
 - **Amends:** [ADR 0008](0008-cpp-integration-and-fallback.md), Consequences, first bullet: CI no longer

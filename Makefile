@@ -1,7 +1,7 @@
 # `portable` — developer entry points.
 #
 # Every target here is also what CI runs; `make check` is the whole gate.
-# Linux only (ADR 0055).
+# Linux only (ADR 0059).
 
 PY ?= python
 VENV ?= .venv

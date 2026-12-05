@@ -1,4 +1,4 @@
-"""`Decimal` into the solver's arrays, and weights back out. ADR 0057 §6.
+"""`Decimal` into the solver's arrays, and weights back out. ADR 0061 §6.
 
 The only conversions between `Decimal` and binary floating point in
 `portable`. Each is explicit, and each line that makes one carries the no-float
@@ -26,7 +26,7 @@ Array = NDArray[np.float64]  # no-float: allow -- the solver's own array type
 
 #: The most negative eigenvalue, relative to the largest, still read as zero:
 #: a covariance computed in floating point is positive semi-definite only to
-#: rounding. Anything below it is refused, never repaired (ADR 0057 §3).
+#: rounding. Anything below it is refused, never repaired (ADR 0061 §3).
 PSD_TOLERANCE: Final = Decimal("1E-12")
 
 
@@ -97,7 +97,7 @@ def to_covariance(rows: Sequence[Sequence[Decimal]], *, what: str = "the covaria
 
 
 def weights_from(values: Array, *, what: str = "a weight") -> tuple[Decimal, ...]:
-    """The solver's weights as `Decimal`, at the 1e-10 boundary. ADR 0057 §6.
+    """The solver's weights as `Decimal`, at the 1e-10 boundary. ADR 0061 §6.
 
     Each value is converted exactly, then rounded once. A non-finite value is
     refused: it means the solve did not produce what it claims.

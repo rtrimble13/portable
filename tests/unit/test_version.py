@@ -2,7 +2,7 @@
 
 Several places carried a version number before: `pyproject.toml`,
 `portable_core`, `portable_pt`, `portable_pert` and the C++ extension (removed
-since, ADR 0057), each a literal `0.1.0` that agreed by coincidence.
+since, ADR 0061), each a literal `0.1.0` that agreed by coincidence.
 Every merge that ships is now a release, so the number moves often, and a copy
 left behind would be a release that misreports itself.
 

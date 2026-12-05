@@ -289,7 +289,7 @@ E_GIPS_THEORETICAL_LINK: Final = "PT-E-GIPS-THEORETICAL-LINK"
 #: ADR 0040 §6, PORT-GIPS-A03, B03. A gap Modified Dietz may not bridge.
 E_GIPS_VALUATION_GAP: Final = "PT-E-GIPS-VALUATION-GAP"
 
-#: ADR 0057 §6: an optimization `po` will not report. Each names its reason.
+#: ADR 0061 §6: an optimization `po` will not report. Each names its reason.
 E_OPT_INPUT: Final = "PT-E-OPT-INPUT"
 E_OPT_INFEASIBLE: Final = "PT-E-OPT-INFEASIBLE"
 E_OPT_UNBOUNDED: Final = "PT-E-OPT-UNBOUNDED"

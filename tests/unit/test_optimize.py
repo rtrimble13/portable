@@ -1,4 +1,4 @@
-"""`portable_core.optimize`: the float boundary and the solve-and-check step. ADR 0057, #13.
+"""`portable_core.optimize`: the float boundary and the solve-and-check step. ADR 0061, #13.
 
 Every figure here is held to something computed another way: the closed form
 for the minimum-variance portfolio in `Decimal`, and skfolio, an independent
@@ -115,7 +115,7 @@ def test_long_only_min_variance_matches_skfolio() -> None:
 
 
 def test_weights_cross_back_as_decimal_quantized() -> None:
-    """ADR 0057 §6: 1e-10, half-even, and no negative zero."""
+    """ADR 0061 §6: 1e-10, half-even, and no negative zero."""
     found = weights_from(np.array([1 / 3, -1e-17, 0.25, 0.123456789049999]))
     assert found == (D("0.3333333333"), D("0E-10"), D("0.2500000000"), D("0.1234567890"))
     assert not found[1].is_signed()
@@ -165,7 +165,7 @@ def test_a_violated_constraint_on_the_returned_point_is_refused() -> None:
 
 
 def test_no_solve_sets_a_time_limit() -> None:
-    """ADR 0057 §7: an answer never depends on the clock."""
+    """ADR 0061 §7: an answer never depends on the clock."""
     for solver in SolverName:
         for cap in (None, 100):
             assert not [k for k in _options(solver, cap) if "time" in k.lower()]

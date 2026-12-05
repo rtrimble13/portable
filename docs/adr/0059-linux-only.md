@@ -1,4 +1,4 @@
-# ADR 0055 — `portable` runs on Linux only
+# ADR 0059 — `portable` runs on Linux only
 
 - **Status:** Accepted (owner, 2026-12-02)
 - **Date:** 2026-12-02

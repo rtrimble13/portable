@@ -281,7 +281,7 @@ in-kind lots and short sales.
 
 ## v0.3 — `po`, optimization
 
-Decided in [ADR 0057](adr/0057-po-from-first-principles.md): Python on CVXPY,
+Decided in [ADR 0061](adr/0061-po-from-first-principles.md): Python on CVXPY,
 with Clarabel for continuous problems and HiGHS for integer ones. `.port` and
 `.bmk` are the inputs. Every proposal is checked in `Decimal` by replaying it
 as a dry run, and there is no C++. `rtrimble13/po` (`portopt`) is a feature
@@ -318,7 +318,7 @@ backtesting · stress testing and historical replays · option greeks and scenar
 surfaces · fixed income duration and key-rate durations · drawdown and tail
 analytics.
 
-Python with numpy and scipy, sharing `po`'s estimation (ADR 0057). There is no C++.
+Python with numpy and scipy, sharing `po`'s estimation (ADR 0061). There is no C++.
 
 ---
 

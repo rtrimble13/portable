@@ -27,7 +27,7 @@ __all__ = [
 ENV_PREFIX: Final = "PORTABLE_"
 
 #: ``PORTABLE_BUILD_*`` variables were build options for the C++ extension,
-#: removed with it (ADR 0057). A shell that still sets one is not reporting a
+#: removed with it (ADR 0061). A shell that still sets one is not reporting a
 #: setting, so they are not read as configuration.
 BUILD_ENV_PREFIX: Final = "PORTABLE_BUILD_"
 

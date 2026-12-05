@@ -54,7 +54,7 @@ jobs:
 
   # ── The suite, across the supported Pythons ───────────────────────────────
   #
-  # Linux only (ADR 0055).
+  # Linux only (ADR 0059).
   test:
     name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }}
     runs-on: ubuntu-latest
@@ -79,7 +79,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt -c constraints.txt
 
-      - name: Install, editable, pure Python (ADR 0057)
+      - name: Install, editable, pure Python (ADR 0061)
         run: python -m pip install -e . --no-build-isolation --no-deps
 
       # -n auto: one pytest-xdist worker per runner core; --dist loadfile

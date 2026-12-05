@@ -6,7 +6,7 @@ when ``PYTHONIOENCODING`` names something else. That reaches
 ``pt holdings --format json > out.json``, ``| jq``, anything a script or an
 agent captures, and the test harness. The failure was first seen on Windows,
 whose redirected stdout is cp1252; `portable` now runs on Linux only
-(ADR 0055), and the rule stays because a Linux locale can break it the same
+(ADR 0059), and the rule stays because a Linux locale can break it the same
 way.
 
 Two things followed, and both break a `CLAUDE.md` rule:

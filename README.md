@@ -22,7 +22,7 @@ failure mode**, worse than a crash and worse than a missing feature. When
 | **`pt`** | Portfolio and account definition, transactions, history | **built** (v0.1) |
 | `pert` | Performance, attribution, risk-adjusted returns | **partly built**: `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044); `twr` and `periods` set the benchmark and active return beside each return (ADR 0050); `pert risk` gives the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), with tracking error, information ratio and capture beside the benchmark (ADR 0054); `pert summary` puts it all on one page (ADR 0052); `pert after-tax` gives the USIPC pre-liquidation return and its three-year standard deviation, as supplemental information (ADR 0053, phases 1 and 3); the rest is milestone `v0.2` |
 | `bmk` | Benchmark and synthetic indexes in a `.bmk` file | **built**: custom, equal, cap and price weighting; `pt benchmark import` and `pt benchmark assign` make one a portfolio's benchmark ([ADR 0050](docs/adr/0050-benchmark-construction.md), [docs/bmk-format.md](docs/bmk-format.md)) |
-| `po` | Portfolio optimization over a `.port` or a `.bmk`: mean-variance, Black-Litterman, CVaR, risk parity, tax-aware rebalancing | stub — designed in [ADR 0057](docs/adr/0057-po-from-first-principles.md), milestone `v0.3` |
+| `po` | Portfolio optimization over a `.port` or a `.bmk`: mean-variance, Black-Litterman, CVaR, risk parity, tax-aware rebalancing | stub — designed in [ADR 0061](docs/adr/0061-po-from-first-principles.md), milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — milestone `v0.4` |
 | `portable` | Commands shared by the family: `portable config show` | **built** |
 

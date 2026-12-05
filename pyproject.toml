@@ -1,5 +1,5 @@
 [build-system]
-# Pure Python (ADR 0057): no compiler at install.
+# Pure Python (ADR 0061): no compiler at install.
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
@@ -27,7 +27,7 @@ classifiers = [
 dependencies = [
   "typer>=0.12",
   "rich>=13.7",
-  # po's optimizer (ADR 0057), imported only by portable_core.optimize
+  # po's optimizer (ADR 0061), imported only by portable_core.optimize
   "cvxpy>=1.6",
   "clarabel>=0.9",
   "highspy>=1.7",

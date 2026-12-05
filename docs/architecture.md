@@ -64,7 +64,7 @@ and default to the wall clock.
 | `persistence/` | `domain/`, `schema/`, `errors/` | `services/`, `providers/`, `cli/` |
 | `providers/` | `domain/`, `config/`, `errors/` | `services/`, `persistence/`, `cli/` |
 | `formatters/` | `domain/`, `errors/` | `services/`, `persistence/`, `providers/` |
-| `optimize/` | `errors/`, `decimals`, and numpy, scipy, CVXPY and the solvers | everything else in core: it is handed arrays and returns `Decimal` weights (ADR 0057) |
+| `optimize/` | `errors/`, `decimals`, and numpy, scipy, CVXPY and the solvers | everything else in core: it is handed arrays and returns `Decimal` weights (ADR 0061) |
 | `cli/` | everything in core | any other CLI package |
 
 `tests/unit/test_layering.py` enforces this by walking the import graph. It also
@@ -75,7 +75,7 @@ enforces the two placement rules that matter most:
   since ADR 0032 it reaches fafnir only by running `duk`.
 - **Nothing fafnir-shaped appears outside `providers/fafnir.py`.** (ADR 0006,
   ADR 0029, ADR 0032)
-- **numpy, scipy, CVXPY and the solvers appear only in `optimize/`.** (ADR 0057)
+- **numpy, scipy, CVXPY and the solvers appear only in `optimize/`.** (ADR 0061)
   Floating point is confined there: weights leave it as `Decimal`.
 
 **No CLI imports another CLI.** If `pert` and `po` would need the same code, that
@@ -231,7 +231,7 @@ confirm every write unasked. A unit test holds the eight to the
 `config.get(...)` calls in the source, so the list cannot drift.
 
 `PORTABLE_BUILD_*` variables were build options for the C++ extension, removed
-with it (ADR 0057), and are not read as configuration.
+with it (ADR 0061), and are not read as configuration.
 
 **What is deliberately *not* configuration:** the large-cash-flow and materiality
 thresholds. Those are effective-dated rows in the `.port` file (`return_policy`),
@@ -335,7 +335,7 @@ requires — at minimum `PT-E-GIPS-NO-FLOW-POLICY` and
 
 ## 10. No C++
 
-`portable` is pure Python ([ADR 0057](adr/0057-po-from-first-principles.md)),
+`portable` is pure Python ([ADR 0061](adr/0061-po-from-first-principles.md)),
 and the wheel is built by hatchling with no compiler. `cpp/`, the
 `portable_native` probe and the fallback contract of ADR 0008 are gone.
 

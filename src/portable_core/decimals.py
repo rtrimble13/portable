@@ -81,7 +81,7 @@ CENT: Final[Decimal] = Decimal("0.01")
 QUANTITY_PLACES: Final[Decimal] = Decimal("0.000001")
 
 #: The quantum an optimizer's weight is rounded to as it crosses back from the
-#: solver's floating point (ADR 0057 §6). Below one share of any position worth
+#: solver's floating point (ADR 0061 §6). Below one share of any position worth
 #: less than $10 billion, and far finer than any solver's own tolerance.
 WEIGHT_QUANTUM: Final[Decimal] = Decimal("1E-10")
 
@@ -165,7 +165,7 @@ def quantize_money(value: Decimal, *, quantum: Decimal = CENT) -> Decimal:
 
 
 def quantize_weight(value: Decimal) -> Decimal:
-    """Round an optimizer's weight to :data:`WEIGHT_QUANTUM`. ADR 0057 §6.
+    """Round an optimizer's weight to :data:`WEIGHT_QUANTUM`. ADR 0061 §6.
 
     The one boundary a weight crosses from the solver into `Decimal`. After it,
     a weight is never a float again: share counts, trades and taxes are

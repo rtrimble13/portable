@@ -1,4 +1,4 @@
-"""Building blocks: small, tested pieces a method is composed from. ADR 0057 §4.
+"""Building blocks: small, tested pieces a method is composed from. ADR 0061 §4.
 
 Each returns CVXPY expressions or constraints. Phase 1 starts with what a
 minimum-variance portfolio needs; constraints (#17) and methods (#90) add the

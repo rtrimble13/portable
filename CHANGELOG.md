@@ -23,7 +23,7 @@ Two rules specific to this repository:
 ### Added
 
 - **`portable_core.optimize`, the foundation `po` is built on** (issue #13,
-  [ADR 0057](docs/adr/0057-po-from-first-principles.md)). It has no command
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). It has no command
   yet; `po` stays a stub until #14–#18.
   - **The one place floating point and numpy meet `portable`.** `Decimal`
     inputs become arrays through their strings. Weights come back as `Decimal`
@@ -45,7 +45,7 @@ Two rules specific to this repository:
 - **Python 3.12 or later is required**, raised from 3.11, so that numpy and
   scipy can follow their current releases. CI tests 3.12 and 3.13, with no
   3.11 job left.
-- **`portable` is pure Python** ([ADR 0057](docs/adr/0057-po-from-first-principles.md)).
+- **`portable` is pure Python** ([ADR 0061](docs/adr/0061-po-from-first-principles.md)).
   - **Removed with the C++ extension, which nothing called:** `cpp/`,
     `portable_core.native`, pybind11, scikit-build-core, `make cpp`, and the
     `cpp` and `no-native` CI jobs.
@@ -53,7 +53,7 @@ Two rules specific to this repository:
     install needs no compiler.
   - **One output change:** `pt info` no longer reports `native_implementation`.
   - **Pins:** `constraints.txt` is now a full `pip freeze`.
-- **`portable` runs on Linux only** ([ADR 0055](docs/adr/0055-linux-only.md),
+- **`portable` runs on Linux only** ([ADR 0059](docs/adr/0059-linux-only.md),
   superseding ADR 0042). What existed only for Windows is removed:
   - `scripts/bootstrap.ps1` and the instructions that pointed to it;
   - the `Makefile`'s Windows branch;

@@ -1,4 +1,4 @@
-"""A program with named constraints, and the step that vouches for its solution. ADR 0057 §6-7.
+"""A program with named constraints, and the step that vouches for its solution. ADR 0061 §6-7.
 
 `po` reports nothing a solver returned without checking it. :func:`solve`
 refuses, with a stable code and its reason:
@@ -53,7 +53,7 @@ FEASIBILITY_TOLERANCE: Final = Decimal("1E-7")
 
 
 class SolverName(StrEnum):
-    """The solvers `po` uses (ADR 0057 §1). Never chosen silently."""
+    """The solvers `po` uses (ADR 0061 §1). Never chosen silently."""
 
     #: Interior point, for continuous programs: LP, QP, SOCP, exponential cone.
     CLARABEL = "CLARABEL"
@@ -77,7 +77,7 @@ class Program:
 
 @dataclass(frozen=True, slots=True)
 class Solved:
-    """What produced a result, recorded on it (ADR 0057 §4, §7). No wall-clock time."""
+    """What produced a result, recorded on it (ADR 0061 §4, §7). No wall-clock time."""
 
     solver: str
     solver_version: str
@@ -91,7 +91,7 @@ class Solved:
 
 
 def _options(solver: SolverName, max_iterations: int | None) -> dict[str, Any]:
-    """The options a solve is given. Never a time limit (ADR 0057 §7)."""
+    """The options a solve is given. Never a time limit (ADR 0061 §7)."""
     if solver is SolverName.HIGHS:
         options: dict[str, Any] = {"threads": 1}
         if max_iterations is not None:
@@ -150,7 +150,7 @@ def solve(
     solver: SolverName | None = None,
     max_iterations: int | None = None,
 ) -> Solved:
-    """Solve *program* and vouch for the result, or refuse it. ADR 0057 §6.
+    """Solve *program* and vouch for the result, or refuse it. ADR 0061 §6.
 
     The solver is Clarabel for a continuous program and HiGHS for one with
     integer variables, unless *solver* names one. *max_iterations* caps the

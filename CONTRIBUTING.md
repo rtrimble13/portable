@@ -134,7 +134,7 @@ has a test that fails without your change.
 
 ## No C++
 
-`portable` is pure Python ([ADR 0057](docs/adr/0057-po-from-first-principles.md)).
+`portable` is pure Python ([ADR 0061](docs/adr/0061-po-from-first-principles.md)).
 `po`'s solvers are compiled libraries called through CVXPY, and floating point
 is confined to `portable_core/optimize/`. A native need, if a profile ever shows
 one, starts with a new ADR.

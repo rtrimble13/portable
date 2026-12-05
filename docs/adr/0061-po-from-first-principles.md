@@ -1,4 +1,4 @@
-# ADR 0057 — `po` from first principles: Python on a convex modelling layer, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++
+# ADR 0061 — `po` from first principles: Python on a convex modelling layer, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++
 
 - **Status:** Accepted (owner, 2026-12-05). The owner asked for `po` to be
   reconsidered from first principles, with no prior ADR binding it, and
@@ -7,7 +7,7 @@
 - **Date:** 2026-12-05
 - **Milestone:** v0.3
 - **Supersedes:**
-  - [ADR 0056](0056-portopt-integration.md), proposed and never accepted;
+  - [ADR 0060](0060-portopt-integration.md), proposed and never accepted;
   - [ADR 0008](0008-cpp-integration-and-fallback.md): the C++ extension and
     its reference-implementation rule;
   - [ADR 0043](0043-pure-python-job-skips-integration-tests.md): the job with
@@ -370,7 +370,7 @@ Where the code settles what the text above left open:
 
 ## Alternatives considered
 
-- **Integrate `portopt`** (ADR 0056). Its solver cannot express the tax
+- **Integrate `portopt`** (ADR 0060). Its solver cannot express the tax
   model, hard group limits or integer constraints without new C++ for each,
   and its CVaR is approximate.
 - **Write the optimizer in C++ from scratch.** That rebuilds what Clarabel and
