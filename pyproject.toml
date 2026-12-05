@@ -12,7 +12,7 @@ dynamic = ["version"]
 description = "A family of standalone command-line tools for investment portfolio analysis"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [{ name = "rtrimble13" }]
 keywords = ["portfolio", "investment", "tax-lots", "performance", "finance"]
 classifiers = [
@@ -20,7 +20,6 @@ classifiers = [
   "Intended Audience :: Financial and Insurance Industry",
   "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX :: Linux",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Topic :: Office/Business :: Financial :: Investment",
@@ -77,7 +76,7 @@ include = ["src/**", "schemas/**", "docs/**", "README.md", "LICENSE", "CHANGELOG
 # ── ruff ─────────────────────────────────────────────────────────────────────
 [tool.ruff]
 line-length = 96
-target-version = "py311"
+target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -114,7 +113,7 @@ known-first-party = ["portable_core", "portable_pt", "portable_pert", "portable_
 
 # ── mypy ─────────────────────────────────────────────────────────────────────
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 files = ["src", "tests"]
 warn_unused_configs = true
 warn_redundant_casts = true

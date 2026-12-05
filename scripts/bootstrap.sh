@@ -22,14 +22,14 @@ done
 
 PY="${PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
-  echo "error: $PY not found. portable needs Python 3.11 or newer." >&2
+  echo "error: $PY not found. portable needs Python 3.12 or newer." >&2
   exit 1
 fi
 
 "$PY" - <<'PYCHECK'
 import sys
-if sys.version_info < (3, 11):
-    sys.exit(f"error: Python 3.11+ required, found {sys.version.split()[0]}")
+if sys.version_info < (3, 12):
+    sys.exit(f"error: Python 3.12+ required, found {sys.version.split()[0]}")
 PYCHECK
 
 echo "==> virtualenv at $VENV"

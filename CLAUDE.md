@@ -298,7 +298,7 @@ information and follow the USIPC After-Tax Performance Standards, not GIPS
 
 ## Conventions
 
-**Python.** 3.11+, stdlib `venv` and `pip`. `src/` layout, editable install. Typer for
+**Python.** 3.12+, stdlib `venv` and `pip`. `src/` layout, editable install. Typer for
 CLIs, Rich for human output. ruff for lint and format. mypy strict on `portable_core`.
 Type-annotate everything public.
 

@@ -42,6 +42,9 @@ Two rules specific to this repository:
 
 ### Changed
 
+- **Python 3.12 or later is required**, raised from 3.11, so that numpy and
+  scipy can follow their current releases. CI tests 3.12 and 3.13, with no
+  3.11 job left.
 - **`portable` is pure Python** ([ADR 0057](docs/adr/0057-po-from-first-principles.md)).
   - **Removed with the C++ extension, which nothing called:** `cpp/`,
     `portable_core.native`, pybind11, scikit-build-core, `make cpp`, and the

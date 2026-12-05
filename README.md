@@ -33,7 +33,7 @@ Each is standalone. No CLI imports another; shared logic lives in
 
 ## Install
 
-Requires Python 3.11+ on Linux. Everything is Python; no compiler is needed.
+Requires Python 3.12+ on Linux. Everything is Python; no compiler is needed.
 
 ```bash
 git clone https://github.com/rtrimble13/portable
@@ -210,7 +210,7 @@ make docs        # regenerate docs/schema.md from the DDL comments
 make check       # everything CI runs
 ```
 
-CI runs Linux across Python 3.11, 3.12 and 3.13. Contributions:
+CI runs Linux across Python 3.12 and 3.13. Contributions:
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---

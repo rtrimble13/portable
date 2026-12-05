@@ -324,10 +324,12 @@ Where the code settles what the text above left open:
   `make install` builds without isolation. `PORTABLE_BUILD_*` variables are
   still not read as configuration, so a shell that sets one is not told it
   set a setting. `pt info` no longer reports a `native_implementation`.
-- **numpy 2.3 and scipy 1.16 are pinned**: the newest releases that still
-  support Python 3.11, which `portable` declares and CI tests. numpy 2.5 and
-  scipy 1.18 need 3.12. Raising the floor is a decision of its own.
-  `constraints.txt` is now a full `pip freeze`, as its header always said.
+- **Python 3.12 is the floor** (the owner, 2026-12-05). numpy 2.5 and scipy
+  1.18 need it, so `requires-python`, ruff's and mypy's targets, the bootstrap
+  and CI moved from 3.11 to 3.12. CI tests 3.12 and 3.13, with coverage
+  measured on 3.12. Ruff's 3.12 target turned four generics into type
+  parameters. `constraints.txt` is now a full `pip freeze`, as its header
+  always said.
 - **Riskfolio-Lib is not installed yet.** skfolio is the oracle for #13.
   Riskfolio-Lib joins with #90, if a method there needs a second one.
 - **The refusals** are `PT-E-OPT-INPUT`, `-INFEASIBLE`, `-UNBOUNDED`,

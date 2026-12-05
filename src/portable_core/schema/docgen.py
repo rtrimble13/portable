@@ -36,7 +36,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TextIO, TypeVar
+from typing import TextIO
 
 from portable_core.schema.migrations import CURRENT_SCHEMA_VERSION, available_migrations
 
@@ -53,7 +53,6 @@ _CREATE_TRIGGER = re.compile(
     r"^\s*CREATE\s+TRIGGER(\s+IF\s+NOT\s+EXISTS)?\s+(?P<name>\w+)", re.IGNORECASE
 )
 #: An index ``(name, columns)`` or a trigger ``(name, doc)``.
-_Named = TypeVar("_Named", tuple[str, str], tuple[str, list[str]])
 
 _ALTER_RENAME = re.compile(
     r'^\s*ALTER\s+TABLE\s+"?(?P<old>\w+)"?\s+RENAME\s+TO\s+"?(?P<new>\w+)"?', re.IGNORECASE
@@ -307,7 +306,9 @@ def _inherit(table: Table, previous: Table) -> None:
             table.triggers[mine[0]] = (trigger[0], trigger[1])
 
 
-def _put(items: list[_Named], item: _Named) -> None:
+def _put[Named: (tuple[str, str], tuple[str, list[str]])](
+    items: list[Named], item: Named
+) -> None:
     """Add *item*, replacing one of the same name: a rebuild recreates by name.
 
     A recreation that says nothing about itself keeps the earlier

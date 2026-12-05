@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
@@ -61,13 +61,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.12", "3.13"]
         # Coverage is measured on one Python. No code in src/ branches on the
-        # version, so the others would measure the same lines, and tracing is
-        # what made the 3.12 job the slowest in the matrix. 3.11 is the floor
-        # of requires-python.
+        # version, so the other would measure the same lines. 3.12 is the
+        # floor of requires-python.
         include:
-          - python: "3.11"
+          - python: "3.12"
             coverage: true
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +125,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: The version rises with what ships
         run: python scripts/check_version.py
 
