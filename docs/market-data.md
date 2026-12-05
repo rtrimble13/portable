@@ -28,7 +28,7 @@ shape, so a provider that *claims* a capability it does not implement fails at
 the boundary rather than three frames into a valuation.
 
 ```bash
-pt --port p.port info --format json | jq .data.native_implementation
+pt --port p.port info --format json | jq .data.portable_version
 pt --port p.port instrument sync -S fafnir     # compare the master; mirrors duk's -S
 ```
 

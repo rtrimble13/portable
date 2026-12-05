@@ -5,7 +5,7 @@ name: release
 # alpha-tango release the same way). The pull request chose the number, and CI's
 # `version` job held it to the rules (scripts/check_version.py). This installs
 # the pushed commit as the owner does, checks that the source constant, the
-# distribution metadata, the native extension and every CLI say that number,
+# distribution metadata and every CLI say that number,
 # then creates the tag vX.Y.Z at that commit with the GitHub release. The notes
 # open with what the owner runs after `git pull` (a reinstall, `pt migrate`),
 # carry the version's CHANGELOG.md section, and end with the merged pull
@@ -78,9 +78,9 @@ jobs:
             echo "tagged=${tagged}"
           } >> "${GITHUB_OUTPUT}"
 
-      # Installed, as `make install` installs it, with the native extension:
-      # this is what proves the pyproject.toml wiring reads the source constant,
-      # and CMake too, which the source-only tests cannot check.
+      # Installed, as `make install` installs it: this is what proves the
+      # pyproject.toml wiring reads the source constant, which the source-only
+      # tests cannot check.
       - name: Install the commit as the owner does
         if: steps.plan.outputs.due == 'true'
         run: |
@@ -88,7 +88,7 @@ jobs:
           python -m pip install -r requirements-dev.txt -c constraints.txt
           python -m pip install -e . --no-build-isolation --no-deps
 
-      - name: The source, the metadata, the extension and every CLI say the version
+      - name: The source, the metadata and every CLI say the version
         if: steps.plan.outputs.due == 'true'
         env:
           VERSION: ${{ steps.plan.outputs.version }}
@@ -96,14 +96,12 @@ jobs:
           set -euo pipefail
           SOURCE="$(python -c 'import portable_core; print(portable_core.__version__)')"
           DIST="$(python -c 'import importlib.metadata as m; print(m.version("portable"))')"
-          NATIVE="$(python -c 'from portable_core import native; assert native.HAVE_NATIVE, "the extension did not build"; print(native.build_info().module_version)')"
           echo "release   : v${VERSION}"
           echo "source    : ${SOURCE}"
           echo "metadata  : ${DIST}"
-          echo "extension : ${NATIVE}"
-          if [[ "${SOURCE}" != "${VERSION}" || "${DIST}" != "${VERSION}" || "${NATIVE}" != "${VERSION}" ]]; then
-            echo "::error::The source (${SOURCE}), the distribution metadata (${DIST}) and the" \
-                 "extension (${NATIVE}) must all say ${VERSION}. The version wiring is broken." >&2
+          if [[ "${SOURCE}" != "${VERSION}" || "${DIST}" != "${VERSION}" ]]; then
+            echo "::error::The source (${SOURCE}) and the distribution metadata (${DIST})" \
+                 "must both say ${VERSION}. The version wiring is broken." >&2
             exit 1
           fi
           for cli in pt pert bmk po risky portable; do

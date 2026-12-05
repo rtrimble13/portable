@@ -47,7 +47,7 @@ make bump BUMP=minor               # set this branch's version; then commit it
    includes it):
    - **The version is `X.Y.Z` and never goes down.**
    - **A change to what ships raises it above the base branch's.** What ships
-     is `src/`, `schemas/`, `cpp/`, `pyproject.toml`, and `scripts/xlsx_to_csv.py`,
+     is `src/`, `schemas/`, `pyproject.toml`, and `scripts/xlsx_to_csv.py`,
      a step of a broker import. A pull request that changes only docs, tests,
      CI, the sample or the repository's own scripts keeps the version, and its
      merge releases nothing.
@@ -59,9 +59,9 @@ make bump BUMP=minor               # set this branch's version; then commit it
 3. **The merge publishes it.** On each push to `main`,
    `.github/workflows/release.yml` reads `__version__`. If GitHub has no release
    of it, the workflow:
-   - **installs the commit** as `make install` does, with the native extension;
+   - **installs the commit** as `make install` does;
    - **checks that the number matches everywhere**: the source, the
-     distribution metadata, the extension, and all six CLIs (`pt`, `pert`,
+     distribution metadata, and all six CLIs (`pt`, `pert`,
      `bmk`, `po`, `risky`, `portable`);
    - **creates the tag `vX.Y.Z`** at that commit, with the GitHub release.
 
@@ -86,14 +86,11 @@ pt --version
 
 That is the whole upgrade for most releases. `make install` is in every
 release's notes, even one that changes only Python. An editable install reads the Python from the
-checkout, but two records of the version do not:
-- **pip's record**, which `pip show portable` reads;
-- **the native extension**, compiled with the number it was built with.
-
-Both keep the old number until pip runs again. Every release changes the
-number, and `make check` holds both records to the source, so without the
-reinstall two version tests fail. The notes also name any dependency or
-`cpp/` change, which needs pip to run anyway.
+checkout, but pip's record of the version, which `pip show portable` reads,
+does not. It keeps the old number until pip runs again. Every release changes
+the number, and `make check` holds pip's record to the source, so without the
+reinstall a version test fails. The notes also name any dependency change,
+which needs pip to run anyway.
 
 A release's notes say when it needs more:
 - **A schema migration was added**: run `pt --port FILE migrate` for every
@@ -130,12 +127,10 @@ There is one place: `__version__` in `src/portable_core/__init__.py`, a plain
 string literal.
 - **The other packages re-export it**: `portable_pt`, `portable_pert`,
   `portable_po` and `portable_risky`.
-- **`pyproject.toml` reads it** through `[tool.scikit-build.metadata.version]`.
-- **`cpp/CMakeLists.txt` reads the same line** and defines `PORTABLE_VERSION`
-  for the extension.
+- **`pyproject.toml` reads it** through hatchling's `[tool.hatch.version]`.
 
 `tests/unit/test_version.py` asserts each link, including that no second
-`__version__` literal appears in `src/` and no version literal in `cpp/`.
+`__version__` literal appears in `src/`.
 
 ## Choosing the number
 

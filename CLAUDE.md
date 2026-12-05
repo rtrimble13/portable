@@ -9,8 +9,8 @@ every agent session here.
 
 `portable` is a family of standalone Python CLIs for investment portfolio analysis,
 sharing one framework (`portable_core`), one on-disk portfolio format (`.port`, SQLite),
-one index format (`.bmk`, SQLite, ADR 0050), and one set of output conventions. All of it is Python;
-the C++ scaffolding in `cpp/` is being removed (ADR 0057, issue #13).
+one index format (`.bmk`, SQLite, ADR 0050), and one set of output conventions. All of it is
+Python, with no C++ (ADR 0057).
 
 The owner is a CFA charterholder who uses these tools on a real, tax-aware, multi-account
 portfolio, to plan trades and to cross-check the custodian. Taxes are filed from the
@@ -118,11 +118,10 @@ src/portable_core/
   errors/        # PortableError hierarchy, stable error codes
   cli/           # shared CLI plumbing every tool builds on
   optimize/      # po's holdings model, estimation and solver blocks — the only place
-                 # floats and numpy/CVXPY are allowed (ADR 0057; built from #13)
+                 # floats and numpy/CVXPY are allowed (ADR 0057)
 src/portable_pt/         # the pt CLI — thin
 src/portable_bmk/        # the bmk CLI — thin; the index arithmetic is in portable_core
 src/portable_pert/ po/ risky/   # stubs
-cpp/                     # being removed (ADR 0057, #13): no C++ in portable
 tests/unit/ integration/ property/ fixtures/
 schemas/                 # JSON Schema per command output
 docs/  docs/adr/         # architecture, domain model, tax methodology, GIPS, decisions
@@ -327,8 +326,8 @@ drop it without noticing.
 **Commits.** Conventional Commits, small and reviewable, message explains *why*. Tests
 land with the code they test, not after.
 
-**No C++** (ADR 0057). `portable` is pure Python, and `cpp/` is removed by #13. A
-native need, if a profile ever shows one, starts with a new ADR. `po`'s solvers
+**No C++** (ADR 0057). `portable` is pure Python, built by hatchling. A native need,
+if a profile ever shows one, starts with a new ADR. `po`'s solvers
 (Clarabel, HiGHS) are compiled libraries called through CVXPY, and floats are confined
 to `portable_core/optimize/`; every money figure a proposal reports is recomputed in
 `Decimal` by replaying it as a dry run.
@@ -344,7 +343,6 @@ make lint                     # ruff check + format --check + the no-float and
 make types                    # mypy
 make test                     # full pytest suite incl. property + integration
 make test-fast                # unit only — the pre-commit subset
-make cpp                      # configure, build, and run Catch2 (until #13 removes cpp/)
 make schemas                  # regenerate + validate JSON Schemas
 make docs                     # regenerate docs/schema.md and docs/bmk-schema.md
 make fixtures                 # rebuild examples/sample.port, sample_prices.csv, sample.bmk
@@ -360,7 +358,7 @@ Also available: `make install`, `make format`, `make coverage`, `make clean`,
 written once, `__version__` in `src/portable_core/__init__.py`. A pull request
 that changes what ships raises it with `make bump`, which also turns
 `CHANGELOG.md`'s `[Unreleased]` into the release's dated section. What ships
-is `src/`, `schemas/`, `cpp/`, `pyproject.toml` and `scripts/xlsx_to_csv.py`.
+is `src/`, `schemas/`, `pyproject.toml` and `scripts/xlsx_to_csv.py`.
 Merging publishes `vX.Y.Z`. CI's `version` job is the gate:
 - a migration, or a new major output schema, is a minor release at least;
 - a fix that moves a reported number should be one too.

@@ -1,12 +1,13 @@
 [build-system]
-requires = ["scikit-build-core>=0.9", "pybind11>=2.12"]
-build-backend = "scikit_build_core.build"
+# Pure Python (ADR 0057): no compiler at install.
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
 
 [project]
 name = "portable"
 # Read from the one place it is written, src/portable_core/__init__.py, so the
 # distribution metadata and `pt --version` cannot disagree (ADR 0049). See
-# [tool.scikit-build.metadata.version] below.
+# [tool.hatch.version] below.
 dynamic = ["version"]
 description = "A family of standalone command-line tools for investment portfolio analysis"
 readme = "README.md"
@@ -47,17 +48,15 @@ portable = "portable_core.cli.portable_cmd:main"
 Homepage = "https://github.com/rtrimble13/portable"
 Documentation = "https://github.com/rtrimble13/portable/tree/main/docs"
 
-# ── scikit-build-core ────────────────────────────────────────────────────────
-# The extension is real but optional (ADR 0008): PORTABLE_BUILD_NATIVE=OFF
-# yields a complete, correct, pure-Python install. That is not a degraded
-# mode — it is the reference implementation the differential tests compare
-# against, and it is what lets someone without a compiler still read their
-# own tax report.
-[tool.scikit-build]
-minimum-version = "0.9"
-cmake.source-dir = "cpp"
-cmake.version = ">=3.20"
-wheel.packages = [
+# ── hatchling ───────────────────────────────────────────────────────────────
+# The version is a source constant, not derived from a git tag: the owner
+# upgrades with `git pull` into an editable install, and a version computed
+# when pip runs would describe whenever pip last ran (ADR 0049).
+[tool.hatch.version]
+path = "src/portable_core/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = [
   "src/portable_core",
   "src/portable_pt",
   "src/portable_pert",
@@ -65,19 +64,9 @@ wheel.packages = [
   "src/portable_po",
   "src/portable_risky",
 ]
-sdist.include = ["cpp/**", "src/**", "schemas/**", "docs/**"]
-build-dir = "build/{wheel_tag}"
 
-# The version is a source constant, not derived from a git tag: the owner
-# upgrades with `git pull` into an editable install, and a version computed
-# when pip runs would describe whenever pip last ran (ADR 0049).
-[tool.scikit-build.metadata.version]
-provider = "scikit_build_core.metadata.regex"
-input = "src/portable_core/__init__.py"
-
-[tool.scikit-build.cmake.define]
-PORTABLE_BUILD_NATIVE = "ON"
-PORTABLE_BUILD_TESTS = "OFF"
+[tool.hatch.build.targets.sdist]
+include = ["src/**", "schemas/**", "docs/**", "README.md", "LICENSE", "CHANGELOG.md"]
 
 # ── ruff ─────────────────────────────────────────────────────────────────────
 [tool.ruff]
@@ -141,11 +130,9 @@ check_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = [
-  "portable_native.*",
   "hypothesis.*",
   "jsonschema.*",
   "referencing.*",
-  "yaml.*",
 ]
 ignore_missing_imports = true
 
@@ -160,7 +147,6 @@ markers = [
   "property: hypothesis-driven invariant tests",
   "gips: acceptance tests named in docs/gips-standard.md",
   "golden: golden-file output comparisons",
-  "native: requires the compiled portable_native extension",
   "slow: excluded from make test-fast",
   "needs_fresh_install: only meaningful when pip has run since the version changed",
 ]

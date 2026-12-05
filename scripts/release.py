@@ -313,7 +313,6 @@ def changes_since(version: str) -> Changes:
             for p in changed
             if p in {"pyproject.toml", "requirements-dev.txt", "constraints.txt"}
         }
-        | {"cpp/" for p in changed if p.startswith("cpp/")}
     )
     added = git("diff", "--name-only", "--diff-filter=A", previous, "HEAD", check=False)
     schemas = git("ls-tree", "-r", "--name-only", previous, "--", "schemas", check=False)
@@ -338,14 +337,14 @@ def _why_install(changes: Changes) -> str:
     """Why `make install` follows the pull: every release changes the version.
 
     An editable install reads the Python from the checkout, but pip's record
-    and the compiled extension keep the number they were installed with until
-    pip runs again, and `make check` holds both to the source.
+    keeps the number it was installed with until pip runs again, and
+    `make check` holds it to the source.
     """
     if changes.previous is None:
         return "this is the first release"
     if changes.reinstall:
         return f"every release, and {', '.join(changes.reinstall)} changed"
-    return "every release: pip and the native extension record the version"
+    return "every release: pip records the version"
 
 
 def notes(version: str, changes: Changes, changelog: str, repository: str) -> str:

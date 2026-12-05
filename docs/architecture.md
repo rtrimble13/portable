@@ -227,8 +227,8 @@ Whether any flag-only key should be honoured from a file is open: `yes` would th
 confirm every write unasked. A unit test holds the eight to the
 `config.get(...)` calls in the source, so the list cannot drift.
 
-`PORTABLE_BUILD_*` variables are build options for the installer, and are not
-read as configuration at all.
+`PORTABLE_BUILD_*` variables were build options for the C++ extension, removed
+with it (ADR 0057), and are not read as configuration.
 
 **What is deliberately *not* configuration:** the large-cash-flow and materiality
 thresholds. Those are effective-dated rows in the `.port` file (`return_policy`),
@@ -330,48 +330,17 @@ requires — at minimum `PT-E-GIPS-NO-FLOW-POLICY` and
 
 ---
 
-## 10. C++
+## 10. No C++
 
-> **Being removed** ([ADR 0057](adr/0057-po-from-first-principles.md), issue #13). `portable` becomes pure
-> Python; this section describes `cpp/` until that lands, and goes with it.
+`portable` is pure Python ([ADR 0057](adr/0057-po-from-first-principles.md)),
+and the wheel is built by hatchling with no compiler. `cpp/`, the
+`portable_native` probe and the fallback contract of ADR 0008 are gone.
 
-The toolchain is CMake + pybind11 + Catch2 via `scikit-build-core`, matching
-[`po`](https://github.com/rtrimble13/po)'s conventions (C++17, CMake ≥ 3.20,
-`FetchContent` with shallow clones, `PORTABLE_BUILD_*` option flags) so that
-integrating `portopt` in v0.3 is a merge rather than a rewrite.
-
-**v0.1 ships scaffolding only.** `portable_native.probe()` proves the toolchain
-end to end — importable after `pip install -e .`, tested from both pytest and
-Catch2, built in CI on Linux (ADR 0042). There is no production C++ yet, by
-design.
-
-### The fallback contract — read this before writing any C++
-
-**Every C++ path keeps a pure-Python reference implementation and a differential
-test comparing them. No exceptions.** That fallback is how we know the fast path
-is right.
-
-- The Python reference is written **first** and is **normative**. If the two
-  disagree, the C++ is wrong until proven otherwise.
-- `portable_core/native/__init__.py` is the only dispatch point and exposes
-  `HAVE_NATIVE` and `implementation()`.
-- The differential test is **skipped loudly** when the extension is absent — it
-  prints which functions went unverified rather than passing quietly.
-- **No native-only functionality.** The extension may only make existing Python
-  faster. `PORTABLE_BUILD_NATIVE=OFF` must be a complete, correct product.
-- **The first production path through the extension widens CI.** Until one
-  exists, the pure-Python CI job skips the integration tests, which run the
-  same Python either way (ADR 0043). `tests/unit/test_layering.py` fails when
-  code outside `portable_core/native/` imports anything from it but
-  `HAVE_NATIVE`, `implementation()` and `build_info()`. The job then runs the
-  whole suite again, and ADR 0043 is superseded.
-- **`Decimal` does not cross the pybind11 boundary.** When a money hot path is
-  eventually moved, it moves as integer or string arithmetic with an explicit,
-  tested conversion — never as `double`. Invariant 1 does not stop at the
-  language boundary.
-
-ADR 0008 has the full reasoning. `docs/roadmap.md` has the candidate hot paths;
-profile before you pick one.
+`po` reaches compiled code only through its solvers, Clarabel and HiGHS,
+called by CVXPY from `portable_core/optimize/`. That package is the one place
+floating point and numpy are allowed. Every money figure a proposal reports is
+recomputed in `Decimal`, by replaying the proposal as a dry run. A native need,
+if a profile ever shows one, starts with a new ADR.
 
 ---
 

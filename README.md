@@ -33,7 +33,7 @@ Each is standalone. No CLI imports another; shared logic lives in
 
 ## Install
 
-Requires Python 3.11+. A C++ compiler and CMake are optional (see below).
+Requires Python 3.11+ on Linux. Everything is Python; no compiler is needed.
 
 ```bash
 git clone https://github.com/rtrimble13/portable
@@ -53,12 +53,6 @@ pt --version
 on [GitHub](https://github.com/rtrimble13/portable/releases). Each release's
 notes open with what to run after `git pull`: a reinstall, or `pt migrate` for
 each `.port` file. See [docs/releasing.md](docs/releasing.md).
-
-**The compiled extension is optional.** `PORTABLE_BUILD_NATIVE=OFF pip install .`
-produces a complete, correct, pure-Python install — not a degraded one. Every
-C++ path in `portable` keeps a pure-Python reference implementation, and a
-differential test compares them; that fallback is how we know the fast path is
-right. See [ADR 0008](docs/adr/0008-cpp-integration-and-fallback.md).
 
 ---
 
@@ -211,7 +205,6 @@ make lint        # ruff + the no-float and GIPS-language rules
 make types       # mypy, strict on portable_core
 make test        # unit + property + integration + golden
 make test-fast   # unit only -- the pre-commit subset
-make cpp         # configure, build, run Catch2
 make schemas     # validate JSON Schemas against real command output
 make docs        # regenerate docs/schema.md from the DDL comments
 make check       # everything CI runs

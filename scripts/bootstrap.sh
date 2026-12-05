@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create a reproducible development environment for `portable`.
 #
-#   scripts/bootstrap.sh [--no-native]
+#   scripts/bootstrap.sh
 #
 # Idempotent: safe to re-run. Linux only (ADR 0055).
 set -euo pipefail
@@ -9,11 +9,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 VENV="${VENV:-$ROOT/.venv}"
-BUILD_NATIVE="ON"
 
 for arg in "$@"; do
   case "$arg" in
-    --no-native) BUILD_NATIVE="OFF" ;;
     -h|--help)
       sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
@@ -42,20 +40,13 @@ echo "==> dependencies (pinned by constraints.txt)"
 "$BIN/python" -m pip install --quiet --upgrade pip
 "$BIN/pip" install --quiet -r requirements-dev.txt -c constraints.txt
 
-if [ "$BUILD_NATIVE" = "ON" ] && ! command -v cmake >/dev/null 2>&1; then
-  echo "==> cmake not found; installing without the native extension."
-  echo "    This is a complete, correct install -- the pure-Python path is the"
-  echo "    reference implementation, not a degraded mode (ADR 0008)."
-  BUILD_NATIVE="OFF"
-fi
-
-echo "==> installing portable (editable, native=$BUILD_NATIVE)"
-PORTABLE_BUILD_NATIVE="$BUILD_NATIVE" "$BIN/pip" install --quiet -e . --no-build-isolation --no-deps
+echo "==> installing portable (editable)"
+"$BIN/pip" install --quiet -e . --no-build-isolation --no-deps
 
 echo "==> verifying"
 "$BIN/python" - <<'PYVERIFY'
-from portable_core import __version__, native
-print(f"    portable_core {__version__}, native implementation: {native.implementation()}")
+from portable_core import __version__
+print(f"    portable_core {__version__}")
 PYVERIFY
 "$BIN/python" -m portable_core.lint all >/dev/null && echo "    lint rules: clean"
 

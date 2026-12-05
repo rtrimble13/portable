@@ -329,24 +329,9 @@ Python with numpy and scipy, sharing `po`'s estimation (ADR 0057). There is no C
 | MCP server, generated from `pt introspect` and the published schemas | P1 |
 | A second custodian through the tabular adapter, and OFX/QFX if one needs it | P1 |
 | Corporate action auto-ingestion from fafnir | P1 |
-| C++ hot paths — **profile first** | P2 |
 | Transaction cost analysis using fafnir intraday data | P2 |
 | Brinson-Fachler attribution — outside GIPS entirely; cite the practitioner literature and an ADR | P2 |
 | Position- and security-level analysis — contribution, turnover, win rate | P2 |
-
----
-
-## Candidate C++ hot paths
-
-Listed so nobody starts here by instinct. **Profile first** — none of these is a
-good idea until a profile says so, and every one of them keeps a pure-Python
-reference implementation and a differential test
-([ADR 0008](adr/0008-cpp-integration-and-fallback.md)).
-
-- lot-relief matching over long histories
-- daily valuation roll-forward
-- covariance estimation
-- Monte Carlo simulation
 
 ---
 

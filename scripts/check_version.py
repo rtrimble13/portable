@@ -7,7 +7,7 @@ GitHub release yet. So the pull request is where the number is chosen, and this
 gate holds it to five rules, against the branch the pull request merges into:
 
 1. The version is ``X.Y.Z`` and never goes down.
-2. A change to what an install runs -- ``src/``, ``schemas/``, ``cpp/``,
+2. A change to what an install runs -- ``src/``, ``schemas/``,
    ``pyproject.toml`` or ``scripts/xlsx_to_csv.py`` -- raises it.
 3. A pull request that adds a schema migration raises the minor version at
    least: each one is a ``pt migrate`` of every ``.port`` file after the pull
@@ -50,7 +50,7 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 CHANGELOG = "CHANGELOG.md"
 
 #: What an install of portable runs: a change here is a release.
-SHIPS = ("src/", "schemas/", "cpp/")
+SHIPS = ("src/", "schemas/")
 SHIPS_FILES = ("pyproject.toml", "scripts/xlsx_to_csv.py")
 
 MIGRATION = re.compile(r"^src/portable_core/schema/(\d{4}_[A-Za-z0-9_]+)\.sql$")

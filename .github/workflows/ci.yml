@@ -33,7 +33,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install -r requirements-dev.txt -c constraints.txt
-          PORTABLE_BUILD_NATIVE=OFF python -m pip install -e . --no-build-isolation --no-deps
+          python -m pip install -e . --no-build-isolation --no-deps
 
       - name: ruff check
         run: ruff check src tests scripts
@@ -80,14 +80,8 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt -c constraints.txt
 
-      - name: Install with the native extension
+      - name: Install, editable, pure Python (ADR 0057)
         run: python -m pip install -e . --no-build-isolation --no-deps
-
-      - name: Confirm the extension actually built
-        # A silently-skipped differential test is a differential test that has
-        # stopped being one (ADR 0008). If this job is meant to exercise the
-        # C++, it must fail when the C++ is missing.
-        run: python -c "from portable_core import native; assert native.HAVE_NATIVE, 'extension did not build'; print(native.build_info())"
 
       # -n auto: one pytest-xdist worker per runner core; --dist loadfile
       # keeps each test file on one worker, so each portfolio template is
@@ -111,64 +105,6 @@ jobs:
       - name: pytest
         if: ${{ !matrix.coverage }}
         run: pytest -n auto --dist loadfile
-
-  # ── The pure-Python path must not quietly rot ─────────────────────────────
-  # PORTABLE_BUILD_NATIVE=OFF is a supported, complete product, not a degraded
-  # mode -- it is the reference implementation the differential tests compare
-  # against (ADR 0008). If it only ever runs on a developer's laptop it will
-  # break and nobody will notice.
-  #
-  # It runs the unit and property tests, not the integration tests (ADR 0043).
-  # No production path computes through the extension yet: outside
-  # portable_core/native/, code only asks which implementation is live. So
-  # the integration tests run the same Python with the extension built or
-  # not, and the test jobs above already run them. The first production path
-  # that dispatches through the extension fails
-  # tests/unit/test_layering.py, and this job runs the whole suite again.
-  no-native:
-    name: test · pure-Python (no extension)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-
-      - name: Install without the extension
-        run: |
-          python -m pip install -r requirements-dev.txt -c constraints.txt
-          PORTABLE_BUILD_NATIVE=OFF python -m pip install -e . --no-build-isolation --no-deps
-
-      - name: Confirm the extension is genuinely absent
-        run: python -c "from portable_core import native; assert not native.HAVE_NATIVE; assert native.implementation() == 'python'"
-
-      - name: pytest
-        run: pytest -q -n auto -m "not integration"
-
-  # ── C++ ───────────────────────────────────────────────────────────────────
-  # Linux only (ADR 0055): GCC.
-  cpp:
-    name: cpp
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install pybind11
-        run: python -m pip install "pybind11>=2.12"
-
-      - name: Configure
-        run: cmake -S cpp -B build/cpp -DPORTABLE_BUILD_TESTS=ON -DPORTABLE_BUILD_NATIVE=ON -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build/cpp --config Release
-
-      - name: Catch2
-        run: ctest --test-dir build/cpp --output-on-failure --build-config Release
 
   # ── The version: every version that reaches main is a release ─────────────
   # ADR 0049. Merging a pull request publishes v<__version__> when it has no
@@ -198,20 +134,16 @@ jobs:
   check:
     name: check
     if: always()
-    needs: [static, test, no-native, cpp, version]
+    needs: [static, test, version]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not succeed
         run: |
           echo "static=${{ needs.static.result }}"
           echo "test=${{ needs.test.result }}"
-          echo "no-native=${{ needs.no-native.result }}"
-          echo "cpp=${{ needs.cpp.result }}"
           echo "version=${{ needs.version.result }}"
           [ "${{ needs.static.result }}" = "success" ] || exit 1
           [ "${{ needs.test.result }}" = "success" ] || exit 1
-          [ "${{ needs.no-native.result }}" = "success" ] || exit 1
-          [ "${{ needs.cpp.result }}" = "success" ] || exit 1
           # Skipped on a push, which has no base to hold the version against.
           [ "${{ needs.version.result }}" = "success" ] || [ "${{ needs.version.result }}" = "skipped" ] || exit 1
           echo "check: green"

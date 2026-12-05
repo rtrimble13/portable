@@ -26,9 +26,9 @@ __all__ = [
 #: distinguishable from everything else in a shell.
 ENV_PREFIX: Final = "PORTABLE_"
 
-#: ``PORTABLE_BUILD_*`` variables are build options, read by CMake and pip when
-#: the package is installed (`docs/architecture.md`), and never at run time.
-#: Read as configuration they would be reported as settings with no effect.
+#: ``PORTABLE_BUILD_*`` variables were build options for the C++ extension,
+#: removed with it (ADR 0057). A shell that still sets one is not reporting a
+#: setting, so they are not read as configuration.
 BUILD_ENV_PREFIX: Final = "PORTABLE_BUILD_"
 
 #: Filename of the user config, resolved against the home directory when it is

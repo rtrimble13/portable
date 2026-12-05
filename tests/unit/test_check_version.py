@@ -78,7 +78,6 @@ def _evaluate(
         "src/portable_pt/commands/reporting.py",
         "src/portable_core/schema/0013_policy_allocation.sql",
         "schemas/holdings-2.0.json",
-        "cpp/portable_native/probe.cpp",
         "pyproject.toml",
         "scripts/xlsx_to_csv.py",
     ],

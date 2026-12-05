@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Final
 
 #: The version of every `portable` CLI, written here and nowhere else (ADR 0049).
-#: `pt`, `pert`, `po`, `risky` and the native extension re-export or read it,
+#: `pt`, `pert`, `po` and `risky` re-export it,
 #: and `pyproject.toml` reads it for the distribution metadata. A plain string
 #: literal, so a build can read it without importing the package. Set by
 #: `scripts/release.py` on a branch; merging that branch publishes it.

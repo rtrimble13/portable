@@ -8,7 +8,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help venv install lint types test test-fast cpp schemas docs check clean fixtures coverage version version-check bump release
+.PHONY: help venv install lint types test test-fast schemas docs check clean fixtures coverage version version-check bump release
 
 help:  ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -54,11 +54,6 @@ coverage:  ## Full suite with an HTML coverage report
 	$(BIN)/pytest -n auto --dist loadfile --cov --cov-report=
 	$(BIN)/coverage html
 	@echo "open htmlcov/index.html"
-
-cpp:  ## Configure, build, and run the Catch2 suite
-	cmake -S cpp -B build/cpp -DPORTABLE_BUILD_TESTS=ON -DPORTABLE_BUILD_NATIVE=ON
-	cmake --build build/cpp --config Release
-	ctest --test-dir build/cpp --output-on-failure
 
 schemas:  ## Validate every schemas/*.json and every recorded command output
 	$(BIN)/pytest tests/unit/test_json_schemas.py -q
