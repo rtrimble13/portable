@@ -95,7 +95,7 @@ def test_a_value_that_takes_no_effect_is_reported_as_ignored(tmp_path: Path) -> 
 
 
 def test_build_options_are_not_read_as_configuration() -> None:
-    """PORTABLE_BUILD_NATIVE is for the installer; at run time it is no setting."""
+    """PORTABLE_BUILD_NATIVE was a build option, removed with the extension: no setting."""
     config = load_config(
         env={"PORTABLE_BUILD_NATIVE": "OFF"},
         user_config=Path("/nonexistent"),
