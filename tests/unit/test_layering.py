@@ -32,6 +32,11 @@ ALLOWED: dict[str, frozenset[str]] = {
         {"portable_core.domain", "portable_core.errors", "portable_core.decimals"}
     ),
     "portable_core.errors": frozenset({"portable_core.errors"}),
+    # `po`'s optimizer (ADR 0057): arrays in, `Decimal` weights out. It reads
+    # nothing and writes nothing; the holdings it optimizes are handed to it.
+    "portable_core.optimize": frozenset(
+        {"portable_core.optimize", "portable_core.errors", "portable_core.decimals"}
+    ),
     # `portable_core` itself is the root package: a version string and a
     # schema-version constant, with no dependencies of its own. Importing it
     # does not create a cycle or a layer violation. It grants the root module
@@ -249,3 +254,41 @@ def test_every_source_package_is_importable() -> None:
 
     for package in ["portable_core", *sorted(CLI_PACKAGES)]:
         importlib.import_module(package)
+
+
+#: The numerical stack, and the solvers behind it (ADR 0057 §6).
+NUMERICAL: frozenset[str] = frozenset(
+    {"numpy", "scipy", "cvxpy", "clarabel", "highspy", "osqp", "scs", "sklearn", "skfolio"}
+)
+OPTIMIZE = SRC / "portable_core" / "optimize"
+
+
+def _numerical_imports(path: Path) -> Iterator[tuple[str, int]]:
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in NUMERICAL:
+                    yield alias.name, node.lineno
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.level == 0
+            and node.module
+            and node.module.split(".")[0] in NUMERICAL
+        ):
+            yield node.module, node.lineno
+
+
+def test_only_optimize_imports_numpy_or_cvxpy() -> None:
+    """ADR 0057 §6: floating point is confined to `portable_core/optimize/`.
+
+    The no-float rule keeps floats out of the money-critical packages; this
+    keeps the numerical stack, and the floats it brings, out of everything
+    but the optimizer.
+    """
+    violations = [
+        f"{path.relative_to(ROOT).as_posix()}:{lineno}: import {module}"
+        for path in sorted(SRC.rglob("*.py"))
+        if OPTIMIZE not in path.parents
+        for module, lineno in _numerical_imports(path)
+    ]
+    assert not violations, "\n".join(violations)

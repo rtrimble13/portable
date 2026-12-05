@@ -11,6 +11,7 @@ ruff>=0.6
 mypy>=1.11
 
 # test
+skfolio>=0.7        # an independent optimizer, used only as an oracle in tests (ADR 0057 §8)
 pytest>=8.0
 pytest-xdist>=3.6   # -n auto: the suite is bound by `pt` subprocesses, so one worker per core
 pytest-cov>=7.0     # coverage across xdist workers; `coverage run` measures only the controller

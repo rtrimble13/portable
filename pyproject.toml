@@ -28,6 +28,12 @@ classifiers = [
 dependencies = [
   "typer>=0.12",
   "rich>=13.7",
+  # po's optimizer (ADR 0057), imported only by portable_core.optimize
+  "cvxpy>=1.6",
+  "clarabel>=0.9",
+  "highspy>=1.7",
+  "numpy>=1.26",
+  "scipy>=1.11",
 ]
 
 [project.optional-dependencies]
@@ -130,6 +136,7 @@ check_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = [
+  "skfolio.*",
   "hypothesis.*",
   "jsonschema.*",
   "referencing.*",
