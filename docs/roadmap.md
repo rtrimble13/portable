@@ -281,24 +281,32 @@ in-kind lots and short sales.
 
 ## v0.3 — `po`, optimization
 
-Wraps [`rtrimble13/po`](https://github.com/rtrimble13/po). **Integration, not
-reimplementation.**
+Decided in [ADR 0057](adr/0057-po-from-first-principles.md): Python on CVXPY,
+with Clarabel for continuous problems and HiGHS for integer ones. `.port` and
+`.bmk` are the inputs. Every proposal is checked in `Decimal` by replaying it
+as a dry run, and there is no C++. `rtrimble13/po` (`portopt`) is a feature
+checklist, not a dependency.
 
-1. Vendor `portopt` and expose it through its existing pybind11 bindings;
-   reconcile the CMake dependency sets.
-2. `.port` → optimizer input: expected returns, covariance, current weights.
-3. Optimizer output → proposed trades, as a `pt`-consumable file, closing the
-   round trip.
-4. **Tax-aware optimization** — penalise realizing short-term gains, respect
-   account-level tax treatment in asset location, honour spec-ID lot selection
-   when generating sells. This is the differentiator.
-5. Constraint surface in the CLI.
-6. **Rebalancing trades** (issue 36) — band-based and cash-flow-driven,
-   sharing the optimizer's objective and trade-proposal format. An ADR on
-   where it lives comes first.
-7. Efficient frontier and reporting. **Backtested results must never be linked
-   to the actual track record** (`PORT-GIPS-J04`) and are labelled theoretical
-   supplemental information.
+1. **Foundation**:
+   - the solver stack, `portable_core/optimize/` and the solve-and-check step,
+     with `cpp/` removed (#13);
+   - the holdings model, `.bmk` first, and estimation (#14);
+   - constraints (#17);
+   - `po optimize`, the frontier, and writing a target back to a `.bmk` (#18).
+2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
+   HRP, maximum diversification, log utility, robust and resampled
+   mean-variance (#90).
+3. **`.port` and tax**:
+   - trades from weights, the `Decimal` replay check and the proposal file
+     (#15);
+   - the lot-level tax objective, loss harvesting and wash-sale exclusion
+     (#16). **This is the differentiator.**
+4. **Many accounts**: asset location, rebalancing to a policy or a `.bmk`,
+   cash-flow-driven rebalancing, and whole shares, minimum trade size and
+   cardinality (#36).
+
+**Theoretical results are never linked to the actual track record**
+(`PORT-GIPS-J04`), and are labelled theoretical supplemental information.
 
 ---
 
@@ -309,7 +317,7 @@ backtesting · stress testing and historical replays · option greeks and scenar
 surfaces · fixed income duration and key-rate durations · drawdown and tail
 analytics.
 
-Option risk is the likeliest candidate for the first real C++ hot path.
+Python with numpy and scipy, sharing `po`'s estimation (ADR 0057). There is no C++.
 
 ---
 

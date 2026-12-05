@@ -1,6 +1,6 @@
 # ADR 0005 — Decimal representation, storage, and rounding policy
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended 2026-12-05 by [ADR 0057](0057-po-from-first-principles.md) §6: optimizer weights cross back to `Decimal` quantized to 1e-10, a further rounding boundary
 - **Date:** 2026-08-27
 - **Milestone:** v0.1
 

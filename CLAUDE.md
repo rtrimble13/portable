@@ -9,8 +9,8 @@ every agent session here.
 
 `portable` is a family of standalone Python CLIs for investment portfolio analysis,
 sharing one framework (`portable_core`), one on-disk portfolio format (`.port`, SQLite),
-one index format (`.bmk`, SQLite, ADR 0050), and one set of output conventions. Some tools are pure Python; some are Python front-ends
-over C++ back-ends.
+one index format (`.bmk`, SQLite, ADR 0050), and one set of output conventions. All of it is Python;
+the C++ scaffolding in `cpp/` is being removed (ADR 0057, issue #13).
 
 The owner is a CFA charterholder who uses these tools on a real, tax-aware, multi-account
 portfolio, to plan trades and to cross-check the custodian. Taxes are filed from the
@@ -23,7 +23,7 @@ When in doubt, refuse and explain.
 | `pt` | Portfolio and account definition, transactions, history | **built** |
 | `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044), `twr` and `periods` with the benchmark and active return beside each return (ADR 0050), `pert risk`, the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), with tracking error, information ratio and capture beside the benchmark (ADR 0054), `pert summary`, all of it on one page (ADR 0052), and `pert after-tax`, the USIPC pre-liquidation return and its three-year standard deviation as supplemental information (ADR 0053, phases 1 and 3); the rest is milestone `v0.2` |
 | `bmk` | Benchmark and synthetic indexes, built from units of securities in a `.bmk` file | **built** — custom, equal, cap and price weighting (ADR 0050); `pt benchmark import` copies one into a `.port` and `pt benchmark assign` makes it the portfolio's |
-| `po` | Portfolio optimization (wraps `rtrimble13/po`) | stub — see milestone `v0.3` |
+| `po` | Portfolio optimization: mean-variance, Black-Litterman, CVaR, risk parity and tax-aware rebalancing, over a `.port` or a `.bmk` | stub — designed in ADR 0057 (Python on CVXPY), milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — see milestone `v0.4` |
 | `portable` | Commands shared by the family: `portable config show` | **built** |
 
@@ -117,10 +117,12 @@ src/portable_core/
   config/        # layered configuration resolution
   errors/        # PortableError hierarchy, stable error codes
   cli/           # shared CLI plumbing every tool builds on
+  optimize/      # po's holdings model, estimation and solver blocks — the only place
+                 # floats and numpy/CVXPY are allowed (ADR 0057; built from #13)
 src/portable_pt/         # the pt CLI — thin
 src/portable_bmk/        # the bmk CLI — thin; the index arithmetic is in portable_core
 src/portable_pert/ po/ risky/   # stubs
-cpp/                     # CMake + pybind11 modules, Catch2 tests
+cpp/                     # being removed (ADR 0057, #13): no C++ in portable
 tests/unit/ integration/ property/ fixtures/
 schemas/                 # JSON Schema per command output
 docs/  docs/adr/         # architecture, domain model, tax methodology, GIPS, decisions
@@ -325,10 +327,11 @@ drop it without noticing.
 **Commits.** Conventional Commits, small and reviewable, message explains *why*. Tests
 land with the code they test, not after.
 
-**C++.** CMake + pybind11 + Catch2, matching `rtrimble13/po`'s conventions so that
-integrating it later is a merge. **Every C++ path keeps a pure-Python reference
-implementation** and a differential test comparing them. No exceptions — that fallback is
-how we know the fast path is right.
+**No C++** (ADR 0057). `portable` is pure Python, and `cpp/` is removed by #13. A
+native need, if a profile ever shows one, starts with a new ADR. `po`'s solvers
+(Clarabel, HiGHS) are compiled libraries called through CVXPY, and floats are confined
+to `portable_core/optimize/`; every money figure a proposal reports is recomputed in
+`Decimal` by replaying it as a dry run.
 
 ---
 
@@ -341,7 +344,7 @@ make lint                     # ruff check + format --check + the no-float and
 make types                    # mypy
 make test                     # full pytest suite incl. property + integration
 make test-fast                # unit only — the pre-commit subset
-make cpp                      # configure, build, and run Catch2
+make cpp                      # configure, build, and run Catch2 (until #13 removes cpp/)
 make schemas                  # regenerate + validate JSON Schemas
 make docs                     # regenerate docs/schema.md and docs/bmk-schema.md
 make fixtures                 # rebuild examples/sample.port, sample_prices.csv, sample.bmk
@@ -417,7 +420,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0005 | Decimal representation, storage, and the seven rounding boundaries |
   | 0006 | fafnir access path — and the two capabilities it does not have |
   | 0007 | Cash-flow classification as one level-aware function |
-  | 0008 | C++ optional extension, with a mandatory Python reference |
+  | 0008 | C++ optional extension, with a mandatory Python reference (superseded by 0057) |
   | 0009 | A position spans instruments; lots hang off legs |
   | 0010 | Derived state, the replay contract, and what `pt rebuild` guarantees |
   | 0011 | What the tax engine computes exactly, estimates, and refuses |
@@ -452,7 +455,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0040 | Time-weighted return: daily sub-periods from stored snapshots, Modified Dietz across gaps |
   | 0041 | A bond is held at face, priced by its quote basis, and carries its accrued interest |
   | 0042 | CI runs Linux only, for now (superseded by 0055) |
-  | 0043 | The pure-Python CI job skips the integration tests while nothing computes natively |
+  | 0043 | The pure-Python CI job skips the integration tests while nothing computes natively (superseded by 0057) |
   | 0044 | A return over unpriced days is estimated only on request, marked, and never linked into the track record |
   | 0045 | Multi-period returns: one walk, rows that stand alone, and a record that breaks where nothing was held |
   | 0046 | Money-weighted return: one solve from the walk's flows, beside the TWR, refused unless its rate is provably the only one |
@@ -465,6 +468,8 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0053 | After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it |
   | 0054 | Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one |
   | 0055 | `portable` runs on Linux only: what existed only for Windows is removed, and what Linux needs too is kept |
+  | 0056 | Integrating `portopt` (proposed, superseded by 0057 before acceptance) |
+  | 0057 | `po` from first principles: Python on CVXPY with Clarabel and HiGHS, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++ |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager
@@ -501,4 +506,4 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   ships is a release), and what to run after a `git pull`
 - Prior art: [fafnir](https://github.com/rtrimble13/fafnir) (market data warehouse,
   Postgres + `duk`) · [po/portopt](https://github.com/rtrimble13/po) (C++17 optimizer
-  with pybind11 bindings)
+  with pybind11 bindings; a feature checklist for `po`, not a dependency — ADR 0057)

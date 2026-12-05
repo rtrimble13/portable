@@ -1,6 +1,6 @@
 # ADR 0056 — `portopt` arrives pinned by commit, is built only when asked for, and is checked by references it does not share
 
-- **Status:** Proposed (2026-12-02). Six open questions for the owner, each with a recommendation
+- **Status:** Superseded before acceptance by [ADR 0057](0057-po-from-first-principles.md) (2026-12-05): the owner asked for `po` to be reconsidered from first principles, and `portopt` is not integrated. Kept for its reading of `portopt`. Drafted 2026-12-02 with six open questions, never answered
 - **Date:** 2026-12-02
 - **Milestone:** v0.3, issues #13 (P0) and #65 (P2)
 - **Amends, if accepted:** [ADR 0008](0008-cpp-integration-and-fallback.md) (the reference-implementation rule, question 2); `CLAUDE.md` "C++"; ADR 0005 (a rounding boundary for optimizer weights, question 5)

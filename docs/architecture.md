@@ -332,6 +332,9 @@ requires — at minimum `PT-E-GIPS-NO-FLOW-POLICY` and
 
 ## 10. C++
 
+> **Being removed** ([ADR 0057](adr/0057-po-from-first-principles.md), issue #13). `portable` becomes pure
+> Python; this section describes `cpp/` until that lands, and goes with it.
+
 The toolchain is CMake + pybind11 + Catch2 via `scikit-build-core`, matching
 [`po`](https://github.com/rtrimble13/po)'s conventions (C++17, CMake ≥ 3.20,
 `FetchContent` with shallow clones, `PORTABLE_BUILD_*` option flags) so that
