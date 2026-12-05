@@ -294,7 +294,10 @@ checklist, not a dependency.
    - the solver stack, `portable_core/optimize/` and the solve-and-check step,
      with `cpp/` removed (#13). *Done*: the wheel is pure Python, and minimum
      variance is solved and checked against its closed form and skfolio;
-   - the holdings model, `.bmk` first, and estimation (#14). Sample-based
+   - the holdings model, `.bmk` first, and estimation (#14). *Done*: a book
+     read from a custom `.bmk` or a `.port`, monthly total returns from a
+     `.bmk`'s stored inputs, and covariance, expected returns and scenarios,
+     each with its provenance. Sample-based
      covariance estimators of the securities held come first (ADR 0061). A
      factor covariance, built from exposures and specific risk, is read from
      fafnir's factor model through `duk` once that platform is released, and

@@ -140,12 +140,28 @@ bmk validate
 
 A custom blend states its weights: `bmk reconstitute VTI=0.6 BND=0.4 ...`.
 A later membership is a full list, dated: `bmk reconstitute ... --effective-date 2025-04-01`.
+The same list can be typed in a file instead, `bmk reconstitute --from
+weights.csv`: a header naming `symbol` and, as needed, `weight` and
+`free_float`, then one row per member, every member. It writes what the
+command line writes. The file is an input to `bmk`; `po` reads the `.bmk`.
+
+**A custom index is how `po` reads a model** (ADR 0061 §2): its declared
+weights on a date are a book, with no build. The monthly returns `po`
+estimates from are computed from the file's stored closes, splits and
+dividends, the way the total-return level is (a split at the open of its
+ex-date, a spinoff's shares at their close, a dividend reinvested at its
+ex-date close). They reach back only as far as the base date: a five-year
+window needs a base date five years back, and a shorter history is reported
+on every estimate rather than dropped.
 
 `examples/sample.bmk` is a generated example: five fictional stocks,
 cap-weighted and rebalanced quarterly through 2025, with a split, quarterly
 dividends, a free float and a reconstitution. It is `examples/sample.port`'s
 benchmark from 2025-01-03. `make fixtures` rebuilds it, and
 `tests/integration/test_sample_index.py` checks a level by hand.
+`examples/sample_model.bmk` holds the same stocks over the same inputs as a
+custom-weighted model portfolio, its weights declared on 2025-01-02 and
+2025-07-01: the `.bmk` book `po` is tested on.
 
 ## Rehearsed on fafnir (2026-11-27)
 

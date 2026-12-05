@@ -18,6 +18,39 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-05
+
+### Added
+
+- **What `po` optimizes, and what it estimates from** (issue #14,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md), its as-built section
+  for #14). Still no `po` command: that is #18.
+  - **A book** (`domain/book.py`): the weights a custom-weighted `.bmk`
+    declares on a date, with no build; or a `.port`'s holdings at a date, by
+    instrument, valued as `pt holdings` values them, with cash one line and
+    never dropped. A `.bmk` book refuses a request for tax, lots, accounts,
+    trades or whole shares with its reason.
+  - **Monthly total returns** from a `.bmk`'s stored unadjusted closes,
+    splits and dividends, computed as its total-return level is. No adjusted
+    price series is read. A `.port`'s holdings are read from a `.bmk` that
+    holds them.
+  - **Estimation** (`optimize/estimate.py`): the sample covariance,
+    Ledoit-Wolf, OAS or EWMA, annualized x12; expected returns, historical,
+    equilibrium or supplied, none a default; scenarios, historical, block
+    bootstrap or Monte Carlo, from a stated seed. Each records its source,
+    months, method, parameters and an input hash. Short history is reported,
+    ragged history needs a stated policy, and a covariance that is not
+    positive semi-definite is refused.
+- **`bmk reconstitute --from weights.csv`**: a membership typed in a file,
+  stored exactly as the same members on the command line are.
+- **`examples/sample_model.bmk`**, a custom-weighted model portfolio over the
+  sample index's stocks, built by `make fixtures`.
+
+### Changed
+
+- `portable_core.services` may import `portable_core.optimize`
+  (`docs/architecture.md` §1).
+
 ## [0.13.0] - 2026-12-05
 
 ### Added

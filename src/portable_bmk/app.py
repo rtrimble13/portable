@@ -8,6 +8,8 @@ is never linked onto a portfolio's own record (``PORT-GIPS-J04``).
 
 from __future__ import annotations
 
+import csv
+import io
 import tempfile
 from datetime import date
 from decimal import Decimal
@@ -500,14 +502,64 @@ def _members(
     return members
 
 
+_MEMBERSHIP_COLUMNS = ("symbol", "weight", "free_float")
+
+
+def _membership_file(path: Path) -> list[str]:
+    """A weights file's rows as the specs the command line takes, so both read alike.
+
+    A CSV with a header naming ``symbol`` and, as needed, ``weight`` and
+    ``free_float``: one row per member, every member, as on the command line.
+    """
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise UsageError(f"{path} cannot be read: {exc.strerror}") from exc
+    reader = csv.DictReader(io.StringIO(text))
+    header = [name.strip() for name in reader.fieldnames or []]
+    unknown = [name for name in header if name not in _MEMBERSHIP_COLUMNS]
+    if "symbol" not in header or unknown:
+        raise UsageError(
+            f"{path} has columns {header}: a weights file has a header naming `symbol` "
+            "and, as needed, `weight` and `free_float`, and no other",
+            remedy="symbol,weight\nAAA,0.6\nBBB,0.4",
+        )
+    specs: list[str] = []
+    for number, row in enumerate(reader, start=2):
+        cells = {k.strip(): (v or "").strip() for k, v in row.items() if k is not None}
+        if None in row:
+            raise UsageError(f"{path} line {number} has more cells than the header names")
+        if not cells.get("symbol"):
+            raise UsageError(f"{path} line {number} names no symbol")
+        spec = cells["symbol"]
+        if cells.get("weight"):
+            spec += f"={cells['weight']}"
+        if cells.get("free_float"):
+            spec += f"/{cells['free_float']}"
+        specs.append(spec)
+    if not specs:
+        raise UsageError(f"{path} names no member")
+    return specs
+
+
 @app.command()
 def reconstitute(
     members: Annotated[
-        list[str],
+        list[str] | None,
         typer.Argument(
             help="Every member: SYMBOL, SYMBOL=WEIGHT (custom), SYMBOL/FLOAT (cap)."
         ),
-    ],
+    ] = None,
+    from_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--from",
+            help=(
+                "Read every member from a CSV instead: a header naming symbol and, as "
+                "needed, weight and free_float."
+            ),
+        ),
+    ] = None,
     effective_date: Annotated[
         str | None, typer.Option("--effective-date", help="Default: --as-of.")
     ] = None,
@@ -520,10 +572,20 @@ def reconstitute(
     """The full membership from a date's close. Every member, not the changes."""
 
     def action() -> CommandResult:
+        if bool(members) == (from_file is not None):
+            raise UsageError(
+                "name the members on the command line or in a file with --from, not both "
+                "and not neither"
+            )
+        if members:
+            specs = members
+        else:
+            assert from_file is not None
+            specs = _membership_file(from_file)
         ctx = state.open_context()
         on = _date(effective_date, ctx, "--effective-date")
         with ctx.write() as repos:
-            parsed = _members(repos, members, on, free_float_source)
+            parsed = _members(repos, specs, on, free_float_source)
             row_id = index_definition.reconstitute(
                 repos, on, parsed, corrects=corrects, note=note
             )

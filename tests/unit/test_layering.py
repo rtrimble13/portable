@@ -80,9 +80,12 @@ ALLOWED: dict[str, frozenset[str]] = {
             "portable_core.decimals",
         }
     ),
+    # `services` may hand `optimize` what it read (ADR 0061 §2-§3): the arrow
+    # points down, to a leaf that reads and writes nothing.
     "portable_core.services": frozenset(
         {
             "portable_core.services",
+            "portable_core.optimize",
             "portable_core.domain",
             "portable_core.persistence",
             "portable_core.providers",
