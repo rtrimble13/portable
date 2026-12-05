@@ -203,7 +203,10 @@ pert periods
   one.
 - **`pt benchmark assign NAME`** makes it the portfolio's benchmark from a
   date, `prospective` or `retroactive`, with a reason. Before any
-  assignment, the benchmark is `Cash (0%)` (ADR 0030).
+  assignment, the benchmark is `Cash (0%)` (ADR 0030). With `--corrects`
+  it replaces the benchmark assigned from that same date, over every day
+  that one covered: the change is retroactive, the replaced row is kept and
+  no longer read, and the disclosure names it (ADR 0056).
 - **`pert twr` and `pert periods`** set the benchmark's return over exactly
   each return's days beside it, and the active return at each basis:
   - each benchmark is measured over the days it was in effect, and the

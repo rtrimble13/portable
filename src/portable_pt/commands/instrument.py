@@ -820,3 +820,130 @@ def show_tax_character(
         )
 
     dispatch(action)
+
+
+# ── dividend character (ADR 0055) ────────────────────────────────────────────
+
+dividend_character_app = typer.Typer(
+    help="The share of an instrument's dividends taxed as qualified, where a row does not say.",
+    no_args_is_help=True,
+)
+app.add_typer(dividend_character_app, name="dividend-character")
+
+
+@dividend_character_app.command(name="set")
+def set_dividend_character(
+    symbol: Annotated[str, typer.Argument(help="The payer.")],
+    qualified_share: Annotated[
+        str,
+        typer.Option(
+            "--qualified-share",
+            help="The share of each dividend taxed as qualified, 0 to 1: 1099-DIV box 1b / 1a.",
+        ),
+    ],
+    effective_from: Annotated[
+        str, typer.Option("--effective-from", help="The first ex-date it covers.")
+    ],
+    reference: Annotated[
+        str,
+        typer.Option(
+            "--reference",
+            help="Where it was read: '1099-DIV 2024, box 1b / 1a', or the owner's decision.",
+        ),
+    ],
+    note: Annotated[str | None, typer.Option("--note")] = None,
+    corrects: Annotated[
+        bool,
+        typer.Option(
+            "--corrects",
+            help="Replace the declaration entered wrongly on this date; it is kept as history.",
+        ),
+    ] = False,
+) -> None:
+    """Declare the share of an instrument's dividends taxed as qualified, from a date.
+
+    ADR 0055. The after-tax return taxes a qualified dividend at the long-term
+    rate and any other at the ordinary rate. A broker's activity export does
+    not say which, so an imported dividend does not, and the after-tax return
+    refuses it. This declares it per payer, as the 1099-DIV reports it: 0 for a
+    bond or money-market fund, 1 for a stock whose dividends are all qualified,
+    a share between for a fund that reports part.
+
+    A ledger row that states its own character keeps it. The declaration
+    covers cash and reinvested dividends from their ex-date; a fund's
+    capital-gain distributions keep their own term. Never edited: one entered
+    wrongly is replaced on its own date with --corrects, and kept.
+    """
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        instrument = repos.instruments.resolve(symbol, on=ctx.as_of)
+        first = resolve_date(effective_from, ctx, what="--effective-from")
+        with ctx.write():
+            declared = after_tax.declare_dividend_character(
+                repos,
+                instrument.instrument_id,
+                effective_from=first,
+                qualified_share=from_text(qualified_share),
+                source=reference,
+                note=note,
+                corrects=corrects,
+            )
+        return CommandResult(
+            command="instrument dividend-character set",
+            data={
+                "symbol": instrument.symbol,
+                "effective_from": declared.effective_from.isoformat(),
+                "qualified_share": declared.qualified_share,
+                "source": declared.source,
+                "corrects": declared.corrects_dividend_character_id is not None,
+            },
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)
+
+
+@dividend_character_app.command(name="show")
+def show_dividend_character(
+    symbol: Annotated[
+        str | None, typer.Argument(help="One instrument. Default: every declaration.")
+    ] = None,
+) -> None:
+    """Every declaration in force, by instrument and date (ADR 0055)."""
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        only = repos.instruments.resolve(symbol, on=ctx.as_of) if symbol else None
+        rows = repos.instruments.dividend_characters(only.instrument_id if only else None)
+        symbols = {i.instrument_id: i.symbol for i in repos.instruments.all()}
+        return CommandResult(
+            command="instrument dividend-character show",
+            table=Table(
+                columns=(
+                    Column("symbol", "Symbol"),
+                    Column("effective_from", "Effective From", ColumnKind.DATE),
+                    Column("qualified_share", "Qualified share", ColumnKind.RATE),
+                    Column("source", "Source"),
+                ),
+                rows=tuple(
+                    {
+                        "symbol": symbols.get(c.instrument_id, str(c.instrument_id)),
+                        "effective_from": c.effective_from,
+                        "qualified_share": c.qualified_share,
+                        "source": c.source,
+                    }
+                    for c in rows
+                ),
+                title="Declared dividend character",
+                footnotes=(
+                    "Read only for a dividend whose ledger row does not say whether it is "
+                    "qualified, from the dividend's ex-date. A row that says keeps its own.",
+                ),
+            ),
+            portfolio=ctx.portfolio_name(),
+        )
+
+    dispatch(action)

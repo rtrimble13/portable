@@ -223,3 +223,37 @@ def test_pert_periods_sets_the_index_beside_every_row(
     # 2025 is Cash (0%) on its first session and the index after it.
     assert years["2025"]["label"] == f"Cash (0%) then {INDEX}"
     assert years["2025"]["return"] == ytd["return"]
+
+
+# ── ADR 0056: an assignment corrected on its own date ────────────────────────
+
+BILLS = "Example T-bills (BILL), total return"
+
+
+@pytest.mark.gips
+def test_port_gips_g04_adr_0056_a_correction_replaces_the_index_in_every_return(
+    benchmarked: str, run_pt: CliRunner, run_pert: CliRunner
+) -> None:
+    """The T-bill index replaces the equity index from 2025-01-03, and is disclosed."""
+    port = ("--port", benchmarked)
+    assign = (
+        "benchmark", "assign", BILLS, "--effective-from", "2025-01-03",
+        "--change-type", "retroactive", "--reason", "The wrong index was assigned.",
+    )  # fmt: skip
+    plain = run_pt(*port, *assign, "--yes", expect=4).json()["error"]
+    assert "--corrects" in plain["remedy"]
+
+    run_pt(*port, *assign, "--corrects", "--yes").ok()
+
+    shown = run_pt(*port, "--as-of", "2025-12-31", "benchmark", "show").data
+    assert shown["in_effect"] == BILLS
+    assert [r["benchmark"] for r in shown["rows"]] == ["Cash (0%)", BILLS]
+    ((replaced),) = shown["replaced"]
+    assert (replaced["benchmark"], replaced["replaced_by"]) == (INDEX, BILLS)
+
+    data = run_pert(
+        *port, "--as-of", "2025-12-31", "twr", "--from", "2025-01-02"
+    ).data  # fmt: skip
+    assert data["benchmark"]["label"] == f"Cash (0%) then {BILLS}"
+    assert INDEX not in data["benchmark"]["label"]
+    assert any(f"It replaces {INDEX}" in note for note in data["benchmark"]["disclosures"])

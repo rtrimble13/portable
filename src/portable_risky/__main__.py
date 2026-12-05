@@ -15,7 +15,7 @@ _PLANNED: Final[tuple[str, ...]] = (
     "Volatility and covariance",
     "VaR and CVaR, with backtesting of exceptions",
     "Stress testing and scenario analysis",
-    "Option risk -- candidate for the first real C++ hot path",
+    "Option risk -- greeks and scenario surfaces",
     "Fixed income risk",
     "Drawdown and tail analytics",
 )
@@ -35,7 +35,7 @@ risky -- Risk and scenario analysis
       * Volatility and covariance
       * VaR and CVaR, with backtesting of exceptions
       * Stress testing and scenario analysis
-      * Option risk -- candidate for the first real C++ hot path
+      * Option risk -- greeks and scenario surfaces
       * Fixed income risk
       * Drawdown and tail analytics
 

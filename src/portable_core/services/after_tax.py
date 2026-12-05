@@ -14,7 +14,9 @@ What is taxed, at what rate and when, is ADR 0053 §2:
   estimates for it: the account's rate in force that day, a loss credited in
   full (A.1.h), wash sales as ADR 0037 decides.
 * **A dividend or fund gain distribution**, on its ex-date (B.1.e), at the
-  qualified-dividend, ordinary, or long- or short-term rate its kind takes.
+  qualified-dividend, ordinary, or long- or short-term rate its kind takes. A
+  dividend's character is its ledger row's, or, where the row says nothing,
+  the share its instrument declares as qualified (ADR 0055).
 * **Interest on cash**, when it is credited, at the ordinary rate.
 * **Interest on an instrument** is refused until its tax character is
   declared (§4): a Treasury's coupons owe no state tax, a municipal bond's no
@@ -38,7 +40,13 @@ from typing import Final
 from portable_core.decimals import money_context, quantize_money
 from portable_core.domain.bonds import OddFirstPeriod, accrued_interest
 from portable_core.domain.enums import AccountType, InstrumentType, TransactionType
-from portable_core.domain.models import Account, TaxCharacter, TaxRateSchedule, Transaction
+from portable_core.domain.models import (
+    Account,
+    DividendCharacter,
+    TaxCharacter,
+    TaxRateSchedule,
+    Transaction,
+)
 from portable_core.domain.periods import at_least_a_year
 from portable_core.domain.returns import Basis, BasisMeasure, TimeWeightedReturn
 from portable_core.errors import PortableError, ValidationError
@@ -67,8 +75,10 @@ __all__ = [
     "after_tax",
     "after_tax_table",
     "character_on",
+    "declare_dividend_character",
     "declare_tax_character",
     "deduct",
+    "dividend_character_on",
     "ordinary_income_rate",
     "taxes",
 ]
@@ -140,6 +150,9 @@ class Taxes:
     problems: tuple[TaxProblem, ...]
     #: Whether a sheltered account takes part, so the report says what it is spared.
     sheltered: tuple[str, ...] = field(default=())
+    #: Each declaration a dividend was taxed by, with its instrument's symbol, so
+    #: the report can say which characters were declared rather than recorded.
+    declared: tuple[tuple[str, DividendCharacter], ...] = field(default=())
 
     def between(self, after: date, through: date) -> tuple[TaxEvent, ...]:
         """The events from the end of *after* to the end of *through*."""
@@ -195,6 +208,8 @@ def taxes(repos: Repositories, *, accounts: Sequence[Account], through: date) ->
             )
 
     characters = _characters(repos)
+    dividend_characters = _dividend_characters(repos)
+    used: dict[int, DividendCharacter] = {}
     ledger = effective_ledger(repos.transactions.in_ledger_order())
     for txn in ledger:
         holder = taxable.get(txn.account_id)
@@ -203,11 +218,21 @@ def taxes(repos: Repositories, *, accounts: Sequence[Account], through: date) ->
         on = txn.accrues_from or txn.trade_date
         if on > through:
             continue
-        found = _income(repos, engine, txn, holder, schedules[txn.account_id], on, characters)
+        found = _income(
+            repos,
+            engine,
+            txn,
+            holder,
+            schedules[txn.account_id],
+            on,
+            characters,
+            dividend_characters,
+            used,
+        )
         if isinstance(found, TaxProblem):
             problems.append(found)
-        elif found is not None:
-            events.append(found)
+        else:
+            events.extend(found)
 
     for account_id, account in taxable.items():
         bonds = sorted(
@@ -235,7 +260,11 @@ def taxes(repos: Repositories, *, accounts: Sequence[Account], through: date) ->
 
     events.sort(key=lambda event: (event.on, event.account_id, event.source))
     problems.sort(key=lambda problem: problem.first)
-    return Taxes(tuple(events), tuple(problems), sheltered)
+    declared = tuple(
+        (_symbol(repos, c.instrument_id), c)
+        for c in sorted(used.values(), key=lambda c: (c.instrument_id, c.effective_from))
+    )
+    return Taxes(tuple(events), tuple(problems), sheltered, declared)
 
 
 _DIVIDENDS: Final = frozenset({TransactionType.DIVIDEND, TransactionType.DIVIDEND_REINVEST})
@@ -259,6 +288,21 @@ def character_on(characters: Sequence[TaxCharacter], on: date) -> TaxCharacter |
     return max(applicable, key=lambda c: c.effective_from) if applicable else None
 
 
+def _dividend_characters(repos: Repositories) -> dict[int, list[DividendCharacter]]:
+    found: dict[int, list[DividendCharacter]] = {}
+    for character in repos.instruments.dividend_characters():
+        found.setdefault(character.instrument_id, []).append(character)
+    return found
+
+
+def dividend_character_on(
+    characters: Sequence[DividendCharacter], on: date
+) -> DividendCharacter | None:
+    """The dividend character in force on the ex-date *on*: the latest from on or before it."""
+    applicable = [c for c in characters if c.effective_from <= on]
+    return max(applicable, key=lambda c: c.effective_from) if applicable else None
+
+
 def _income(
     repos: Repositories,
     engine: TaxEngine,
@@ -267,14 +311,35 @@ def _income(
     schedules: list[TaxRateSchedule],
     on: date,
     characters: dict[int, list[TaxCharacter]],
-) -> TaxEvent | TaxProblem | None:
-    """The tax on one ledger row's income, a problem, or None for a row that is not income."""
+    dividend_characters: dict[int, list[DividendCharacter]],
+    used: dict[int, DividendCharacter],
+) -> tuple[TaxEvent, ...] | TaxProblem:
+    """The tax on one ledger row's income, or a problem; nothing for a row that is not income.
+
+    A dividend is taxed in two parts when its instrument declares a share of
+    its dividends qualified that is neither 0 nor 1 (ADR 0055): the qualified
+    part, rounded to the cent, and the rest.
+    """
     kind: TaxKind
     character: TaxCharacter | None = None
+    qualified_share: Decimal | None = None
     if txn.txn_type in _DIVIDENDS:
-        if txn.is_qualified is None:
-            return TaxProblem(on, on, _undeclared_dividend(repos, txn, on))
-        kind = TaxKind.QUALIFIED_DIVIDEND if txn.is_qualified else TaxKind.ORDINARY_DIVIDEND
+        if txn.is_qualified is not None:
+            # The row's own character, stated when it was entered, wins (ADR 0055 §2).
+            qualified_share = _ONE if txn.is_qualified else _ZERO
+        else:
+            declared = (
+                dividend_character_on(dividend_characters.get(txn.instrument_id, []), on)
+                if txn.instrument_id is not None
+                else None
+            )
+            if declared is None:
+                return TaxProblem(on, on, _undeclared_dividend(repos, txn, on))
+            used[declared.dividend_character_id] = declared
+            qualified_share = declared.qualified_share
+        kind = (
+            TaxKind.QUALIFIED_DIVIDEND if qualified_share == _ONE else TaxKind.ORDINARY_DIVIDEND
+        )
         # A fund's declared exemption applies to its dividends (ADR 0053 §4).
         if txn.instrument_id is not None:
             character = character_on(characters.get(txn.instrument_id, []), on)
@@ -286,27 +351,41 @@ def _income(
         kind = TaxKind.CASH_INTEREST
     elif txn.txn_type in _INSTRUMENT_INTEREST and txn.instrument_id is not None:
         if _bears_interest(repos, txn.instrument_id):
-            return None  # in the bond's daily interest
+            return ()  # in the bond's daily interest
         character = character_on(characters.get(txn.instrument_id, []), on)
         if character is None:
             return TaxProblem(on, on, _undeclared_interest(repos, txn.instrument_id, on))
         kind = TaxKind.INSTRUMENT_INTEREST
     else:
-        return None
+        return ()
 
     try:
         schedule = engine.rate_in_force(schedules, on, account_name=account.name)
     except PortableError as refusal:
         return TaxProblem(on, on, refusal)
-    rate = _rate(kind, schedule, character)
     amount = (
         txn.gross_amount
         if txn.gross_amount is not None
         else (txn.net_cash_effect + txn.taxes_withheld)
     )
-    with money_context():
-        tax = quantize_money(amount * rate)
-    return TaxEvent(on, txn.account_id, kind, amount, rate, tax, f"txn {txn.txn_id}")
+    if qualified_share is None or qualified_share in (_ZERO, _ONE):
+        parts = [(kind, amount)]
+    else:
+        with money_context():
+            qualified = quantize_money(amount * qualified_share)
+            parts = [
+                (TaxKind.QUALIFIED_DIVIDEND, qualified),
+                (TaxKind.ORDINARY_DIVIDEND, amount - qualified),
+            ]
+    found: list[TaxEvent] = []
+    for part_kind, part in parts:
+        rate = _rate(part_kind, schedule, character)
+        with money_context():
+            tax = quantize_money(part * rate)
+        found.append(
+            TaxEvent(on, txn.account_id, part_kind, part, rate, tax, f"txn {txn.txn_id}")
+        )
+    return tuple(found)
 
 
 def _bond_interest(
@@ -469,8 +548,10 @@ def _undeclared_dividend(repos: Repositories, txn: Transaction, on: date) -> Val
         code=E_AFTER_TAX_DIVIDEND_UNDECLARED,
         remedy=(
             "A qualified dividend is taxed at the long-term rate and any other at the "
-            "ordinary rate. The after-tax return assumes neither. Correct the row with "
-            "its character, as the broker's 1099-DIV states it."
+            "ordinary rate. The after-tax return assumes neither. Declare the share of "
+            f"{symbol}'s dividends that is qualified, as the broker's 1099-DIV states it: "
+            f"`pt instrument dividend-character set {symbol} --qualified-share SHARE "
+            "--effective-from DATE --reference TEXT` (ADR 0055)."
         ),
         txn_id=txn.txn_id,
         symbol=symbol,
@@ -632,6 +713,82 @@ def declare_tax_character(
         source=source,
         note=note,
         corrects_tax_character_id=character.corrects_tax_character_id,
+    )
+
+
+def declare_dividend_character(
+    repos: Repositories,
+    instrument_id: int,
+    *,
+    effective_from: date,
+    qualified_share: Decimal,
+    source: str,
+    note: str | None = None,
+    corrects: bool = False,
+) -> DividendCharacter:
+    """Record the share of an instrument's dividends taxed as qualified, from a date. ADR 0055.
+
+    It applies to a dividend whose ledger row does not say, from the dividend's
+    ex-date. Never edited: a declaration entered wrongly is replaced on its own
+    date with *corrects*, and kept (ADR 0025 decision 5). Nothing stored
+    depends on it, so a date in the past needs no restatement.
+
+    Raises:
+        ValidationError: a share outside 0 to 1, an empty source, a second
+            declaration on one date without *corrects*, or *corrects* with
+            nothing on that date to correct.
+    """
+    if not _ZERO <= qualified_share <= _ONE:
+        raise ValidationError(
+            "--qualified-share is a share of the dividends, from 0 to 1, "
+            f"not {qualified_share}",
+            code=E_AFTER_TAX_DIVIDEND_UNDECLARED,
+            remedy="0 is wholly non-qualified, 1 wholly qualified; a fund may sit between.",
+            share=str(qualified_share),
+        )
+    if not source.strip():
+        raise ValidationError(
+            "a dividend character needs its source",
+            code=E_AFTER_TAX_DIVIDEND_UNDECLARED,
+            remedy=(
+                "Where it was read: '1099-DIV 2024, box 1b / 1a', or the owner's own decision."
+            ),
+        )
+    same_day = [
+        c
+        for c in repos.instruments.dividend_characters(instrument_id)
+        if c.effective_from == effective_from
+    ]
+    if same_day and not corrects:
+        raise ValidationError(
+            f"a dividend character is already declared from {effective_from.isoformat()}",
+            code=E_AFTER_TAX_DIVIDEND_UNDECLARED,
+            remedy="Pass --corrects to replace it; the one it replaces is kept.",
+        )
+    if corrects and not same_day:
+        raise ValidationError(
+            f"nothing is declared on {effective_from.isoformat()} to correct",
+            code=E_AFTER_TAX_DIVIDEND_UNDECLARED,
+            remedy="Without --corrects, it is declared from that date.",
+        )
+    character = DividendCharacter(
+        dividend_character_id=0,
+        instrument_id=instrument_id,
+        effective_from=effective_from,
+        qualified_share=qualified_share,
+        source=source,
+        note=note,
+        corrects_dividend_character_id=same_day[0].dividend_character_id if same_day else None,
+    )
+    new_id = repos.instruments.add_dividend_character(character)
+    return DividendCharacter(
+        dividend_character_id=new_id,
+        instrument_id=instrument_id,
+        effective_from=effective_from,
+        qualified_share=qualified_share,
+        source=source,
+        note=note,
+        corrects_dividend_character_id=character.corrects_dividend_character_id,
     )
 
 

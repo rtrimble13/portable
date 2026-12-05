@@ -288,7 +288,7 @@ class Changes:
     """What a release changes that the owner acts on after `git pull`."""
 
     previous: str | None
-    #: What changed that pip must also act on: dependencies, or C++ to compile.
+    #: What changed that pip must also act on: the dependencies.
     #: `make install` is in every release's notes whatever this holds.
     reinstall: list[str]
     migrations: list[str]

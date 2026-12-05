@@ -684,9 +684,9 @@ For a self-managed portfolio with no external manager, gross-of-fees and net-of-
 
 **Source** — Asset Owners **24.C.26 (A)**; Firms **4.C.32 (A)**.
 **What GIPS says** — disclose the date and description of any benchmark change. A **prospective** change must be disclosed for as long as returns for the prior benchmark remain in the report; a **retroactive** change for a minimum of one year and as long as it is relevant.
-**What `portable` must do** — Benchmark assignment is effective-dated and its history is queryable. A benchmark change generates a disclosure entry with a start date and an expiry rule. Leaving the default `Cash (0%)` is a change like any other (ADR 0030).
-**Data model** — `portfolio_benchmark(benchmark_id, effective_from, change_reason, change_type ENUM('prospective','retroactive'))`.
-**Test** — `test_benchmark_change_disclosed_for_required_duration` (the expiry rule: `pert`). The disclosure entry: `test_port_gips_g04_leaving_the_default_is_a_change_disclosed_with_date_and_reason`.
+**What `portable` must do** — Benchmark assignment is effective-dated and its history is queryable. A benchmark change generates a disclosure entry with a start date and an expiry rule. Leaving the default `Cash (0%)` is a change like any other (ADR 0030). An assignment replaced on its own date is kept and no longer read; the replacement is a retroactive change and its disclosure names the benchmark it replaced (ADR 0056).
+**Data model** — `portfolio_benchmark(benchmark_id, effective_from, change_reason, change_type ENUM('prospective','retroactive'), corrects_id)`.
+**Test** — `test_benchmark_change_disclosed_for_required_duration` (the expiry rule: `pert`). The disclosure entry: `test_port_gips_g04_leaving_the_default_is_a_change_disclosed_with_date_and_reason`. A correction: `test_port_gips_g04_adr_0056_a_correction_replaces_the_assignment_over_every_day`.
 
 ---
 

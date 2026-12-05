@@ -125,6 +125,7 @@ app.command("validate")(portfolio.validate)
 app.command("rebuild")(portfolio.rebuild)
 app.command("export")(portfolio.export_portfolio)
 app.command("backup")(portfolio.backup)
+app.command("clone")(portfolio.clone_portfolio)
 
 # ── nouns ────────────────────────────────────────────────────────────────────
 

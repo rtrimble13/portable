@@ -30,7 +30,7 @@ from portable_core.persistence.connection import (
 )
 from portable_core.persistence.repositories import Repositories
 from portable_core.schema import migrations as M
-from portable_core.services import designations, snapshots, wash_sales
+from portable_core.services import cloning, designations, snapshots, wash_sales
 from portable_core.services.replay import ReplayEngine, derived_state_digests, state_on
 from portable_pt import state
 from portable_pt.commands._shared import dispatch
@@ -664,6 +664,76 @@ def import_portfolio(
             },
             warnings=_recovery_warnings(recovery) + outcome.warnings,
         )
+
+    dispatch(action)
+
+
+@app.command(name="clone")
+def clone_portfolio(
+    destination: Annotated[Path, typer.Argument(help="The new .port file. Must not exist.")],
+    name: Annotated[
+        str, typer.Option("--name", help="The clone's name, so it is not taken for its source.")
+    ],
+    description: Annotated[
+        str | None,
+        typer.Option("--description", help="The clone's description; the source's by default."),
+    ] = None,
+) -> None:
+    """Copy the portfolio's holdings and history into a new file. ADR 0057.
+
+    Keeps the accounts, instruments, the whole ledger, lot designations,
+    prices and valuation snapshots. Leaves behind tax rates, tax and dividend
+    character, benchmarks, the risk-free rate, the return policy, allocation,
+    statement positions, price acceptances and settings. Lots, positions and
+    cash are replayed in the clone, which is refused unless they come out as
+    the source's.
+    """
+    options = state.current_options()
+
+    def action() -> CommandResult:
+        ctx = state.with_portfolio()
+        repos = ctx.require_portfolio()
+        made = cloning.clone(
+            repos,
+            destination,
+            name=name,
+            description=description,
+            clock=repos.clock,
+            portable_version=__version__,
+            dry_run=options.dry_run,
+        )
+        result = CommandResult(
+            command="clone",
+            table=Table(
+                columns=(
+                    Column("table", "Table", ColumnKind.TEXT),
+                    Column("rows", "Rows", ColumnKind.INTEGER),
+                    Column("treatment", "Treatment", ColumnKind.TEXT),
+                ),
+                rows=tuple(
+                    {"table": t, "rows": n, "treatment": treatment}
+                    for treatment, counts in (
+                        ("kept", made.kept),
+                        ("kept (valued state)", made.snapshots),
+                        ("left behind", made.left_behind),
+                    )
+                    for t, n in counts.items()
+                    if n
+                ),
+                title=f"Clone: {made.name}",
+            ),
+            data={
+                "path": str(made.path),
+                "name": made.name,
+                "kept": dict(made.kept),
+                "snapshots": dict(made.snapshots),
+                "left_behind": dict(made.left_behind),
+                "transactions_replayed": made.transactions_replayed,
+            },
+            warnings=made.warnings,
+            portfolio=ctx.portfolio_name(),
+        )
+        return dry_run_note(result) if options.dry_run else result
 
     dispatch(action)
 

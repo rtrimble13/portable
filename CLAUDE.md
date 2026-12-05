@@ -465,6 +465,10 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0052 | A one-page summary: returns beside the benchmark, risk, allocation, and the notes each figure already carries |
   | 0053 | After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it |
   | 0054 | Tracking error, information ratio and capture: relative figures over `pert risk`'s 36 months, refused unless a real benchmark stands beside every one |
+  | 0055 | A dividend's character is declared per instrument, from a date, where the ledger row says nothing |
+  | 0056 | A benchmark assignment is corrected on its own date, and the correction is disclosed as a retroactive change |
+  | 0057 | A clone keeps the holdings, the ledger and what values it, and proves it replays to the same book |
+  | 0058 | Factor data is read through `duk`, and no factor engine lives here: factor attribution and factor risk wait on fafnir's factor platform |
   | 0059 | `portable` runs on Linux only: what existed only for Windows is removed, and what Linux needs too is kept |
   | 0060 | Integrating `portopt` (proposed, superseded by 0061 before acceptance) |
   | 0061 | `po` from first principles: Python on CVXPY with Clarabel and HiGHS, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++ |

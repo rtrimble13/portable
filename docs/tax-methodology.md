@@ -486,8 +486,12 @@ are this document's own:
   return the standard defines.
 - **Dividends**, on the ex-date: qualified at the qualified-dividend rate
   (or the long-term rate when the schedule has none), non-qualified at the
-  short-term rate. A dividend whose character was never recorded is
-  refused, not guessed.
+  short-term rate. A dividend's character is its ledger row's, or, where the
+  row does not say (an imported dividend never does), the share of the
+  instrument's dividends declared qualified with
+  `pt instrument dividend-character set`, from the dividend's ex-date
+  (ADR 0055). A share between 0 and 1 taxes the dividend in two parts. A
+  dividend with neither is refused, not guessed.
 - **Fund capital-gain distributions**, at the rate of their term.
 - **Bond interest**, as it accrues, day by day, at the short-term rate less
   the exemption declared for the instrument with

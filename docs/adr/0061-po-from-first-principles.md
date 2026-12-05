@@ -6,6 +6,12 @@
   allocation input
 - **Date:** 2026-12-05
 - **Milestone:** v0.3
+- **Relates:** [ADR 0058](0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md),
+  accepted on `main` while this ADR was drafted. Its decision stands: no factor
+  model and no factor mathematics in `portable`, and factor data through `duk`.
+  Two of its premises no longer hold. `portable` now depends on numpy and
+  scipy, confined to `optimize/`. And it runs on Linux only (ADR 0059). §3
+  below reconciles the two ADRs.
 - **Supersedes:**
   - [ADR 0060](0060-portopt-integration.md), proposed and never accepted;
   - [ADR 0008](0008-cpp-integration-and-fallback.md): the C++ extension and
@@ -114,7 +120,16 @@ by `pert`.
   - From fafnir they come through a separately named provider method backed
     by `duk ph --adj`, so the choice stays visible at the call site.
   - From a file, they come through the file provider.
-- **Covariance:** sample, Ledoit–Wolf, OAS, EWMA (λ stated), or a factor model.
+- **Covariance:** sample, Ledoit–Wolf, OAS or EWMA (λ stated), estimated from
+  the held securities' own returns. This is the "later ADR" that
+  [ADR 0058](0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md)
+  §4 left `po` item 2's sample covariance to.
+  - A **factor** covariance is never estimated here (ADR 0058 §1). When
+    fafnir's factor platform is released, it is assembled from the factor
+    covariance, exposures and specific risk read through `duk`, as decimal
+    text, keyed by `security_id` (ADR 0058 §2–§3).
+  - A holding the factor model does not cover is reported, not given zero
+    exposure.
 - **Expected returns:**
   - historical;
   - equilibrium, π = δΣw, from market or benchmark weights;
