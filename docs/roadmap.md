@@ -303,7 +303,10 @@ checklist, not a dependency.
      fafnir's factor model through `duk` once that platform is released, and
      is never estimated here ([ADR 0058](adr/0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md);
      see [the dependency below](#depends-on-fafnirs-factor-platform));
-   - constraints (#17);
+   - constraints (#17). *Done*: budget, box, group, one-way turnover,
+     tracking error against a named `.bmk` and a no-trade band, read from a
+     TOML file, recorded on the result with the rows active, and an
+     infeasible set diagnosed down to the constraints that conflict;
    - `po optimize`, the frontier, and writing a target back to a `.bmk` (#18).
 2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
    HRP, maximum diversification, log utility, robust and resampled

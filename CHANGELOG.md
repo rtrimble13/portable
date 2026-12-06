@@ -18,6 +18,42 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-06
+
+### Added
+
+- **Constraints for `po`** (issue #17,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md), its as-built section
+  for #17). Still no `po` command: that is #18.
+  - **Budget, box, group, turnover, tracking error and a no-trade band**
+    (`optimize/constraints.py`), each hard, each a spec of labelled rows.
+    The budget and a long-only box are added, marked as defaults, when the
+    set names neither.
+  - **Turnover is one-way**, ½ x sum |change| with cash included, and is
+    the cap; the rotation between securities, min(bought, sold), is
+    reported beside it and never constrained.
+  - **A no-trade band** holds an asset within its width of target at its
+    current weight and pulls one outside to the band's edge, and reports
+    achieved weights beside targets.
+  - **Tracking error against a named `.bmk`**: a custom index's declared
+    weights, or any other's built composition at its last close on or
+    before the date. For a `.port`, it must be the assigned benchmark
+    unless the file says otherwise.
+  - **Minimum variance or mean-variance** (`optimize/problem.py`) under the
+    set, with every constraint, its parameters and its active rows on the
+    result.
+  - **An infeasible set is diagnosed, never defaulted**: an elastic solve
+    shows how far each row must give, and a deletion filter names the
+    constraints that conflict in `PT-E-OPT-INFEASIBLE`.
+  - **A constraints file** in TOML (`services/optimization_constraints.py`),
+    numbers read as `Decimal`, unknown keys refused, groups by members,
+    asset class or sector.
+
+### Fixed
+
+- A `.bmk` book's history read from another `.bmk` matches its securities
+  by symbol, not by the first file's ids.
+
 ## [0.14.0] - 2026-12-05
 
 ### Added

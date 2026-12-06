@@ -321,11 +321,11 @@ def _match(
     for line in book.lines:
         if line.is_cash:
             continue
-        if book.source is BookSource.INDEX and line.security_id is not None:
-            if line.security_id not in inputs.securities:
-                unmatched.append(line.label)
-                continue
-            matched[line.label] = line.security_id
+        # A `.bmk` book's own id, only while it names the same security here:
+        # the history may be read from another `.bmk`, whose ids are its own.
+        same = inputs.securities.get(line.security_id) if line.security_id else None
+        if book.source is BookSource.INDEX and same is not None and same.symbol == line.label:
+            matched[line.label] = same.security_id
             continue
         if line.fafnir_sid is not None and line.fafnir_sid in by_fafnir:
             matched[line.label] = by_fafnir[line.fafnir_sid].security_id

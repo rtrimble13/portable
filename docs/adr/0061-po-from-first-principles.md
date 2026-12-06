@@ -434,6 +434,69 @@ the rest:
   `SYMBOL=WEIGHT/FLOAT` the command line takes, so the two cannot differ; a
   test holds them to the same stored membership.
 
+## As built: #17, constraints (2026-12-06)
+
+The owner settled three questions before it was built, and the code settled
+the rest:
+
+- **Turnover is one-way, ½ x sum |w - w0|, over every asset with cash
+  included, and it is the hard cap** (the owner). It is convex, so the cap
+  is exact. Deploying or raising cash counts. The alternative the owner
+  weighed, min(bought, sold) between securities, is not convex and ignores
+  deploying or raising cash. It is reported beside the one-way figure as
+  `rotation`, with cash excluded, and never constrained.
+- **A no-trade band pins inside and pulls to the edge** (the owner). An
+  asset within the width of its target is held at its current weight; one
+  outside must end inside [t - x, t + x]. Each asset's line reports its
+  target, current and achieved weights, its distance from target, and
+  whether it was held, so a result is never read as having reached its
+  targets when it reached only the band.
+- **A tracking-error benchmark is always a named `.bmk`** (the owner). A
+  custom index gives its declared weights. Any other gives its built
+  composition at its last close on or before the date. An asset the index
+  does not hold is 0 by its full membership. An index asset the book lacks
+  is refused unless the book is first extended by it at weight 0
+  (`assets_named`, `extend`); it is never dropped. For a `.port`, the
+  named file must be the assigned benchmark, with the same name and with
+  levels whose source is `bmk:` and its inputs hash, unless the file says
+  `assigned = false`. The cash-at-0% default (ADR 0030) is refused as a
+  tracking-error benchmark. Tracking error is a second-order cone,
+  ||L(w - b)||₂ ≤ cap, where L is a square root of the annual covariance.
+- **Constraints are `optimize/constraints.py` and `optimize/problem.py`, not
+  a `blocks/` package.** `blocks.py` keeps the objective's pieces. Each
+  constraint is a spec that expands into rows, one scalar condition each,
+  with a label (`box: ALFA <= 0.45`). The budget (sum = 1) and a long-only
+  box are added, marked `default`, when the set names neither, so the
+  result says which constraints the owner stated. Group members count at a
+  stated share, so an instrument split across asset classes counts at its
+  weight in each.
+- **The record.** Every constraint is on the result with its kind, its
+  parameters as text, and each row's bound, its value at the solution and
+  whether it is active (within 1e-6 of its bound).
+- **Infeasibility is diagnosed.** An infeasible set is solved again with a
+  nonnegative slack on every row, minimizing their sum, to show how far
+  each row would have to give. A deletion filter then drops each
+  constraint, and then each row, that the rest stay infeasible without. The
+  rows left are a minimal conflict, named in `PT-E-OPT-INFEASIBLE` with the
+  constraints they belong to and each row's slack. Neither an empty result
+  nor the unconstrained answer is returned. The sample shows it: on
+  2025-06-30 the model book sits on its targets, so a 0.10 band holds ALFA
+  at 0.40 and BRAV at 0.25, and a 0.55 cap on the two together is named as
+  the conflict with the band.
+- **Mean-variance** maximizes mu'w/s - (delta/2) w'(Sigma/s)w, where s is
+  Sigma's mean diagonal, which leaves the optimum unchanged. Risk aversion
+  has no default.
+- **The file is TOML**, the schema in
+  `services/optimization_constraints.py`. It is parsed with
+  `parse_float=Decimal`, so 0.1 is exactly 0.1. A key it does not know is
+  refused, because a misspelt `mx` would otherwise drop a cap silently.
+  Groups name `members`, an `asset_class` (ADR 0048, cash in `cash`), or a
+  `sector`. The last two read a `.port` only, and an unclassified holding
+  refuses the group rather than being left out of it.
+- **A fix to #14's matching:** a `.bmk` book's security id is used only
+  while the history's `.bmk` records the same symbol under it, since the
+  history may be read from another index whose ids are its own.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
