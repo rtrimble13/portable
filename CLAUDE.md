@@ -23,7 +23,7 @@ When in doubt, refuse and explain.
 | `pt` | Portfolio and account definition, transactions, history | **built** |
 | `pert` | Performance, attribution, risk-adjusted returns | **partly built** — `pert twr` (ADR 0040), `pert periods` (ADR 0045) and `pert mwr` (ADR 0046), each with `--estimate` (ADR 0044), `twr` and `periods` with the benchmark and active return beside each return (ADR 0050), `pert risk`, the three-year standard deviation, Sharpe ratio and drawdown (ADR 0051), with tracking error, information ratio and capture beside the benchmark (ADR 0054), `pert summary`, all of it on one page (ADR 0052), and `pert after-tax`, the USIPC pre-liquidation return and its three-year standard deviation as supplemental information (ADR 0053, phases 1 and 3); the rest is milestone `v0.2` |
 | `bmk` | Benchmark and synthetic indexes, built from units of securities in a `.bmk` file | **built** — custom, equal, cap and price weighting (ADR 0050); `pt benchmark import` copies one into a `.port` and `pt benchmark assign` makes it the portfolio's |
-| `po` | Portfolio optimization: mean-variance, Black-Litterman, CVaR, risk parity and tax-aware rebalancing, over a `.port` or a `.bmk` | stub — designed in ADR 0061 (Python on CVXPY); its foundation, `portable_core/optimize/`, is built (#13), and its commands come with #14–#18 in milestone `v0.3` |
+| `po` | Portfolio optimization: mean-variance, Black-Litterman, CVaR, risk parity and tax-aware rebalancing, over a `.port` or a `.bmk` | stub — designed in ADR 0061 (Python on CVXPY); its foundation, `portable_core/optimize/`, is built (#13), with the book it reads from a `.bmk` or a `.port` and estimation (#14); its commands come with #17–#18 in milestone `v0.3` |
 | `risky` | Risk and scenario analysis | stub — see milestone `v0.4` |
 | `portable` | Commands shared by the family: `portable config show` | **built** |
 
@@ -117,7 +117,7 @@ src/portable_core/
   config/        # layered configuration resolution
   errors/        # PortableError hierarchy, stable error codes
   cli/           # shared CLI plumbing every tool builds on
-  optimize/      # po's holdings model, estimation and solver blocks — the only place
+  optimize/      # po's estimation and solver blocks — the only place
                  # floats and numpy/CVXPY are allowed (ADR 0061)
 src/portable_pt/         # the pt CLI — thin
 src/portable_bmk/        # the bmk CLI — thin; the index arithmetic is in portable_core

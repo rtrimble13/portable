@@ -82,8 +82,8 @@ Nothing depends on that.
 
 ### 2. Two inputs: `.port` and `.bmk`
 
-One **holdings model**, `portable_core/optimize/book.py`, is loaded from
-either file:
+One **holdings model** is loaded from either file. (As built in #14, it is
+`domain/book.py`, read by `services/optimization_inputs.py`: see below.)
 
 - **From a `.port`:**
   - accounts and their tax status;
@@ -116,7 +116,10 @@ by `pert`.
 `portable_core/optimize/estimate.py`, shared with `risky` (#21):
 
 - **Returns** come from **adjusted** prices: correct for return estimation,
-  wrong for valuation, which keeps unadjusted prices.
+  wrong for valuation, which keeps unadjusted prices. (As built in #14, they
+  are computed from a `.bmk`'s stored unadjusted closes, splits and
+  dividends, as its total-return level is, and no adjusted series is read:
+  see below.)
   - From fafnir they come through a separately named provider method backed
     by `duk ph --adj`, so the choice stays visible at the call site.
   - From a file, they come through the file provider.
@@ -367,6 +370,69 @@ Where the code settles what the text above left open:
   skfolio's) and the weights, to 1e-4. Where two assets are close
   substitutes the optimum is nearly flat, and two correct solvers differ
   along it by more than their tolerance at the same variance.
+
+## As built: #14, the book and estimation (2026-12-05)
+
+The owner settled four questions before it was built, and the code settled
+the rest:
+
+- **Returns come from the `.bmk`'s stored inputs, not `duk ph --adj`** (the
+  owner). Each security's monthly total return is walked over the file's
+  sessions as the index engine walks its total-return level: a split
+  multiplies the shares at the open of its ex-date, a spinoff's received
+  shares are held at their close that day, and a dividend is reinvested at
+  its ex-date close. So one computation of total return serves `bmk` and
+  `po`, the provider keeps no adjusted path, and a `.port`'s holdings are
+  estimated from a `.bmk` that holds them, matched by fafnir id where both
+  record one and by symbol otherwise. The cost: the history reaches back only
+  to the `.bmk`'s base date. A missing close inside a security's history, or
+  a delisting or merger before the window's end, is refused.
+- **Monthly, 60 months, annualized x12** (the owner). The window is the
+  calendar months to the last month end on or before the date asked, and the
+  `.bmk`'s calendar must reach past that month end. Fewer observations than
+  assets is refused unless accepted on purpose, which the result records.
+- **Ledoit-Wolf is the covariance `po` will default to** (the owner); the
+  estimator itself takes no default, so the command (#18) states it on its
+  output. Sample, OAS and EWMA (lambda stated, no default) are the others.
+  Ledoit-Wolf and OAS are scikit-learn's closed forms written out, held to
+  skfolio's to 1e-15.
+- **Expected returns have no default** (the owner): historical, equilibrium
+  (pi = delta x Sigma x w, delta stated, computed in `Decimal`, and excess of
+  the riskless rate) or supplied, named every time.
+- **The book is a domain object, read in `services/`.** `optimize/` imports
+  only itself, `errors` and `decimals`, so it cannot read a file: the book is
+  `domain/book.py`, the loaders and the returns are
+  `services/optimization_inputs.py`, and `services/` may now import
+  `optimize/`, a leaf below it (`tests/unit/test_layering.py`,
+  `docs/architecture.md` §1). `optimize/estimate.py` holds the `History` type
+  the services build and every estimator.
+- **A `.bmk` book is a custom index's declared membership.** An index
+  weighted by cap, equally or by price is refused as a book: its weights
+  follow from prices. `examples/sample_model.bmk`, generated beside the
+  cap-weighted sample over the same inputs, is the custom one the tests
+  read. A `.bmk` book refuses lots, accounts, tax, trades and whole shares
+  with that reason; a `.port` book raises `NotImplementedError` naming #15
+  for them until phase 3.
+- **A `.port` book is `pt holdings` at the date**, by instrument across
+  accounts: a bond's accrued interest is part of its value, an accrued
+  dividend is cash, and every account's cash is one `cash` line, never
+  dropped. A holding that cannot be valued refuses the book.
+- **Cash is riskless:** its price never moves, so its variance and every
+  covariance with it are exactly zero, and it is left out of shrinkage. Its
+  return is its interest, which no price history holds, so a historical mean
+  or a scenario set that includes it needs that rate stated.
+- **Ragged history** is refused until a policy is named: `common`
+  truncates every asset to the months all have; `pairwise` is the sample
+  covariance only, and a result that is not positive semi-definite is
+  refused. The assets with fewer months than the window are listed on the
+  result, with each one's count and first month.
+- **Provenance** is a source, a method, its parameters as text (shrinkage
+  intensity, lambda, seed, the numpy version), the months read and a
+  SHA-256 of the input. Scenarios are monthly, drawn with PCG64 from a stated
+  seed.
+- **`bmk reconstitute --from weights.csv`** turns each row into the same
+  `SYMBOL=WEIGHT/FLOAT` the command line takes, so the two cannot differ; a
+  test holds them to the same stored membership.
 
 ## Consequences
 

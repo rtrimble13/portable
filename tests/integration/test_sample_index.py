@@ -28,7 +28,11 @@ pytestmark = pytest.mark.integration
 GENERATOR = ROOT / "scripts" / "build_sample_index.py"
 COMMITTED = ROOT / "examples" / "sample.bmk"
 COMMITTED_RF = ROOT / "examples" / "sample_rf.bmk"
-REMEDY = "Run `make fixtures` and commit examples/sample.bmk and examples/sample_rf.bmk."
+COMMITTED_MODEL = ROOT / "examples" / "sample_model.bmk"
+REMEDY = (
+    "Run `make fixtures` and commit examples/sample.bmk, examples/sample_rf.bmk and "
+    "examples/sample_model.bmk."
+)
 
 
 def _build(out: Path, *flags: str) -> Path:
@@ -91,6 +95,14 @@ def test_the_committed_risk_free_index_is_what_a_fresh_build_writes(tmp_path: Pa
     second = _build(tmp_path / "b.bmk", "--risk-free")
     assert first.read_bytes() == second.read_bytes()
     assert _body(COMMITTED_RF) == _body(first), REMEDY
+
+
+def test_the_committed_model_portfolio_is_what_a_fresh_build_writes(tmp_path: Path) -> None:
+    """ADR 0061 §2: the sample's custom-weighted model, generated twice, and as committed."""
+    first = _build(tmp_path / "a.bmk", "--model")
+    second = _build(tmp_path / "b.bmk", "--model")
+    assert first.read_bytes() == second.read_bytes()
+    assert _body(COMMITTED_MODEL) == _body(first), REMEDY
 
 
 def test_the_risk_free_index_is_its_distributions_by_hand(tmp_path: Path) -> None:
