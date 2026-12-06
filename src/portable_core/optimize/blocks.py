@@ -1,8 +1,9 @@
 """Building blocks: small, tested pieces a method is composed from. ADR 0061 §4.
 
 Each returns CVXPY expressions or constraints. Phase 1 starts with what a
-minimum-variance portfolio needs; constraints (#17) and methods (#90) add the
-rest here, one tested block at a time.
+minimum-variance portfolio needs, and methods (#90) add the rest here, one
+tested block at a time. Constraints are specs in
+:mod:`portable_core.optimize.constraints` (#17).
 """
 
 from __future__ import annotations
