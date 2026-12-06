@@ -320,6 +320,12 @@ checklist, not a dependency.
 **Theoretical results are never linked to the actual track record**
 (`PORT-GIPS-J04`), and are labelled theoretical supplemental information.
 
+**Macro inputs are on no item here.** Regime-conditional expected returns
+and covariances would be a fifth source beside ADR 0061 §3's four.
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
+records how they would be read; see
+[the dependency below](#depends-on-fafnirs-economic-indicators).
+
 ---
 
 ## v0.4 — `risky`, risk and scenarios
@@ -334,6 +340,11 @@ Python with numpy and scipy, sharing `po`'s estimation (ADR 0061). There is no C
 Factor exposures of the portfolio, and risk split into factor and specific
 parts, read fafnir's factor data and estimate nothing here; see
 [the dependency below](#depends-on-fafnirs-factor-platform).
+
+Macro scenarios are not on this list. If a later decision adds them, the
+indicators are read through `duk` as of `--as-of`, as
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
+records; see [the dependency below](#depends-on-fafnirs-economic-indicators).
 
 ---
 
@@ -378,6 +389,98 @@ factor model's return and `pert`'s, a typed link to fafnir's `security_id`
 (a migration), and where the output sits beside the performance reports.
 The first model covers common stocks only, so funds and ETFs have no
 exposures and a report must say what share of the portfolio that is.
+
+### Depends on fafnir's economic indicators
+
+**Milestone EI-11 of Operation Fafnir: Economic Indicators. Status:
+approved at Gate B, 2026-12-06; no code in this operation.** fafnir is
+gaining U.S. leading, coincident and lagging indicators with every vintage
+kept, three composites, and a business-cycle regime estimated by `fu`, all read as of a
+date through `duk macro`. The operation's master roadmap is in fafnir:
+[operation-fafnir-indicators-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-indicators-master-roadmap.md).
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
+decides how `portable` would use them:
+
+- read through `duk macro` in `providers/fafnir.py`, and nowhere else;
+- always as of the command's `--as-of`, never latest, with strict
+  real-time reads, under fafnir's next-session availability rule;
+- as decimal text, with each value's vintage and lineage kept and printed;
+- stored nowhere in a `.port` or `.bmk`, with no macro engine and no
+  forecasting here.
+
+No GIPS-modelled figure uses an indicator, and the risk-free path is
+unchanged: `pert risk` keeps the series assigned with `pt risk-free assign`
+(ADR 0051), and the `duk yc` read is untouched.
+
+The operation adds this entry and ADR 0062 to this repository, and no code.
+Nothing here asks for macro data today, so the items below are
+possibilities, not needs on record.
+
+| Item | Where | Needs from fafnir and `fu` |
+|---|---|---|
+| Regime-conditional expected returns and covariances | `po`, v0.3 or later | the regime series (`fu` EI-14, loaded by fafnir) and the panels (fafnir EI-4), through `duk macro` (EI-6) |
+| Historical replays chosen by indicator state, and macro stresses | `risky`, v0.4 | the panels, the composites (EI-13) and the recession labels, through `duk macro` (EI-6) |
+| The macro state beside a period's return, as supplemental context | `pert` | the panels or the regime series, through `duk macro` (EI-6) |
+
+None starts before fafnir's panels (EI-4) and `duk macro` (EI-6) are
+released; a regime use also waits for `fu`'s first regime model version
+(EI-14), which the owner reviews before it is published. Before any is
+built, the ADR that brings in the first consumer answers ADR 0062 §8's
+questions.
+
+#### Draft issue, not yet filed
+
+Not filed, and no milestone is created for it. Gate B approved this plan
+on 2026-12-06, and the issue stays a draft here until a consumer above is
+decided: it is filed when v0.3's (`po`) or v0.4's (`risky`) work needs it,
+in that milestone.
+
+**providers: read `duk macro` panels as of a stated date (when `po` or
+`risky` needs them)**
+
+- **Goal.** `FafnirProvider` reads indicator panels, series, vintages and
+  regime probabilities through `duk -S db macro …` in JSON, as exact
+  decimal text, as of the caller's date, keeping each value's vintage and lineage,
+  so that the first consumer has one tested route to them
+  ([ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md) §1–§4).
+- **Acceptance criteria.**
+  - Every read passes an as-of date. No code path asks `duk` for `latest`
+    or relies on its default.
+  - An answer whose lineage block names another as-of date or a
+    strictness other than `strict`, or that holds a row available on or
+    after the date asked, is refused with
+    `PT-E-PROVIDER-UNAVAILABLE` or a new stable code, and the read stops.
+  - Values are parsed by `_exact` and `decimals.from_text`. A JSON number or
+    malformed text is refused, and a missing value is `None`.
+  - Every read is strict (fafnir ADR 0032 §4): a `lag_rule` row is
+    excluded for as-of dates before its `realtime_start` and read like any
+    vintage after it. An answer holding a value with `dated_by_rule` true
+    is refused.
+  - Each row keeps the series, observation date, value, availability date,
+    release time, `vintage_source`, `dated_by_rule`, the lineage block
+    and, for a regime,
+    the model version and run id.
+  - A `duk` without `macro` stops the run with its usage error, and the
+    remedy names the minimum fafnir version.
+  - Tests: unit tests on a faked `duk`, as `test_fafnir_through_duk.py`
+    does today; the leakage check (a vintage available after the as-of
+    date changes nothing at it); the goldens under `tests/golden/` and the
+    `duk yc` argument list unchanged; `test_layering.py` green.
+  - `make check` is green, and the version is raised (a new capability is a
+    minor release, ADR 0049).
+- **Dependencies.** fafnir EI-4 (panels) and EI-6 (`duk macro`); for
+  regimes, `fu` EI-14 and fafnir's load of the regime series; the ADR of
+  the first consumer, in `po` or `risky`, answering ADR 0062 §8.
+- **Milestone.** That of the first consumer: v0.3 (`po`) or v0.4
+  (`risky`). Deferred until then.
+- **R-IDs.** EI-R2, EI-R3, EI-R4, EI-R5, EI-R10, EI-R15.
+- **Files likely touched.** `src/portable_core/providers/fafnir.py`
+  (`DUK_COMMANDS`, the reads, the parse);
+  `src/portable_core/providers/base.py` (a capability and a record type);
+  `tests/unit/test_fafnir_through_duk.py`.
+- **Docs to update.** `docs/market-data.md` (a section on indicators);
+  ADR 0062 (an as-built section); `CHANGELOG.md`; this roadmap.
+- **Labels.** `area:data`, `area:core`.
 
 ---
 
