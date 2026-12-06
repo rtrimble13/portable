@@ -303,6 +303,11 @@ checklist, not a dependency.
      fafnir's factor model through `duk` once that platform is released, and
      is never estimated here ([ADR 0058](adr/0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md);
      see [the dependency below](#depends-on-fafnirs-factor-platform));
+     expected returns and an asset-class covariance can also be read from
+     fafnir's forecast platform through `duk forecast`, as a named source of
+     "supplied" returns, once it is released, and are never forecast here
+     ([ADR 0063](adr/0063-forecasts-are-read-through-duk.md); see
+     [the dependency below](#depends-on-fafnirs-forecast-platform));
    - constraints (#17). *Done*: budget, box, group, one-way turnover,
      tracking error against a named `.bmk` and a no-trade band, read from a
      TOML file, recorded on the result with the rows active, and an
@@ -348,6 +353,11 @@ Macro scenarios are not on this list. If a later decision adds them, the
 indicators are read through `duk` as of `--as-of`, as
 [ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
 records; see [the dependency below](#depends-on-fafnirs-economic-indicators).
+
+Volatility, VaR and expected-shortfall forecasts of the securities held are read
+from fafnir's forecast platform through `duk forecast`, and no forecasting model
+is fitted here; see
+[the dependency below](#depends-on-fafnirs-forecast-platform).
 
 ---
 
@@ -484,6 +494,34 @@ in that milestone.
 - **Docs to update.** `docs/market-data.md` (a section on indicators);
   ADR 0062 (an as-built section); `CHANGELOG.md`; this roadmap.
 - **Labels.** `area:data`, `area:core`.
+
+### Depends on fafnir's forecast platform
+
+fafnir is gaining a forecast platform: return and volatility estimates and
+forecasts computed by a separate tool, `norn`, stored point in time with the run
+that made them, scored against what happened, and served by `duk forecast …`.
+Its master roadmap is in fafnir:
+[operation-fafnir-forecasts-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-forecasts-master-roadmap.md).
+[ADR 0063](adr/0063-forecasts-are-read-through-duk.md) decides how `portable`
+uses it, on ADR 0058's pattern: forecasts are read through `duk` in
+`providers/fafnir.py`, as decimal text, keyed on fafnir's `security_id` (or an
+asset class, through a declared mapping), each with its model version, run id
+and provenance. A forecast that is missing, pending or flagged is refused, never
+substituted. No forecasting engine lives here.
+
+Two items wait on it. Neither is part of that project, which adds no code here,
+and neither starts before `duk forecast` is released (its milestone VM-A9) and its
+history is loaded and reviewed (VM-A11).
+
+| Item | Where | Needs from fafnir |
+|---|---|---|
+| Expected returns as a named "supplied" source; CMAs and an asset-class covariance for allocations across classes | v0.3, `po`, item 1 (estimation, #14) | `duk forecast returns` (Phase A benchmarks; Phase B factor-implied), `cma`, `covariance` |
+| Volatility, VaR and expected shortfall of the securities held | v0.4, `risky` | `duk forecast vol`, `var`, and `accuracy` for their track record |
+
+Before either is built, an ADR answers the questions ADR 0063 lists: matching
+horizons, how a float-estimated figure is shown in a `Decimal` report, the form
+of the asset-class mapping, how per-security VaR is combined (never summed), how
+stale a forecast may be, and whether backfilled forecasts and fallbacks are used.
 
 ---
 

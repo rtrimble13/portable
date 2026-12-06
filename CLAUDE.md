@@ -473,6 +473,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0060 | Integrating `portopt` (proposed, superseded by 0061 before acceptance) |
   | 0061 | `po` from first principles: Python on CVXPY with Clarabel and HiGHS, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++ |
   | 0062 | Economic indicators are read through `duk`, as of a stated date, and no macro engine lives here |
+  | 0063 | Forecasts are read through `duk`, and no forecasting engine lives here: `po` and `risky` take expected returns, volatility, VaR, CMAs and asset-class covariance from fafnir's forecast platform |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager
