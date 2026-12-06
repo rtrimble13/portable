@@ -162,3 +162,45 @@ def test_this_repository_s_changelog_gives_the_current_version_its_notes() -> No
     if f"## [{portable_core.__version__}]" not in text:
         pytest.skip("this version predates ADR 0049's changelog sections")
     assert release.section_of(text, portable_core.__version__)
+
+
+# ── what the release workflow finds due ──────────────────────────────────────
+
+HEAD = "b" * 40
+EARLIER = "a" * 40
+
+
+def test_a_merge_that_leaves_the_version_released_has_nothing_due() -> None:
+    """A docs-only merge: v0.14.0's tag is on the commit that released it."""
+    lines = release.due("0.14.0", head=HEAD, tagged=EARLIER, published=True)
+    assert lines == ["due=false", "version=0.14.0"]
+
+
+def test_a_raised_version_is_due_and_untagged() -> None:
+    lines = release.due("0.15.0", head=HEAD, tagged="", published=False)
+    assert lines == ["due=true", "version=0.15.0", "tagged=false"]
+
+
+def test_a_tag_pushed_by_hand_on_this_commit_is_used() -> None:
+    lines = release.due("0.15.0", head=HEAD, tagged=HEAD, published=False)
+    assert lines == ["due=true", "version=0.15.0", "tagged=true"]
+
+
+def test_an_unpublished_tag_on_another_commit_is_refused() -> None:
+    with pytest.raises(release.ReleaseError, match="has no release"):
+        release.due("0.15.0", head=HEAD, tagged=EARLIER, published=False)
+
+
+def test_plan_needs_to_be_told_whether_github_has_the_release(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        release.main(["plan"])
+    assert "--published" in capsys.readouterr().err
+
+
+def test_current_is_the_source_constant(capsys: pytest.CaptureFixture[str]) -> None:
+    assert release.main(["current"]) == 0
+    assert capsys.readouterr().out.strip() == release.version_in(
+        release.VERSION_FILE.read_text(encoding="utf-8")
+    )
