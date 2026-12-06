@@ -1,8 +1,6 @@
 # ADR 0062 — Forecasts are read through `duk`, and no forecasting engine lives here: `po` and `risky` take expected returns, volatility, VaR, CMAs and asset-class covariance from fafnir's forecast platform
 
-- **Status:** Proposed (2026-12-06), as a planning decision. Nothing is built by it.
-  It is reviewed with the forecast platform's planning set at that project's gate
-  G1, and becomes Accepted when the owner accepts it
+- **Status:** Accepted at the forecast platform's gate G1 (2026-12-06), as a planning decision. Nothing is built by it.
 - **Date:** 2026-12-06
 - **Milestone:** none in this repository. It records a dependency of v0.3 (`po`,
   estimation) and v0.4 (`risky`) on another project, fafnir's forecast platform
