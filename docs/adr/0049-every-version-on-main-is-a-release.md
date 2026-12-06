@@ -113,9 +113,13 @@ and the bump is something the owner runs.
 ### 4. The merge publishes
 
 `.github/workflows/release.yml`, on each push to `main`:
-1. **It reads the constant** (`release.py plan`). A version that already has
-   a GitHub release finishes in seconds. A tag already on another commit
-   stops the run.
+1. **It reads the constant** (`release.py current`), asks GitHub whether
+   that version has a release, and passes the answer to `release.py plan`.
+   A version that already has a GitHub release finishes in seconds,
+   wherever its tag is. A tag on another commit with no release stops the
+   run. (Amended 2026-12-06: the tag was first checked before GitHub was
+   asked, so every merge that left the version as released, such as a
+   docs-only one, failed the run.)
 2. **It installs the commit as `make install` does**, with the native
    extension.
 3. **It checks that the version matches everywhere**: the source, the

@@ -13,7 +13,10 @@ Usage:
   scripts/release.py 0.4.0              set it explicitly
       --dry-run                         say what would happen and change nothing
       --date YYYY-MM-DD                 the CHANGELOG section's date (default: today)
-  scripts/release.py plan               for the release workflow: the version due
+  scripts/release.py current            for the release workflow: the source's version
+  scripts/release.py plan --published yes|no
+                                        for the release workflow: whether a release
+                                        is due, given whether GitHub has one
   scripts/release.py notes X.Y.Z        for the release workflow: its notes
 
 A bump runs on a branch, with the change that needs it, and counts from the
@@ -265,22 +268,43 @@ def bump(target: str, *, dry_run: bool, on: date) -> None:
 # ── for the release workflow ─────────────────────────────────────────────────
 
 
-def plan() -> None:
-    """``version=`` and ``tagged=``, for ``$GITHUB_OUTPUT``."""
+def current() -> str:
+    """The version the source constant says, refused unless it is X.Y.Z."""
     version = version_in(VERSION_FILE.read_text(encoding="utf-8"))
     if not SEMVER.match(version):
         raise ReleaseError(f"__version__ {version!r} is not X.Y.Z")
-    head = git("rev-parse", "HEAD")
-    tagged = git("rev-parse", "-q", "--verify", f"refs/tags/v{version}^{{commit}}", check=False)
-    # A tag already there (pushed by hand) must name this commit: the checks
-    # the workflow runs are on this commit, not another.
+    return version
+
+
+def due(version: str, *, head: str, tagged: str, published: bool) -> list[str]:
+    """What the release workflow does at ``head``, as ``$GITHUB_OUTPUT`` lines.
+
+    ``tagged`` is the commit the tag ``v{version}`` names, or ``""``.
+
+    A published version has nothing due, wherever its tag is: a merge that
+    leaves the version as released (a change to docs, CI or the repository's
+    scripts) has its tag on the commit that released it, and that is right.
+    Only an unpublished tag on another commit is refused, because a tag
+    pushed by hand there would be published from a commit the workflow's
+    checks never ran on.
+    """
+    if published:
+        return ["due=false", f"version={version}"]
     if tagged and tagged != head:
         raise ReleaseError(
-            f"v{version} is tagged at {tagged}, not at {head}. Publish that tag's "
-            "release by hand, or raise the version."
+            f"v{version} is tagged at {tagged}, not at {head}, and has no release. "
+            "Publish that tag's release by hand, or raise the version."
         )
-    print(f"version={version}")
-    print(f"tagged={'true' if tagged else 'false'}")
+    return ["due=true", f"version={version}", f"tagged={'true' if tagged else 'false'}"]
+
+
+def plan(published: bool) -> None:
+    """``due=``, ``version=`` and ``tagged=``, for ``$GITHUB_OUTPUT``."""
+    version = current()
+    head = git("rev-parse", "HEAD")
+    tagged = git("rev-parse", "-q", "--verify", f"refs/tags/v{version}^{{commit}}", check=False)
+    for line in due(version, head=head, tagged=tagged, published=published):
+        print(line)
 
 
 @dataclass(frozen=True)
@@ -389,17 +413,28 @@ def main(argv: list[str] | None = None) -> int:
         description=doc.split("\n\n")[0],
         epilog="See docs/releasing.md.",
     )
-    ap.add_argument("action", nargs="?", help="patch | minor | major | X.Y.Z | plan | notes")
+    ap.add_argument(
+        "action", nargs="?", help="patch | minor | major | X.Y.Z | current | plan | notes"
+    )
     ap.add_argument("version", nargs="?", help="for notes: the version being released")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--date", type=date.fromisoformat, default=None)
     ap.add_argument("--repository", default="rtrimble13/portable")
+    ap.add_argument(
+        "--published",
+        choices=("yes", "no"),
+        help="for plan: whether GitHub has a release of the source's version",
+    )
     a = ap.parse_args(argv)
     try:
         if a.action is None:
             report()
+        elif a.action == "current":
+            print(current())
         elif a.action == "plan":
-            plan()
+            if a.published is None:
+                ap.error("plan needs --published yes|no: ask GitHub first")
+            plan(a.published == "yes")
         elif a.action == "notes":
             if not a.version:
                 ap.error("notes needs the version: scripts/release.py notes X.Y.Z")

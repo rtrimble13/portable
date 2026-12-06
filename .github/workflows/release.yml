@@ -57,26 +57,28 @@ jobs:
             echo "::error::A release publishes from main; this run is on ${GITHUB_REF}." >&2
             exit 1
           fi
-          # release.py refuses a tag pushed by hand on another commit: the
-          # checks below run on this commit, not on that one.
-          plan="$(python scripts/release.py plan)"
-          version="$(sed -n 's/^version=//p' <<< "${plan}")"
-          tagged="$(sed -n 's/^tagged=//p' <<< "${plan}")"
+          # GitHub first: a version already published has nothing due, wherever
+          # its tag is (a merge that leaves the version as released has it on
+          # the commit that released it). release.py then refuses only an
+          # unpublished tag pushed by hand on another commit, which the checks
+          # below never ran on.
+          version="$(python scripts/release.py current)"
           if out="$(gh release view "v${version}" --repo "${GITHUB_REPOSITORY}" --json tagName 2>&1)"; then
-            echo "v${version} is published; nothing to release." | tee -a "${GITHUB_STEP_SUMMARY}"
-            echo "due=false" >> "${GITHUB_OUTPUT}"
-            exit 0
-          elif ! grep -qi 'release not found' <<< "${out}"; then
+            published=yes
+          elif grep -qi 'release not found' <<< "${out}"; then
+            published=no
+          else
             echo "::error::Could not ask GitHub whether v${version} is published: ${out}" >&2
             exit 1
           fi
-          echo "Releasing v${version} from $(git log -1 --format='%h (%s)' HEAD)." |
-            tee -a "${GITHUB_STEP_SUMMARY}"
-          {
-            echo "due=true"
-            echo "version=${version}"
-            echo "tagged=${tagged}"
-          } >> "${GITHUB_OUTPUT}"
+          plan="$(python scripts/release.py plan --published "${published}")"
+          if [[ "${published}" == yes ]]; then
+            echo "v${version} is published; nothing to release." | tee -a "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "Releasing v${version} from $(git log -1 --format='%h (%s)' HEAD)." |
+              tee -a "${GITHUB_STEP_SUMMARY}"
+          fi
+          echo "${plan}" >> "${GITHUB_OUTPUT}"
 
       # Installed, as `make install` installs it: this is what proves the
       # pyproject.toml wiring reads the source constant, which the source-only
