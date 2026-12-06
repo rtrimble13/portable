@@ -1,4 +1,4 @@
-# ADR 0062 — Forecasts are read through `duk`, and no forecasting engine lives here: `po` and `risky` take expected returns, volatility, VaR, CMAs and asset-class covariance from fafnir's forecast platform
+# ADR 0063 — Forecasts are read through `duk`, and no forecasting engine lives here: `po` and `risky` take expected returns, volatility, VaR, CMAs and asset-class covariance from fafnir's forecast platform
 
 - **Status:** Accepted at the forecast platform's gate G1 (2026-12-06), as a planning decision. Nothing is built by it.
 - **Date:** 2026-12-06

@@ -201,3 +201,59 @@ def test_the_json_is_the_same_bytes_twice(bmk: Bmk) -> None:
         return payload
 
     assert run() == run()
+
+
+# ── reconstitute --from (ADR 0061 §2) ────────────────────────────────────────
+
+
+def _custom(bmk: Bmk) -> None:
+    bmk("init", str(bmk.file), "--name", "Model", "--description", "test",
+        "--base-date", "2024-01-02")  # fmt: skip
+    for symbol in ("AAA", "BBB"):
+        bmk("security", "add", symbol, "--type", "equity")
+    bmk("methodology", "set", "--weighting", "custom", "--rebalance", "never",
+        "--effective-from", "2024-01-02")  # fmt: skip
+
+
+def _members(path: Path) -> list[tuple[Any, ...]]:
+    from portable_core.persistence.connection import open_index
+    from portable_core.persistence.index_repositories import IndexRepositories
+
+    con = open_index(path, read_only=True)
+    try:
+        repos = IndexRepositories(con)
+        return [
+            (r.effective_date, [(repos.security(m.security_id).symbol, m.weight, m.free_float)
+                                for m in r.members])
+            for r in repos.reconstitutions()
+        ]  # fmt: skip
+    finally:
+        con.close()
+
+
+def test_reconstitute_from_a_file_writes_what_the_command_line_writes(tmp_path: Path) -> None:
+    (tmp_path / "typed").mkdir()
+    (tmp_path / "filed").mkdir()
+    typed, filed = Bmk(tmp_path / "typed"), Bmk(tmp_path / "filed")
+    _custom(typed)
+    _custom(filed)
+    typed("reconstitute", "AAA=0.6", "BBB=0.4", "--effective-date", "2024-01-02")
+    weights = filed.root / "weights.csv"
+    weights.write_text("symbol,weight\nAAA,0.6\nBBB,0.4\n", encoding="utf-8")
+    out = filed("reconstitute", "--from", str(weights), "--effective-date", "2024-01-02")
+    assert [m["symbol"] for m in out.data["members"]] == ["AAA", "BBB"]
+    assert _members(typed.file) == _members(filed.file)
+
+
+def test_reconstitute_names_its_members_one_way(bmk: Bmk) -> None:
+    _custom(bmk)
+    weights = bmk.root / "weights.csv"
+    weights.write_text("symbol,weight\nAAA,0.6\nBBB,0.4\n", encoding="utf-8")
+    bmk("reconstitute", "--effective-date", "2024-01-02", expect=2)
+    bmk("reconstitute", "AAA=1", "--from", str(weights), "--effective-date", "2024-01-02",
+        expect=2)  # fmt: skip
+    wrong = bmk.root / "wrong.csv"
+    wrong.write_text("ticker,weight\nAAA,1\n", encoding="utf-8")
+    refused = bmk("reconstitute", "--from", str(wrong), "--effective-date", "2024-01-02",
+                  expect=2)  # fmt: skip
+    assert "`symbol`" in refused.stdout + refused.stderr

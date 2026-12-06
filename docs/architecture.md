@@ -60,7 +60,7 @@ and default to the wall clock.
 | Layer | May import | May **not** import |
 |---|---|---|
 | `domain/` | stdlib, `errors/`, `decimals` | anything else in core |
-| `services/` | `domain/`, `persistence/`, `providers/`, `errors/` | `formatters/`, `cli/` |
+| `services/` | `domain/`, `persistence/`, `providers/`, `errors/`, `optimize/` (its types and estimates; ADR 0061) | `formatters/`, `cli/` |
 | `persistence/` | `domain/`, `schema/`, `errors/` | `services/`, `providers/`, `cli/` |
 | `providers/` | `domain/`, `config/`, `errors/` | `services/`, `persistence/`, `cli/` |
 | `formatters/` | `domain/`, `errors/` | `services/`, `persistence/`, `providers/` |
