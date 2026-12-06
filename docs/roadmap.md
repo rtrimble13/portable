@@ -322,7 +322,7 @@ checklist, not a dependency.
 
 **Macro inputs are on no item here.** Regime-conditional expected returns
 and covariances would be a fifth source beside ADR 0061 §3's four.
-[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md) (proposed)
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
 records how they would be read; see
 [the dependency below](#depends-on-fafnirs-economic-indicators).
 
@@ -343,7 +343,7 @@ parts, read fafnir's factor data and estimate nothing here; see
 
 Macro scenarios are not on this list. If a later decision adds them, the
 indicators are read through `duk` as of `--as-of`, as
-[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md) (proposed)
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
 records; see [the dependency below](#depends-on-fafnirs-economic-indicators).
 
 ---
@@ -392,18 +392,18 @@ exposures and a report must say what share of the portfolio that is.
 
 ### Depends on fafnir's economic indicators
 
-**Milestone EI-11 of Operation Fafnir: Economic Indicators. Plan only:
-proposed, awaiting the owner's Gate B review.** fafnir is gaining U.S.
-leading, coincident and lagging indicators with every vintage kept, three
-composites, and a business-cycle regime estimated by `fu`, all read as of a
+**Milestone EI-11 of Operation Fafnir: Economic Indicators. Status:
+approved at Gate B, 2026-12-06; no code in this operation.** fafnir is
+gaining U.S. leading, coincident and lagging indicators with every vintage
+kept, three composites, and a business-cycle regime estimated by `fu`, all read as of a
 date through `duk macro`. The operation's master roadmap is in fafnir:
-[operation-fafnir-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-master-roadmap.md).
-[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md) (proposed)
+[operation-fafnir-indicators-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-indicators-master-roadmap.md).
+[ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md)
 decides how `portable` would use them:
 
 - read through `duk macro` in `providers/fafnir.py`, and nowhere else;
-- always as of the command's `--as-of`, never latest, under fafnir's
-  next-session availability rule;
+- always as of the command's `--as-of`, never latest, with strict
+  real-time reads, under fafnir's next-session availability rule;
 - as decimal text, with each value's vintage and lineage kept and printed;
 - stored nowhere in a `.port` or `.bmk`, with no macro engine and no
   forecasting here.
@@ -430,29 +430,35 @@ questions.
 
 #### Draft issue, not yet filed
 
-Filed only after Gate B approves it, and taken up only when a consumer
-above is decided.
+Not filed, and no milestone is created for it. Gate B approved this plan
+on 2026-12-06, and the issue stays a draft here until a consumer above is
+decided: it is filed when v0.3's (`po`) or v0.4's (`risky`) work needs it,
+in that milestone.
 
 **providers: read `duk macro` panels as of a stated date (when `po` or
 `risky` needs them)**
 
 - **Goal.** `FafnirProvider` reads indicator panels, series, vintages and
-  regime probabilities through `duk -S db macro … --json` with exact decimal
-  output, as of the caller's date, keeping each value's vintage and lineage,
+  regime probabilities through `duk -S db macro …` in JSON, as exact
+  decimal text, as of the caller's date, keeping each value's vintage and lineage,
   so that the first consumer has one tested route to them
   ([ADR 0062](adr/0062-economic-indicators-are-read-through-duk.md) §1–§4).
 - **Acceptance criteria.**
   - Every read passes an as-of date. No code path asks `duk` for `latest`
     or relies on its default.
-  - An answer whose lineage block names another as-of date, or that holds a
-    row available on or after the date asked, is refused with
+  - An answer whose lineage block names another as-of date or a
+    strictness other than `strict`, or that holds a row available on or
+    after the date asked, is refused with
     `PT-E-PROVIDER-UNAVAILABLE` or a new stable code, and the read stops.
   - Values are parsed by `_exact` and `decimals.from_text`. A JSON number or
     malformed text is refused, and a missing value is `None`.
-  - Values dated by a lag rule are excluded unless the caller asks for them
-    by name.
+  - Every read is strict (fafnir ADR 0032 §4): a `lag_rule` row is
+    excluded for as-of dates before its `realtime_start` and read like any
+    vintage after it. An answer holding a value with `dated_by_rule` true
+    is refused.
   - Each row keeps the series, observation date, value, availability date,
-    release time, `vintage_source`, the lineage block and, for a regime,
+    release time, `vintage_source`, `dated_by_rule`, the lineage block
+    and, for a regime,
     the model version and run id.
   - A `duk` without `macro` stops the run with its usage error, and the
     remedy names the minimum fafnir version.

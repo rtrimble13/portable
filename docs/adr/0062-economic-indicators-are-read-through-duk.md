@@ -1,10 +1,11 @@
 # ADR 0062 — Economic indicators are read through `duk`, as of a stated date, and no macro engine lives here
 
-- **Status:** Proposed (2026-12-06), awaiting the owner's Gate B review of the planning set of Operation Fafnir: Economic Indicators. Nothing is built by it. Its number is proposed and is claimed when it merges
+- **Status:** Accepted (2026-12-06), at the owner's Gate B approval of the planning set of Operation Fafnir: Economic Indicators. Nothing is built by it
 - **Date:** 2026-12-06
-- **Milestone:** none in this repository. It records a possible dependency of v0.3 (`po`), v0.4 (`risky`) and `pert`'s reporting on another project, whose master roadmap is in fafnir: [operation-fafnir-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-master-roadmap.md). That project calls this repository's part milestone EI-11
+- **Milestone:** none in this repository. It records a possible dependency of v0.3 (`po`), v0.4 (`risky`) and `pert`'s reporting on another project, whose master roadmap is in fafnir: [operation-fafnir-indicators-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-fafnir-indicators-master-roadmap.md). That project calls this repository's part milestone EI-11
 - **Governs:** `CLAUDE.md` invariants 1, 6, 9 and 10; the placement rules for `providers/fafnir.py` and for business logic
 - **Depends on:** [ADR 0032](0032-fafnir-through-duk-alone.md) (fafnir through `duk` alone), [ADR 0005](0005-decimal-representation-and-rounding.md) (decimals and the rounding boundaries), [ADR 0061](0061-po-from-first-principles.md) (floats confined to `optimize/`)
+- **fafnir decisions it relies on:** fafnir's [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md) (indicator vintages and availability) and [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md) (indicator panels, transforms and composites; `duk macro` in its §6)
 - **Relates:** [ADR 0058](0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md) (factor data, the precedent this ADR follows), [ADR 0051](0051-risk-figures.md) (the risk-free rate `pert risk` uses), [ADR 0052](0052-one-page-summary.md) (the summary's supplemental section)
 - **R-IDs:** EI-R2, EI-R3, EI-R4, EI-R5, EI-R11, EI-R15 (the operation's requirement IDs, defined in its master roadmap)
 
@@ -40,7 +41,7 @@ the scope:
   - Every answer carries a lineage block: source, agency release, vintage,
     ingestion run, landing payload and `dismal` version (EI-R4).
 
-fafnir's proposed ADR 0032, its vintage and availability standard, sets the
+fafnir's [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md), its vintage and availability standard, sets the
 default trading rule: a value published on day d is usable from the next
 session after d, as fafnir's `mart.fn_risk_free` already does for Treasury
 rates. A same-session opt-in may come later. That ADR is fafnir's, and is
@@ -52,6 +53,22 @@ Treasury reads stay byte-for-byte unchanged.
 
 Gate A asked what `portable` should do (question Q12). The answer: this ADR
 and a roadmap entry, and no code.
+
+### What this ADR needs from fafnir, and where fafnir provides it
+
+When this ADR was proposed it assumed two things of `duk macro`: exact
+decimal-text output, and the requested as-of date in the lineage block.
+fafnir's accepted ADRs now provide both, so the dependency is met by design.
+Whether a released `duk` keeps to that is checked when the first read is
+built (§8, question 6), not assumed.
+
+| This ADR needs | fafnir provides it in |
+|---|---|
+| values as decimal text, never binary floats (§4) | [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md) §6, "Exact values": "`--format json` writes every value as decimal text, exactly as stored" |
+| the requested as-of date in the lineage block, to check against the question (§2) | [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md) §6, "Lineage block": it carries the `as_of` date requested (or `latest`) and the real-time strictness |
+| the next-session availability rule (§2) | [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md) §3 |
+| strict real-time reads, and a per-value flag for a value dated by a lag rule (§2) | [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md) §4: `real_time=strict` and `dated_by_rule` |
+| `vintage_source` and `available_on` on every value (§3) | [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md) §4 |
 
 ### What `portable` has, and plans
 
@@ -99,8 +116,9 @@ from FRED. This ADR proposes no change to that method or those texts.
 
 When `portable` first needs an indicator, it gains reads in
 `providers/fafnir.py`, and nowhere else. Each read is a
-`duk -S db macro …` command with `--json` and exact decimal output, as
-ADR 0032 requires of every fafnir read:
+`duk -S db macro …` command with JSON output in exact decimal text, as
+ADR 0032 requires of every fafnir read. fafnir's [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md) §6
+writes `duk macro`'s JSON that way by design:
 
 - **No other path.** No SQL, no database driver, no read of fafnir's tables
   or files, no `dismal`, and no request to FRED, ALFRED, BLS or BEA.
@@ -121,19 +139,38 @@ ADR 0032 requires of every fafnir read:
   latest read changes whenever a series is revised, so the same command
   would print different bytes on different days (invariant 6).
 - **The availability rule is fafnir's.** `portable` takes the rule that
-  fafnir's proposed ADR 0032 defines, as fafnir applies it: by default, a
-  value published on day d is usable from the next session after d. It does
+  fafnir's [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md)
+  §3 defines, as fafnir applies it: by default, a value published on day d
+  is usable from the next session after d. It does
   not re-derive availability, and it does not use a same-session opt-in. A
   later ADR may decide otherwise for a stated use.
 - **The answer is checked against the question.** The as-of date in the
-  answer's lineage block must equal the date asked for, and no row's
-  availability date may fall on or after it. An answer that fails either
-  check is refused, not read (invariant 9). The `yc` read already refuses a
+  answer's lineage block must equal the date asked for, its real-time
+  strictness must be `strict`, and no row's availability date may fall on
+  or after the as-of date. An answer that fails any of these checks is
+  refused, not read (invariant 9). fafnir's
+  [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md)
+  §6 puts the requested `as_of` and the strictness in every lineage block
+  and expects a consumer to refuse a mismatch. The `yc` read already refuses a
   nearest-date fallback on the same reasoning.
-- **Values dated by a lag rule stay excluded.** fafnir excludes
-  `vintage_source = lag_rule` values from real-time reads by default: their
-  dates are conservative, but their values are revised. `portable` keeps
-  that default. Including them would take a flag on the command, and a
+- **Reads are strict, and a value served before its first real-time
+  vintage is refused.** fafnir's
+  [ADR 0032](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0032-indicator-vintages-and-availability.md)
+  §2 and §4 govern a `vintage_source = lag_rule` row. Its date is
+  conservative, but read as of a date before its `realtime_start` it shows a
+  revised value dated as if it were the first release: look-ahead in value.
+  From its `realtime_start` on it is a genuine vintage. So
+  `real_time=strict`, the default for as-of reads, excludes a `lag_rule`
+  row only when the as-of date is before its `realtime_start`, and reports
+  the gap. Later as-of dates read the row like any other vintage.
+  `real_time=dated` would include it in that window too, and every value
+  carries the per-value flag `dated_by_rule`, true when it is served before
+  its `realtime_start`. `portable` always asks for `strict` and never for
+  `dated`, and refuses an answer in which any value has `dated_by_rule`
+  true, since a strict read should hold none. A `lag_rule` row read from its
+  `realtime_start` on is used like any vintage, and its `vintage_source` is
+  kept with it (§3). Including values served before their `realtime_start`
+  would take a flag on the command, a later ADR (§8, question 4), and a
   disclosure on every figure built from them.
 
 ### 3. Every value carries its vintage and its lineage
@@ -142,8 +179,8 @@ A row keeps everything the read states about it:
 
 - the series and its observation date;
 - the value;
-- the availability date, the release time where known, and the
-  `vintage_source`;
+- the availability date, the release time where known, the
+  `vintage_source`, and the `dated_by_rule` flag;
 - the lineage block;
 - for a composite or a regime, the model or method version and the run that
   produced it.
@@ -160,7 +197,10 @@ numbers (invariant 1):
 - **The parse is in `providers/fafnir.py`.** Each value goes through the
   module's `_exact`, which reads it with `portable_core.decimals.from_text`,
   the same path prices and corporate actions take. Anything that is not
-  decimal text is refused.
+  decimal text is refused. fafnir's
+  [ADR 0033](https://github.com/rtrimble13/fafnir/blob/main/doc/adr/0033-indicator-panels-transforms-and-composites.md)
+  §6 writes every value of `duk macro`'s JSON as decimal text, exactly as
+  stored, so the refusal guards against a regression, not a known gap.
 - **A missing value is `None`**, never zero (invariant 10).
 - **Floats appear only in `optimize/`.** There a `Decimal` becomes a float
   through its string, with the no-float rule's marker and its reason
@@ -248,8 +288,9 @@ answered here.
    in a regime are too few, which must be refused rather than estimated.
 3. **How an estimated figure is shown** in a `Decimal` report: its
    precision, and where it is rounded (ADR 0005).
-4. **Whether a value dated by a lag rule may ever be included,** and how it
-   is disclosed.
+4. **Whether a value served before its `realtime_start` may ever be
+   included** (fafnir's `real_time=dated`, a value with `dated_by_rule`
+   true), and how it is disclosed.
 5. **Whether a file may stand in for `duk macro`,** through `FileProvider`,
    for a machine without fafnir. The default is no: a file carries no
    vintage history.
@@ -289,8 +330,10 @@ obligations bind them, and three new ones join:
   a later answer for that date. The lineage block names the ingestion runs,
   so a difference can be explained, not hidden.
 - **Before 2009 to 2014 many core series rest on lag-rule dates** (fafnir's
-  measurement). With the default exclusion, a long real-time history may be
-  short, and a consumer must refuse a window it cannot fill.
+  measurement). Under strict reads, an as-of date before a series' first
+  ALFRED vintage finds a gap where a lag rule dates a value, so a long
+  real-time history may be short, and a consumer must refuse a window it
+  cannot fill. A later as-of date reads the same rows as genuine vintages.
 - One more `duk` capability to track, with its minimum fafnir version.
 
 ## Alternatives considered
