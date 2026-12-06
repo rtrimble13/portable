@@ -497,6 +497,65 @@ the rest:
   while the history's `.bmk` records the same symbol under it, since the
   history may be read from another index whose ids are its own.
 
+## As built: #18, part 1, `po optimize` (2026-12-06)
+
+The owner split #18 into three releases: `po optimize` with the J04 guard,
+then the frontier, then writing a target back to a `.bmk`. This is the
+first.
+
+- **The J04 guard is a type, not a flag.** `TheoreticalReturn`
+  (`domain/returns.py`) carries a value and what produced it, and is not a
+  `Decimal`, so nothing that does arithmetic on returns takes it unawares.
+  `services.returns.link` is the one linker: `pert risk`'s linking now goes
+  through it. It refuses a series that mixes a theoretical return with an
+  earned one, in either order, with `PT-E-GIPS-THEORETICAL-LINK`, naming
+  what produced each theoretical one; mypy refuses the mix too. A wholly
+  theoretical series links to a `TheoreticalReturn`. An index's own
+  returns stay `Decimal`: they are linked into the index's series and set
+  beside the portfolio's, never chained onto them (ADR 0050).
+- **The command.** `po --bmk MODEL.bmk optimize` reads a custom index's
+  declared weights; `po --port FILE.port optimize --history FILE.bmk` reads
+  a portfolio's holdings, with the returns from a `.bmk` that holds them.
+  One of the two, never both. `--objective` has no default, and neither do
+  `--expected` and `--risk-aversion` for mean-variance. `--covariance`
+  defaults to Ledoit-Wolf, the owner's choice, and the result says so
+  (`covariance.is_default`). `--expected supplied --expected-file` reads a
+  CSV of exactly `symbol,expected_return`, and the source is the file's
+  name and SHA-256; fafnir's forecasts join as a named source when that
+  platform delivers (ADR 0063).
+- **Figures beside the target**, for the book and the target: the
+  volatility, computed in `Decimal` from the covariance, and for
+  mean-variance the expected return, a `TheoreticalReturn` labelled ex ante.
+- **Diagnostics.** CVXPY does not pass Clarabel's residuals through, so `po`
+  solves through a subclass of CVXPY's Clarabel interface, registered under
+  its own name, that keeps the solver's own solution. The result carries
+  the primal and dual residuals and the duality gap beside the status,
+  iterations, worst violation and tolerance. The covariance's rank, over
+  the assets with variance and at 1e-10 of the largest eigenvalue, and its
+  condition number are reported; a singular one is `degenerate`, and a
+  warning says more than one allocation may reach the optimum. Residuals
+  are rounded to two significant figures and the condition number to
+  three, the stated boundaries of §7.
+- **Hashes** of the book, the history, the expected returns, the
+  constraints file and the parameters, so two results can be told apart or
+  proven the same.
+- **No GIPS disclaimer.** `po` reports no return a portfolio earned, so the
+  envelope's `disclaimer` is null. The theoretical statement takes its
+  place: a field in JSON (`theoretical.is_supplemental`, always true) and
+  the first footnote in `table` and `markdown`, and the table's title says
+  "theoretical, ex ante".
+- **Golden files** pin one solve on the sample model, mean-variance at a
+  risk aversion of 4 with historical expected returns over eleven months,
+  in all four formats. Eleven months of a synthetic history put it in a
+  corner, all in ECHO; the point is that any library change shows.
+- **Still to come in #18**, decided by the owner: the frontier, evenly
+  spaced in expected return from the constrained minimum-variance portfolio
+  to the constrained maximum-return one, 20 points by default, with the
+  book placed by its own expected return and risk; and a write-back to a
+  named `--write-to` custom `.bmk` with a `--reason`, rounded to 1e-4 by
+  largest remainder so the weights sum to exactly 1, as a reconstitution
+  dated after the file's latest.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

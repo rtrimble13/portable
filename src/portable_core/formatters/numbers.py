@@ -125,6 +125,18 @@ def ratio(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
         return f"{value.quantize(Decimal('0.01')):,}"
 
 
+def scientific(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
+    """A solver's diagnostic, a residual or a tolerance, to two significant figures.
+
+    For `table` and `markdown`; JSON and CSV carry it whole.
+    """
+    if value is None:
+        return null
+    if value == 0:
+        return "0"
+    return f"{value:.1E}"
+
+
 def human(value: object, kind: ColumnKind, *, null: str = NULL_TEXT) -> str:
     """Render one value for `table` or `markdown`."""
     if value is None:

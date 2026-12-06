@@ -28,6 +28,7 @@ from typing import Any, Final
 
 import cvxpy as cp
 import numpy as np
+from cvxpy.reductions.solvers.conic_solvers.clarabel_conif import CLARABEL as _Clarabel
 
 from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import (
@@ -88,6 +89,11 @@ class Solved:
     feasibility_tolerance: Decimal
     #: The largest violation found on the returned point, over every constraint.
     max_violation: Decimal
+    #: The solver's own residuals and the gap between its primal and dual
+    #: objectives, as Clarabel reports them. None where a solver reports none.
+    primal_residual: Decimal | None = None
+    dual_residual: Decimal | None = None
+    duality_gap: Decimal | None = None
 
 
 def _options(solver: SolverName, max_iterations: int | None) -> dict[str, Any]:
@@ -98,6 +104,38 @@ def _options(solver: SolverName, max_iterations: int | None) -> dict[str, Any]:
             options["simplex_iteration_limit"] = max_iterations
         return options
     return {"max_iter": max_iterations} if max_iterations is not None else {}
+
+
+class _CheckedClarabel(_Clarabel):
+    """Clarabel, keeping the solution it returned so its residuals can be reported.
+
+    CVXPY passes a solver's status and iteration count back, but not
+    Clarabel's primal and dual residuals or its dual objective. A custom
+    solver, which CVXPY requires to carry a name of its own, keeps them.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.raw: Any = None
+
+    def name(self) -> str:
+        return "CLARABEL_CHECKED"
+
+    def solve_via_data(self, *args: Any, **kwargs: Any) -> Any:
+        self.raw = super().solve_via_data(*args, **kwargs)
+        return self.raw
+
+
+def _reported(value: Any) -> Decimal | None:
+    """A solver's diagnostic, to two significant figures (ADR 0061 §7).
+
+    The digits past the second are the arithmetic's noise: rounded at a stated
+    boundary, they cannot change a byte of the output.
+    """
+    if value is None:
+        return None
+    number = float(value)  # no-float: allow -- a solver's diagnostic, reported as read
+    return Decimal(f"{abs(number):.1e}") if np.isfinite(number) else None
 
 
 def _refuse(code: str, message: str, remedy: str, **context: Any) -> PortableError:
@@ -166,8 +204,9 @@ def solve(
         # CVXPY warns that a solution "may be inaccurate"; the status says the
         # same, and the status is what is acted on, below.
         warnings.simplefilter("ignore", UserWarning)
+        checked = _CheckedClarabel() if chosen is SolverName.CLARABEL else None
         try:
-            problem.solve(solver=chosen.value, **options)
+            problem.solve(solver=checked or chosen.value, **options)
         except cp.error.SolverError as exc:
             raise _refuse(
                 E_OPT_UNCONVERGED,
@@ -213,4 +252,18 @@ def solve(
         options=tuple(sorted((k, str(v)) for k, v in options.items())),
         feasibility_tolerance=FEASIBILITY_TOLERANCE,
         max_violation=worst,
+        **_residuals(checked.raw if checked is not None else None),
     )
+
+
+def _residuals(raw: Any) -> dict[str, Decimal | None]:
+    if raw is None:
+        return {}
+    gap = None
+    if raw.obj_val is not None and raw.obj_val_dual is not None:
+        gap = _reported(raw.obj_val - raw.obj_val_dual)
+    return {
+        "primal_residual": _reported(raw.r_prim),
+        "dual_residual": _reported(raw.r_dual),
+        "duality_gap": gap,
+    }

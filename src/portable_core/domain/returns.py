@@ -30,6 +30,7 @@ __all__ = [
     "ReturnMethod",
     "Solve",
     "SubPeriod",
+    "TheoreticalReturn",
     "TimeWeightedReturn",
     "TimedFlow",
 ]
@@ -388,3 +389,25 @@ class MoneyWeightedReturn:
 
     def for_basis(self, basis: Basis) -> MoneyWeightedBasis:
         return next(entry for entry in self.bases if entry.basis is basis)
+
+
+@dataclass(frozen=True, slots=True)
+class TheoreticalReturn:
+    """A return no assets earned. ``PORT-GIPS-J04``, ``PORT-GIPS-I11``.
+
+    What an optimizer estimates, a frontier traces, a model portfolio or a
+    backtest would have returned. It is deliberately **not** a ``Decimal``:
+    it cannot be added, multiplied or linked as one, so it cannot slip into a
+    portfolio's track record by arithmetic. Reading :attr:`value` is an
+    explicit act, and :func:`portable_core.services.returns.link` refuses a
+    series that mixes one with returns the portfolio earned.
+    """
+
+    value: Decimal
+    #: What produced it, named on every refusal and every output.
+    source: str
+
+    def __post_init__(self) -> None:
+        check_decimal_fields(self)
+        if not self.source:
+            raise ValueError("a theoretical return names what produced it")

@@ -18,6 +18,41 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-06
+
+### Added
+
+- **`po optimize`, the first `po` command** (issue #18, part 1,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md), its as-built section
+  for #18). `po` is no longer a stub.
+  - **The book** is a custom `.bmk`'s declared weights (`--bmk`) or a
+    `.port`'s holdings (`--port`), never both, and the history is read from
+    a `.bmk` (`--history`, required for a `.port`).
+  - **Minimum variance or mean-variance**, under a constraints file. The
+    objective, the expected returns and the risk aversion have no default.
+    The covariance defaults to Ledoit-Wolf, and the output says it did.
+    `--expected supplied --expected-file` reads a CSV of
+    `symbol,expected_return`, named on the result with its hash.
+  - **Beside the target:** each side's expected return and volatility, ex
+    ante, computed in `Decimal`; every constraint, its rows and which bind;
+    the turnover; the solver's status, iterations, residuals, duality gap and
+    worst violation; the covariance's rank and condition number, with a
+    warning when it is singular and the optimum may not be unique; and a
+    hash of every input. `po-optimize-1.0` publishes the JSON.
+  - **Golden files** of a pinned solve on the sample model, in all four
+    formats.
+- **A theoretical return cannot be linked to an earned one**
+  (`PORT-GIPS-J04`, `PORT-GIPS-I11`). `TheoreticalReturn` is a type of its
+  own, not a `Decimal`, and the one linker, `services.returns.link`, refuses
+  a series that mixes the two with `PT-E-GIPS-THEORETICAL-LINK`. `pert
+  risk`'s linking now goes through it.
+
+### Changed
+
+- **Solver diagnostics are rounded at stated boundaries** (ADR 0061 §7):
+  residuals and the duality gap to two significant figures, the condition
+  number to three, so noise below them cannot change a byte of the output.
+
 ## [0.15.0] - 2026-12-06
 
 ### Added

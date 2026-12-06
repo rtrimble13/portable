@@ -39,11 +39,12 @@ from portable_core.optimize.constraints import (
     Spec,
     resolve,
 )
-from portable_core.optimize.convert import _float, to_covariance, to_vector, weights_from
+from portable_core.optimize.convert import Array, _float, to_covariance, to_vector, weights_from
 from portable_core.optimize.program import FEASIBILITY_TOLERANCE, Program, Solved, solve
 
 __all__ = [
     "BandLine",
+    "Conditioning",
     "ConstraintRecord",
     "Objective",
     "Optimized",
@@ -51,6 +52,10 @@ __all__ = [
     "TurnoverReport",
     "optimize",
 ]
+
+#: An eigenvalue of the risky assets' covariance below this share of the
+#: largest is read as zero: the covariance is singular in that direction.
+RANK_TOLERANCE: Final = Decimal("1E-10")
 
 #: Slack below this is read as none: the row held without giving.
 _SLACK_TOLERANCE: Final = FEASIBILITY_TOLERANCE
@@ -127,6 +132,27 @@ class TurnoverReport:
 
 
 @dataclass(frozen=True, slots=True)
+class Conditioning:
+    """How well the covariance pins the answer down: the diagnostic for a degenerate solve.
+
+    Over the assets with variance, cash left out. A covariance of lower rank
+    than that is singular: some mix of the assets has no variance at all, and
+    more than one allocation may reach the same optimum. The solver returns
+    one of them, which is reported, never presented as the only one.
+    """
+
+    #: The assets with variance.
+    risky: int
+    rank: int
+    #: The largest eigenvalue over the smallest; None when singular.
+    condition: Decimal | None
+
+    @property
+    def degenerate(self) -> bool:
+        return self.rank < self.risky
+
+
+@dataclass(frozen=True, slots=True)
 class Optimized:
     """The weights, and everything that says how they were reached."""
 
@@ -138,6 +164,7 @@ class Optimized:
     constraints: tuple[ConstraintRecord, ...]
     turnover: TurnoverReport | None
     bands: tuple[BandLine, ...]
+    conditioning: Conditioning
 
     @property
     def active(self) -> tuple[str, ...]:
@@ -341,7 +368,31 @@ def optimize(
         constraints=_records(specs, rows),
         turnover=None if context.current is None else _turnover(context, found, cash),
         bands=_bands(specs, context, found),
+        conditioning=conditioning(sigma, cash=[labels.index(a) for a in cash if a in labels]),
     )
+
+
+def conditioning(sigma: Array, *, cash: Sequence[int] = ()) -> Conditioning:
+    """The rank and condition number of *sigma* over the assets with variance."""
+    keep = [
+        i
+        for i in range(sigma.shape[0])
+        if i not in cash and sigma[i, i] > 0  # no-float: allow -- a variance, compared to 0
+    ]
+    if not keep:
+        return Conditioning(risky=0, rank=0, condition=None)
+    block = sigma[np.ix_(keep, keep)]
+    values = np.linalg.eigvalsh(block)
+    largest = float(values[-1])  # no-float: allow -- an eigenvalue, read to be reported
+    floor = largest * float(RANK_TOLERANCE)  # no-float: allow -- the rank's threshold
+    rank = int(np.sum(values > floor))
+    smallest = float(values[0])  # no-float: allow -- an eigenvalue, read to be reported
+    # Three significant figures: a condition number is read for its order of
+    # magnitude, and the digits past the third are noise (ADR 0061 §7).
+    condition = (
+        Decimal(f"{largest / smallest:.2e}") if rank == len(keep) and smallest > 0 else None
+    )
+    return Conditioning(risky=len(keep), rank=rank, condition=condition)
 
 
 def _records(

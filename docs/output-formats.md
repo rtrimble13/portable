@@ -331,6 +331,32 @@ net-of-fees return it is taken from.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
+`po optimize` (`po-optimize-1.0`, ADR 0061) is a target allocation beside
+the book it started from: `rows` give each asset's current weight, target
+and change.
+
+- **Theoretical.** `theoretical.is_supplemental` is fixed `true` and
+  `theoretical.statement` says what the target is. `disclaimer` is null: this
+  is not a performance report. An expected return is an ex ante estimate,
+  never an earned one, and `portable` refuses to link it to a track record
+  (`PORT-GIPS-J04`).
+- **What produced it travels with it:**
+  - `objective`, `covariance` and `expected_returns`, each with its method,
+    parameters, months and input hash; `covariance.is_default` says whether
+    the method was the default, Ledoit-Wolf, or named;
+  - `constraints`, each with its rows, their bounds and values at the target,
+    and which are `active`; `turnover` and `bands`;
+  - `diagnostics`: the solver, its version, status and iterations, the worst
+    constraint violation against the tolerance, the primal and dual
+    residuals and the duality gap (to two significant figures), and the
+    covariance's rank and condition number. `degenerate` is `true`, and a
+    warning says so, when more than one allocation may reach the optimum;
+  - `hashes` of the book, the history, the expected returns, the constraints
+    and the parameters.
+- **Weights are to 1e-10**, the solver's rounding boundary. A weight at a
+  bound may sit a few units of 1e-10 past it, within the stated tolerance,
+  so a long-only target can show `-0.0000000001`.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

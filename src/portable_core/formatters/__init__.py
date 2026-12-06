@@ -27,6 +27,7 @@ from portable_core.formatters.numbers import (
     rate,
     render_return,
     require_not_annualized,
+    scientific,
 )
 from portable_core.formatters.renderers import render, supports_color
 
@@ -49,5 +50,6 @@ __all__ = [
     "render",
     "render_return",
     "require_not_annualized",
+    "scientific",
     "supports_color",
 ]
