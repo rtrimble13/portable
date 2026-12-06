@@ -18,6 +18,11 @@ quarterly, over the sample portfolio's last year:
 Prices move in a straight line in sessions with a fixed wobble. There is no
 randomness: a reader can recompute any close from :func:`close`.
 
+`--model` writes `examples/sample_model.bmk` instead: a model portfolio of
+the same stocks over the same inputs, custom-weighted and rebalanced
+quarterly, whose declared weights change on 2025-07-01 as DELT gives way to
+ECHO. It is what `po` reads a `.bmk` book from (ADR 0061 §2).
+
 `--risk-free` writes `examples/sample_rf.bmk` instead: the sample's risk-free
 rate (ADR 0051), a fictional T-bill fund, BILL, held alone and never
 rebalanced. Its close is 100.00 every session of a fictional weekday
@@ -238,6 +243,69 @@ def build(path: Path, *, force: bool = False) -> dict[str, int]:
     return _counts(con, repos)
 
 
+# ── the sample's model portfolio (ADR 0061 §2) ───────────────────────────────
+
+MODEL_NAME = "Example model portfolio, custom weights"
+MODEL_CHANGE = date(2025, 7, 1)
+MODEL_WEIGHTS = {
+    BASE: {"ALFA": D("0.40"), "BRAV": D("0.25"), "CHAR": D("0.20"), "DELT": D("0.15")},
+    MODEL_CHANGE: {"ALFA": D("0.35"), "BRAV": D("0.25"), "CHAR": D("0.20"), "ECHO": D("0.20")},
+}
+
+
+def build_model(path: Path, *, force: bool = False) -> dict[str, int]:
+    con, repos = _fresh(path, force=force)
+    with tempfile.TemporaryDirectory() as scratch:
+        provider = write_inputs(Path(scratch))
+        with transaction(con):
+            index_definition.create(
+                repos,
+                IndexMeta(
+                    index_name=MODEL_NAME,
+                    description=(
+                        "A generated model portfolio: the sample index's five fictional "
+                        "stocks, custom-weighted, rebalanced quarterly, with its weights "
+                        "declared on two dates."
+                    ),
+                    base_date=BASE,
+                    base_level=D(1000),
+                    currency="USD",
+                    calendar="XNYS",
+                ),
+                version=STAMPED_VERSION,
+                schema_version=bmk_schema.CURRENT_BMK_SCHEMA_VERSION,
+            )
+            ids = {}
+            for symbol in STOCKS:
+                ids[symbol] = index_definition.add_security(
+                    repos,
+                    SyntheticSecurity(
+                        security_id=0,
+                        symbol=symbol,
+                        security_type=SecurityType.EQUITY,
+                        source="example",
+                        name=f"{symbol.title()} Corp.",
+                        issuer_key=f"EXAMPLE-{symbol}",
+                    ),
+                )
+                repos.add_symbol(ids[symbol], symbol, date.min, None, "example")
+            index_definition.set_methodology(
+                repos, BASE, Weighting.CUSTOM, RebalanceRule.QUARTERLY, note="The model's."
+            )
+            for on, weights in MODEL_WEIGHTS.items():
+                index_definition.reconstitute(
+                    repos, on, [Member(ids[s], weight=w) for s, w in weights.items()]
+                )
+            index_inputs.refresh(repos, provider, through=LAST)
+            index_definition.accept_proposals(
+                repos, index_definition.propose_schedules(repos), source="file"
+            )
+            index_construction.build(
+                repos, through=None, built_by=f"portable {STAMPED_VERSION}"
+            )
+    return _counts(con, repos)
+
+
 # ── the sample's risk-free rate (ADR 0051) ───────────────────────────────────
 
 RF_NAME = "Example T-bills (BILL), total return"
@@ -357,12 +425,26 @@ def main() -> int:
         action="store_true",
         help="Write the sample's risk-free index (sample_rf.bmk) instead.",
     )
+    parser.add_argument(
+        "--model",
+        action="store_true",
+        help="Write the sample's model portfolio (sample_model.bmk) instead.",
+    )
     args = parser.parse_args()
+    if args.risk_free and args.model:
+        parser.error("--risk-free and --model write different files: name one")
     if args.out is None:
-        name = "sample_rf.bmk" if args.risk_free else "sample.bmk"
+        name = (
+            "sample_rf.bmk"
+            if args.risk_free
+            else "sample_model.bmk"
+            if args.model
+            else "sample.bmk"
+        )
         args.out = REPO_ROOT / "examples" / name
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    counts = (build_risk_free if args.risk_free else build)(args.out, force=args.force)
+    builder = build_risk_free if args.risk_free else build_model if args.model else build
+    counts = builder(args.out, force=args.force)
     print(f"wrote {args.out}")
     for key in sorted(counts):
         print(f"  {key}: {counts[key]}")
