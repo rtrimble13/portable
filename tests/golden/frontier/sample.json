@@ -1,0 +1,1390 @@
+{
+  "$schema": "po-frontier-1.0.json",
+  "as_of": "2025-12-31",
+  "command": "frontier",
+  "data": {
+    "book": {
+      "added": [],
+      "as_of": "2025-12-31",
+      "name": "Example model portfolio, custom weights",
+      "source": "bmk",
+      "total_market_value": null
+    },
+    "columns": [
+      {
+        "header": "Point",
+        "key": "point",
+        "kind": "integer"
+      },
+      {
+        "header": "Expected return",
+        "key": "expected_return",
+        "kind": "rate"
+      },
+      {
+        "header": "Volatility",
+        "key": "volatility",
+        "kind": "rate"
+      },
+      {
+        "header": "ALFA",
+        "key": "weight:ALFA",
+        "kind": "rate"
+      },
+      {
+        "header": "BRAV",
+        "key": "weight:BRAV",
+        "kind": "rate"
+      },
+      {
+        "header": "CHAR",
+        "key": "weight:CHAR",
+        "kind": "rate"
+      },
+      {
+        "header": "ECHO",
+        "key": "weight:ECHO",
+        "kind": "rate"
+      }
+    ],
+    "conditioning": {
+      "condition_number": "36.2",
+      "degenerate": false,
+      "rank": 4,
+      "risky_assets": 4
+    },
+    "constraints": [
+      {
+        "default": true,
+        "kind": "budget",
+        "name": "budget",
+        "parameters": {
+          "total": "1"
+        }
+      },
+      {
+        "default": true,
+        "kind": "box",
+        "name": "box",
+        "parameters": {
+          "default_lower": "0",
+          "default_upper": "none"
+        }
+      }
+    ],
+    "covariance": {
+      "annualized_by": "x12",
+      "coverage": [
+        {
+          "asset": "ALFA",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "BRAV",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "CHAR",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "ECHO",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        }
+      ],
+      "input_hash": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "is_default": true,
+      "method": "ledoit_wolf",
+      "months": [
+        "2025-02-28",
+        "2025-03-31",
+        "2025-04-30",
+        "2025-05-31",
+        "2025-06-30",
+        "2025-07-31",
+        "2025-08-31",
+        "2025-09-30",
+        "2025-10-31",
+        "2025-11-30",
+        "2025-12-31"
+      ],
+      "observations": 11,
+      "parameters": {
+        "annualization": "12",
+        "fewer_observations_than_assets": "false",
+        "frequency": "monthly",
+        "numpy": "2.5.5",
+        "ragged": "none",
+        "shrinkage": "0.09683943848678508"
+      },
+      "short": [],
+      "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "current": {
+      "expected_return": "0.1699077434089202094804008905239199",
+      "expected_return_source": "po frontier: the current allocation's expected return, ex ante",
+      "volatility": "0.02732803315129992948281955270058827"
+    },
+    "expected_returns": {
+      "input_hash": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "method": "historical",
+      "months": [
+        "2025-02-28",
+        "2025-03-31",
+        "2025-04-30",
+        "2025-05-31",
+        "2025-06-30",
+        "2025-07-31",
+        "2025-08-31",
+        "2025-09-30",
+        "2025-10-31",
+        "2025-11-30",
+        "2025-12-31"
+      ],
+      "observations": 11,
+      "parameters": {
+        "annualization": "12",
+        "frequency": "monthly",
+        "mean": "arithmetic",
+        "ragged": "none"
+      },
+      "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close",
+      "values": [
+        {
+          "asset": "ALFA",
+          "value": "0.2248621394522255813615398366830437"
+        },
+        {
+          "asset": "BRAV",
+          "value": "0.1898523386633866488508635509676448"
+        },
+        {
+          "asset": "CHAR",
+          "value": "-0.04517496827941985195349180933866072"
+        },
+        {
+          "asset": "ECHO",
+          "value": "0.2638895179533928209092221090533774"
+        }
+      ]
+    },
+    "footnotes": [
+      "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
+      "Frontier: 20 points evenly spaced in expected return, from the constrained minimum-variance portfolio (18.99%) to the constrained maximum-return one (26.39%). Each is the least variance for at least its expected return, under the same constraints.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Expected returns: historical, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.",
+      "The book, ex ante: expected return 16.99%, volatility 2.73%.",
+      "Constraints: budget (default), box (default). Active at one point or more: box, budget.",
+      "Solver: CLARABEL 0.11.1 through cvxpy 1.9.4; every point optimal, in 7 to 11 iterations; largest primal residual 1.8E-10, dual residual 5.9E-11, duality gap 8.6E-9; worst constraint violation 1.6E-11 (tolerance 1.0E-7). The maximum return was found optimal in 6 iterations.",
+      "Covariance of the 4 assets with variance: rank 4, condition number 36."
+    ],
+    "frontier": {
+      "highest_expected_return": "0.2638895161578407357993361407816997",
+      "lowest_expected_return": "0.1898523383722568279119835036299539",
+      "maximum_return_solve": {
+        "dual_residual": "0.0000000045",
+        "duality_gap": "0.0000000020",
+        "feasibility_tolerance": "0.0000001",
+        "iterations": 6,
+        "max_violation": "0.00000000000000033",
+        "modeller": "cvxpy 1.9.4",
+        "options": {},
+        "primal_residual": "0.0000000017",
+        "solver": "CLARABEL",
+        "solver_version": "0.11.1",
+        "status": "optimal"
+      },
+      "points_requested": 20,
+      "single_point": false,
+      "spacing": "even_in_expected_return"
+    },
+    "hashes": {
+      "book": "4600606457740624799e0d830ac36480ecc0416a91db2c3f41894469acf42876",
+      "constraints": null,
+      "expected_returns": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "parameters": "1e93e113cc7190d330ca8a8291a47c21a077a6ab7572f3892d16e4ea7934e02c"
+    },
+    "points": [
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000025",
+          "duality_gap": "0.0000000026",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 7,
+          "max_violation": "0.000000000000055",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000042",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.1898523386682621689411653320507388",
+        "expected_return_source": "po frontier: the frontier point 1 allocation's expected return, ex ante",
+        "floor": "0.1898523383722568279119835036299539",
+        "number": 1,
+        "turnover": {
+          "bought": "0.7499999925",
+          "one_way": "0.7499999925",
+          "rotation": "0.7499999925",
+          "sold": "0.7499999925"
+        },
+        "volatility": "0.01306030528464984535331924227112461",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000046"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.9999999925"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000012"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.0000000017"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000011",
+          "duality_gap": "0.00000000034",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000068",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000059",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.1937490319227161737090837971680024",
+        "expected_return_source": "po frontier: the frontier point 2 allocation's expected return, ex ante",
+        "floor": "0.1937490319399191388534231161116247",
+        "number": 2,
+        "turnover": {
+          "bought": "0.6973684234",
+          "one_way": "0.69736842345",
+          "rotation": "0.6973684234",
+          "sold": "0.6973684235"
+        },
+        "volatility": "0.01383560062147336858400495373941069",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000048"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.9473684234"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.0526315717"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000035",
+          "duality_gap": "0.00000000010",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000023",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000024",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.1976457255120328293784815914209864",
+        "expected_return_source": "po frontier: the frontier point 3 allocation's expected return, ex ante",
+        "floor": "0.1976457255075814497948627285932956",
+        "number": 3,
+        "turnover": {
+          "bought": "0.6447368478",
+          "one_way": "0.6447368478",
+          "rotation": "0.6447368478",
+          "sold": "0.6447368478"
+        },
+        "volatility": "0.01480140019198029505025760817300080",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000006"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.8947368478"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.1052631516"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000046",
+          "duality_gap": "0.00000000011",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000020",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000039",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2015424190778300758357679999659397",
+        "expected_return_source": "po frontier: the frontier point 4 allocation's expected return, ex ante",
+        "floor": "0.2015424190752437607363023410749664",
+        "number": 4,
+        "turnover": {
+          "bought": "0.5921052700",
+          "one_way": "0.5921052700",
+          "rotation": "0.5921052700",
+          "sold": "0.5921052700"
+        },
+        "volatility": "0.01592307699685130247869018580516895",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000005"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.8421052700"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.1578947295"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000037",
+          "duality_gap": "0.00000000012",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000018",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000038",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2054391126436273222930544085108930",
+        "expected_return_source": "po frontier: the frontier point 5 allocation's expected return, ex ante",
+        "floor": "0.2054391126429060716777419535566372",
+        "number": 5,
+        "turnover": {
+          "bought": "0.5499999996",
+          "one_way": "0.5499999996",
+          "rotation": "0.5499999996",
+          "sold": "0.5499999996"
+        },
+        "volatility": "0.01717010904638990999410168560549823",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000004"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.7894736922"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.2105263074"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000023",
+          "duality_gap": "0.00000000014",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000017",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000028",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2093358062129255488292247103069139",
+        "expected_return_source": "po frontier: the frontier point 6 allocation's expected return, ex ante",
+        "floor": "0.2093358062105683826191815660383081",
+        "number": 6,
+        "turnover": {
+          "bought": "0.5499999996",
+          "one_way": "0.5499999996",
+          "rotation": "0.5499999996",
+          "sold": "0.5499999996"
+        },
+        "volatility": "0.01851718765248333499172615264884006",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000004"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.7368421143"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.2631578853"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000013",
+          "duality_gap": "0.00000000014",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000016",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000018",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2132324997822237753653950121029348",
+        "expected_return_source": "po frontier: the frontier point 7 allocation's expected return, ex ante",
+        "floor": "0.2132324997782306935606211785199789",
+        "number": 7,
+        "turnover": {
+          "bought": "0.5499999996",
+          "one_way": "0.5499999996",
+          "rotation": "0.5499999996",
+          "sold": "0.5499999996"
+        },
+        "volatility": "0.01994405080921646525761868129871519",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000004"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.6842105364"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.3157894632"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.000000000000072",
+          "duality_gap": "0.00000000013",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000014",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000000011",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2171291933480210218226814206478881",
+        "expected_return_source": "po frontier: the frontier point 8 allocation's expected return, ex ante",
+        "floor": "0.2171291933458930045020607910016497",
+        "number": 8,
+        "turnover": {
+          "bought": "0.5499999997",
+          "one_way": "0.5499999997",
+          "rotation": "0.5499999997",
+          "sold": "0.5499999997"
+        },
+        "volatility": "0.02143477121301668987479636714426261",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000003"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.6315789586"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.3684210411"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000040",
+          "duality_gap": "0.0000000086",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 7,
+          "max_violation": "0.000000000000046",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000073",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2210258869088075258271670922489236",
+        "expected_return_source": "po frontier: the frontier point 9 allocation's expected return, ex ante",
+        "floor": "0.2210258869135553154435004034833206",
+        "number": 9,
+        "turnover": {
+          "bought": "0.5499999814",
+          "one_way": "0.54999998145",
+          "rotation": "0.5499999814",
+          "sold": "0.5499999815"
+        },
+        "volatility": "0.02297692335157283096045376451789505",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000184"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.5789473705"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.4210526109"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000021",
+          "duality_gap": "0.0000000043",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 7,
+          "max_violation": "0.000000000000019",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000042",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2249225805018429835490714048146343",
+        "expected_return_source": "po frontier: the frontier point 10 allocation's expected return, ex ante",
+        "floor": "0.2249225804812176263849400159649914",
+        "number": 10,
+        "turnover": {
+          "bought": "0.5499999911",
+          "one_way": "0.54999999105",
+          "rotation": "0.5499999910",
+          "sold": "0.5499999910"
+        },
+        "volatility": "0.02456082081824794007107423128126952",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000089"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.5263157980"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.4736841931"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000031",
+          "duality_gap": "0.0000000042",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 7,
+          "max_violation": "0.000000000000022",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000068",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2288192740537630073038343645403713",
+        "expected_return_source": "po frontier: the frontier point 11 allocation's expected return, ex ante",
+        "floor": "0.2288192740488799373263796284466622",
+        "number": 11,
+        "turnover": {
+          "bought": "0.5499999918",
+          "one_way": "0.5499999918",
+          "rotation": "0.5499999918",
+          "sold": "0.5499999918"
+        },
+        "volatility": "0.02617888775979577740989887526595118",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000081"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.4736842204"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.5263157714"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000023",
+          "duality_gap": "0.0000000065",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 7,
+          "max_violation": "0.000000000000023",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000053",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2327159676455593055360277655753625",
+        "expected_return_source": "po frontier: the frontier point 12 allocation's expected return, ex ante",
+        "floor": "0.2327159676165422482678192409283330",
+        "number": 12,
+        "turnover": {
+          "bought": "0.5499999901",
+          "one_way": "0.5499999901",
+          "rotation": "0.5499999901",
+          "sold": "0.5499999901"
+        },
+        "volatility": "0.02782516380899467682428958775693073",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000098"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.4210526413"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.5789473488"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.00000000000051",
+          "duality_gap": "0.00000000033",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.00000000000011",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000013",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2366126611867066788032994817184563",
+        "expected_return_source": "po frontier: the frontier point 13 allocation's expected return, ex ante",
+        "floor": "0.2366126611842045592092588534100039",
+        "number": 13,
+        "turnover": {
+          "bought": "0.5499999995",
+          "one_way": "0.5499999995",
+          "rotation": "0.5499999995",
+          "sold": "0.5499999995"
+        },
+        "volatility": "0.02949492569952087737139454298700268",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000005"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.3684210691"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.6315789304"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000016",
+          "duality_gap": "0.0000000013",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000044",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000043",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2405093547570953387909566925433411",
+        "expected_return_source": "po frontier: the frontier point 14 allocation's expected return, ex ante",
+        "floor": "0.2405093547518668701506984658916747",
+        "number": 14,
+        "turnover": {
+          "bought": "0.5499999982",
+          "one_way": "0.5499999982",
+          "rotation": "0.5499999982",
+          "sold": "0.5499999982"
+        },
+        "volatility": "0.03118440120144798541075684171476780",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000018"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.3157894905"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.6842105077"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000011",
+          "duality_gap": "0.00000000091",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000000069",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000029",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2444060483055143824668357590180105",
+        "expected_return_source": "po frontier: the frontier point 15 allocation's expected return, ex ante",
+        "floor": "0.2444060483195291810921380783733455",
+        "number": 15,
+        "turnover": {
+          "bought": "0.5499999990",
+          "one_way": "0.54999999905",
+          "rotation": "0.5499999990",
+          "sold": "0.5499999991"
+        },
+        "volatility": "0.03289055250049669439724806573292298",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000009"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.2631579130"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.7368420860"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.000000000026",
+          "duality_gap": "0.0000000032",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.000000000000028",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.000000000074",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2483027418975857408572498665716482",
+        "expected_return_source": "po frontier: the frontier point 16 allocation's expected return, ex ante",
+        "floor": "0.2483027418871914920335776908550164",
+        "number": 16,
+        "turnover": {
+          "bought": "0.5894736631",
+          "one_way": "0.5894736631",
+          "rotation": "0.5894736631",
+          "sold": "0.5894736631"
+        },
+        "volatility": "0.03461091361096216883997307530499223",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000027"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.2105263342"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.7894736631"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.000000000059",
+          "duality_gap": "0.0000000058",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.000000000000045",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000018",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2521994354848191618277037420571194",
+        "expected_return_source": "po frontier: the frontier point 17 allocation's expected return, ex ante",
+        "floor": "0.2521994354548538029750173033366872",
+        "number": 17,
+        "turnover": {
+          "bought": "0.6421052426",
+          "one_way": "0.6421052426",
+          "rotation": "0.6421052426",
+          "sold": "0.6421052426"
+        },
+        "volatility": "0.03634346664614321262480267851343008",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000005"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.1578947568"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.8421052426"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.000000000033",
+          "duality_gap": "0.0000000026",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 8,
+          "max_violation": "0.0000000000034",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.00000000010",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2560961290445042672632683318591648",
+        "expected_return_source": "po frontier: the frontier point 18 allocation's expected return, ex ante",
+        "floor": "0.2560961290225161139164569158183581",
+        "number": 18,
+        "turnover": {
+          "bought": "0.6947368201",
+          "one_way": "0.6947368201",
+          "rotation": "0.6947368201",
+          "sold": "0.6947368201"
+        },
+        "volatility": "0.03808654779946532940864953684992592",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000004"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.1052631795"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.8947368201"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000050",
+          "duality_gap": "0.00000000036",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 9,
+          "max_violation": "0.0000000000017",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.000000000016",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2599928226148810695001250015812333",
+        "expected_return_source": "po frontier: the frontier point 19 allocation's expected return, ex ante",
+        "floor": "0.2599928225901784248578965283000288",
+        "number": 19,
+        "turnover": {
+          "bought": "0.7473683979",
+          "one_way": "0.74736839785",
+          "rotation": "0.7473683978",
+          "sold": "0.7473683978"
+        },
+        "volatility": "0.03983877519996802763324607622318111",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.0526316021"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.9473683979"
+          }
+        ]
+      },
+      {
+        "active": [
+          "budget",
+          "box"
+        ],
+        "bands": [],
+        "diagnostics": {
+          "dual_residual": "0.0000000000021",
+          "duality_gap": "0.00000000040",
+          "feasibility_tolerance": "0.0000001",
+          "iterations": 11,
+          "max_violation": "0.000000000016",
+          "modeller": "cvxpy 1.9.4",
+          "options": {},
+          "primal_residual": "0.0000000000072",
+          "solver": "CLARABEL",
+          "solver_version": "0.11.1",
+          "status": "optimal"
+        },
+        "expected_return": "0.2638895161651940621699566384921680",
+        "expected_return_source": "po frontier: the frontier point 20 allocation's expected return, ex ante",
+        "floor": "0.2638895161578407357993361407816997",
+        "number": 20,
+        "turnover": {
+          "bought": "0.7999999758",
+          "one_way": "0.7999999758",
+          "rotation": "0.7999999758",
+          "sold": "0.7999999758"
+        },
+        "volatility": "0.04159899309422905529487088230443725",
+        "weights": [
+          {
+            "asset": "ALFA",
+            "weight": "0.0000000001"
+          },
+          {
+            "asset": "BRAV",
+            "weight": "0.0000000241"
+          },
+          {
+            "asset": "CHAR",
+            "weight": "0.0000000000"
+          },
+          {
+            "asset": "ECHO",
+            "weight": "0.9999999758"
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "expected_return": "0.1898523386682621689411653320507388",
+        "point": 1,
+        "volatility": "0.01306030528464984535331924227112461",
+        "weight:ALFA": "0.0000000046",
+        "weight:BRAV": "0.9999999925",
+        "weight:CHAR": "0.0000000012",
+        "weight:ECHO": "0.0000000017"
+      },
+      {
+        "expected_return": "0.1937490319227161737090837971680024",
+        "point": 2,
+        "volatility": "0.01383560062147336858400495373941069",
+        "weight:ALFA": "0.0000000048",
+        "weight:BRAV": "0.9473684234",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.0526315717"
+      },
+      {
+        "expected_return": "0.1976457255120328293784815914209864",
+        "point": 3,
+        "volatility": "0.01480140019198029505025760817300080",
+        "weight:ALFA": "0.0000000006",
+        "weight:BRAV": "0.8947368478",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.1052631516"
+      },
+      {
+        "expected_return": "0.2015424190778300758357679999659397",
+        "point": 4,
+        "volatility": "0.01592307699685130247869018580516895",
+        "weight:ALFA": "0.0000000005",
+        "weight:BRAV": "0.8421052700",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.1578947295"
+      },
+      {
+        "expected_return": "0.2054391126436273222930544085108930",
+        "point": 5,
+        "volatility": "0.01717010904638990999410168560549823",
+        "weight:ALFA": "0.0000000004",
+        "weight:BRAV": "0.7894736922",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.2105263074"
+      },
+      {
+        "expected_return": "0.2093358062129255488292247103069139",
+        "point": 6,
+        "volatility": "0.01851718765248333499172615264884006",
+        "weight:ALFA": "0.0000000004",
+        "weight:BRAV": "0.7368421143",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.2631578853"
+      },
+      {
+        "expected_return": "0.2132324997822237753653950121029348",
+        "point": 7,
+        "volatility": "0.01994405080921646525761868129871519",
+        "weight:ALFA": "0.0000000004",
+        "weight:BRAV": "0.6842105364",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.3157894632"
+      },
+      {
+        "expected_return": "0.2171291933480210218226814206478881",
+        "point": 8,
+        "volatility": "0.02143477121301668987479636714426261",
+        "weight:ALFA": "0.0000000003",
+        "weight:BRAV": "0.6315789586",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.3684210411"
+      },
+      {
+        "expected_return": "0.2210258869088075258271670922489236",
+        "point": 9,
+        "volatility": "0.02297692335157283096045376451789505",
+        "weight:ALFA": "0.0000000184",
+        "weight:BRAV": "0.5789473705",
+        "weight:CHAR": "0.0000000001",
+        "weight:ECHO": "0.4210526109"
+      },
+      {
+        "expected_return": "0.2249225805018429835490714048146343",
+        "point": 10,
+        "volatility": "0.02456082081824794007107423128126952",
+        "weight:ALFA": "0.0000000089",
+        "weight:BRAV": "0.5263157980",
+        "weight:CHAR": "0.0000000001",
+        "weight:ECHO": "0.4736841931"
+      },
+      {
+        "expected_return": "0.2288192740537630073038343645403713",
+        "point": 11,
+        "volatility": "0.02617888775979577740989887526595118",
+        "weight:ALFA": "0.0000000081",
+        "weight:BRAV": "0.4736842204",
+        "weight:CHAR": "0.0000000001",
+        "weight:ECHO": "0.5263157714"
+      },
+      {
+        "expected_return": "0.2327159676455593055360277655753625",
+        "point": 12,
+        "volatility": "0.02782516380899467682428958775693073",
+        "weight:ALFA": "0.0000000098",
+        "weight:BRAV": "0.4210526413",
+        "weight:CHAR": "0.0000000001",
+        "weight:ECHO": "0.5789473488"
+      },
+      {
+        "expected_return": "0.2366126611867066788032994817184563",
+        "point": 13,
+        "volatility": "0.02949492569952087737139454298700268",
+        "weight:ALFA": "0.0000000005",
+        "weight:BRAV": "0.3684210691",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.6315789304"
+      },
+      {
+        "expected_return": "0.2405093547570953387909566925433411",
+        "point": 14,
+        "volatility": "0.03118440120144798541075684171476780",
+        "weight:ALFA": "0.0000000018",
+        "weight:BRAV": "0.3157894905",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.6842105077"
+      },
+      {
+        "expected_return": "0.2444060483055143824668357590180105",
+        "point": 15,
+        "volatility": "0.03289055250049669439724806573292298",
+        "weight:ALFA": "0.0000000009",
+        "weight:BRAV": "0.2631579130",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.7368420860"
+      },
+      {
+        "expected_return": "0.2483027418975857408572498665716482",
+        "point": 16,
+        "volatility": "0.03461091361096216883997307530499223",
+        "weight:ALFA": "0.0000000027",
+        "weight:BRAV": "0.2105263342",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.7894736631"
+      },
+      {
+        "expected_return": "0.2521994354848191618277037420571194",
+        "point": 17,
+        "volatility": "0.03634346664614321262480267851343008",
+        "weight:ALFA": "0.0000000005",
+        "weight:BRAV": "0.1578947568",
+        "weight:CHAR": "0.0000000001",
+        "weight:ECHO": "0.8421052426"
+      },
+      {
+        "expected_return": "0.2560961290445042672632683318591648",
+        "point": 18,
+        "volatility": "0.03808654779946532940864953684992592",
+        "weight:ALFA": "0.0000000004",
+        "weight:BRAV": "0.1052631795",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.8947368201"
+      },
+      {
+        "expected_return": "0.2599928226148810695001250015812333",
+        "point": 19,
+        "volatility": "0.03983877519996802763324607622318111",
+        "weight:ALFA": "0.0000000001",
+        "weight:BRAV": "0.0526316021",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.9473683979"
+      },
+      {
+        "expected_return": "0.2638895161651940621699566384921680",
+        "point": 20,
+        "volatility": "0.04159899309422905529487088230443725",
+        "weight:ALFA": "0.0000000001",
+        "weight:BRAV": "0.0000000241",
+        "weight:CHAR": "0.0000000000",
+        "weight:ECHO": "0.9999999758"
+      }
+    ],
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record."
+    },
+    "title": "Efficient frontier for the book's assets: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)"
+  },
+  "disclaimer": null,
+  "portfolio": "Example model portfolio, custom weights",
+  "schema_version": "1.0",
+  "warnings": []
+}

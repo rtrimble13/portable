@@ -43,13 +43,18 @@ from portable_core.optimize.convert import Array, _float, to_covariance, to_vect
 from portable_core.optimize.program import FEASIBILITY_TOLERANCE, Program, Solved, solve
 
 __all__ = [
+    "FRONTIER_POINTS",
+    "FRONTIER_SPAN_TOLERANCE",
     "BandLine",
     "Conditioning",
     "ConstraintRecord",
+    "Frontier",
+    "FrontierPoint",
     "Objective",
     "Optimized",
     "RowRecord",
     "TurnoverReport",
+    "frontier",
     "optimize",
 ]
 
@@ -279,6 +284,109 @@ def _diagnose(rows: Sequence[tuple[Spec, Row]], count: int) -> ValidationError:
 # ── the solve ────────────────────────────────────────────────────────────────
 
 
+@dataclass(frozen=True, slots=True)
+class _Setup:
+    """What every solve over one book shares: the assets, the risk model and the rows."""
+
+    labels: tuple[str, ...]
+    sigma: Array
+    context: Context
+    specs: tuple[Spec, ...]
+    w: Any
+    rows: list[tuple[Spec, Row]]
+    risk: Any
+    #: The scale normalized() divides by, so a return term is divided alike.
+    scale: float  # no-float: allow -- the solver's scale
+
+
+def _setup(
+    assets: Sequence[str],
+    covariance: Sequence[Sequence[Decimal]],
+    constraints: Sequence[Spec],
+    current: Mapping[str, Decimal] | None,
+) -> _Setup:
+    labels = tuple(assets)
+    sigma = to_covariance(covariance)
+    if sigma.shape[0] != len(labels):
+        raise ValidationError(
+            f"{len(labels)} assets and a covariance of {sigma.shape[0]}",
+            code=E_OPT_INPUT,
+            remedy="One row and column of the covariance per asset, in the same order.",
+        )
+    context = Context(
+        assets=labels,
+        covariance=sigma,
+        current=None
+        if current is None
+        else Context(labels).aligned(current, what="the current weights"),
+    )
+    specs = resolve(constraints)
+    w = weights(len(labels))
+    return _Setup(
+        labels=labels,
+        sigma=sigma,
+        context=context,
+        specs=specs,
+        w=w,
+        rows=_rows(specs, w, context),
+        risk=variance(w, normalized(sigma)),
+        scale=float(np.mean(np.diag(sigma))),  # no-float: allow -- the solver's scale
+    )
+
+
+def _expected_vector(setup: _Setup, expected: Sequence[Decimal]) -> Array:
+    mu = to_vector(expected, what="an expected return")
+    if mu.shape[0] != len(setup.labels):
+        raise ValidationError(
+            "the expected returns are not one per asset",
+            code=E_OPT_INPUT,
+            remedy="One expected return per asset, in the same order.",
+        )
+    return mu
+
+
+def _solve(setup: _Setup, goal: Any, extra: Mapping[str, Any] | None = None) -> Solved:
+    """Solve *goal* under the setup's rows, and *extra* rows that are not the owner's."""
+    program = Program(
+        goal,
+        {row.label: c for _, row in setup.rows for c in row.constraint()} | dict(extra or {}),
+    )
+    try:
+        return solve(program)
+    except ValidationError as refused:
+        if refused.code != E_OPT_INFEASIBLE:
+            raise
+        raise _diagnose(setup.rows, len(setup.labels)) from refused
+
+
+def _finish(
+    setup: _Setup,
+    solved: Solved,
+    *,
+    objective: Objective,
+    parameters: tuple[tuple[str, str], ...],
+    cash: frozenset[str],
+) -> Optimized:
+    """The solution just found, with its record: read before the next solve moves it."""
+    found = weights_from(setup.w.value)
+    labels = setup.labels
+    return Optimized(
+        assets=labels,
+        weights=found,
+        objective=objective,
+        objective_parameters=parameters,
+        solved=solved,
+        constraints=_records(setup.specs, setup.rows),
+        turnover=None
+        if setup.context.current is None
+        else _turnover(setup.context, found, cash),
+        bands=_bands(setup.specs, setup.context, found),
+        conditioning=conditioning(
+            setup.sigma, cash=[labels.index(a) for a in cash if a in labels]
+        ),
+    )
+
+
 def optimize(
     assets: Sequence[str],
     covariance: Sequence[Sequence[Decimal]],
@@ -300,31 +408,10 @@ def optimize(
         ValidationError: ``PT-E-OPT-INFEASIBLE`` naming the conflict, or any
             refusal of :func:`~portable_core.optimize.program.solve`.
     """
-    labels = tuple(assets)
-    sigma = to_covariance(covariance)
-    if sigma.shape[0] != len(labels):
-        raise ValidationError(
-            f"{len(labels)} assets and a covariance of {sigma.shape[0]}",
-            code=E_OPT_INPUT,
-            remedy="One row and column of the covariance per asset, in the same order.",
-        )
-    context = Context(
-        assets=labels,
-        covariance=sigma,
-        current=None
-        if current is None
-        else Context(labels).aligned(current, what="the current weights"),
-    )
-    specs = resolve(constraints)
-    w = weights(len(labels))
-    rows = _rows(specs, w, context)
-
-    risk = variance(w, normalized(sigma))
-    # The scale normalized() divides by, so the return term is divided alike.
-    scale = float(np.mean(np.diag(sigma)))  # no-float: allow -- the solver's scale
+    setup = _setup(assets, covariance, constraints, current)
     parameters: tuple[tuple[str, str], ...] = ()
     if objective is Objective.MINIMUM_VARIANCE:
-        goal = cp.Minimize(risk)
+        goal = cp.Minimize(setup.risk)
     else:
         if expected is None or risk_aversion is None:
             raise ValidationError(
@@ -338,38 +425,141 @@ def optimize(
                 code=E_OPT_INPUT,
                 remedy="delta is a positive number.",
             )
-        mu = to_vector(expected, what="an expected return")
-        if mu.shape[0] != len(labels):
-            raise ValidationError(
-                "the expected returns are not one per asset",
-                code=E_OPT_INPUT,
-                remedy="One expected return per asset, in the same order.",
-            )
+        mu = _expected_vector(setup, expected)
         delta = _float(risk_aversion, what="the risk aversion")
         # mu'w - delta/2 x w'Σw, divided through by the scale Σ was normalized by.
-        goal = cp.Maximize(mu @ w / scale - delta / 2 * risk)
+        goal = cp.Maximize(mu @ setup.w / setup.scale - delta / 2 * setup.risk)
         parameters = (("risk_aversion", str(risk_aversion)),)
+    solved = _solve(setup, goal)
+    return _finish(setup, solved, objective=objective, parameters=parameters, cash=cash)
 
-    program = Program(goal, {row.label: c for _, row in rows for c in row.constraint()})
-    try:
-        solved = solve(program)
-    except ValidationError as refused:
-        if refused.code != E_OPT_INFEASIBLE:
-            raise
-        raise _diagnose(rows, len(labels)) from refused
 
-    found = weights_from(w.value)
-    return Optimized(
-        assets=labels,
-        weights=found,
-        objective=objective,
-        objective_parameters=parameters,
-        solved=solved,
-        constraints=_records(specs, rows),
-        turnover=None if context.current is None else _turnover(context, found, cash),
-        bands=_bands(specs, context, found),
-        conditioning=conditioning(sigma, cash=[labels.index(a) for a in cash if a in labels]),
+# ── the frontier ─────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class FrontierPoint:
+    """One allocation on the frontier: least variance for at least *floor* expected return."""
+
+    floor: Decimal
+    optimized: Optimized
+
+
+@dataclass(frozen=True, slots=True)
+class Frontier:
+    """The constrained efficient frontier, from minimum variance to maximum return.
+
+    *lowest* is the minimum-variance portfolio's expected return and *highest*
+    the most any allocation under the constraints can expect; the points'
+    floors are spaced evenly between them. *maximum* is the solve that found
+    *highest*.
+    """
+
+    points: tuple[FrontierPoint, ...]
+    lowest: Decimal
+    highest: Decimal
+    maximum: Solved
+
+    @property
+    def single(self) -> bool:
+        """Whether the constraints leave one expected return: the frontier is a point."""
+        return len(self.points) == 1
+
+
+#: Expected returns closer than this are one: the frontier is a single point.
+FRONTIER_SPAN_TOLERANCE: Final = Decimal("1E-9")
+
+#: The fewest and most points a frontier is drawn with.
+FRONTIER_POINTS: Final = (2, 200)
+
+
+def _expected_of(weights_found: Sequence[Decimal], expected: Sequence[Decimal]) -> Decimal:
+    with _context():
+        return sum((w * m for w, m in zip(weights_found, expected, strict=True)), Decimal(0))
+
+
+def frontier(
+    assets: Sequence[str],
+    covariance: Sequence[Sequence[Decimal]],
+    constraints: Sequence[Spec] = (),
+    *,
+    expected: Sequence[Decimal],
+    points: int,
+    current: Mapping[str, Decimal] | None = None,
+    cash: frozenset[str] = frozenset(),
+) -> Frontier:
+    """*points* allocations, evenly spaced in expected return, each of least variance.
+
+    The constrained minimum-variance portfolio sets the lowest expected
+    return and the constrained maximum-return one the highest. Each point
+    minimizes variance under the same constraints with its expected return
+    held at or above its floor, which on the efficient side of the minimum
+    binds, so each point expects its floor. When the constraints leave one
+    expected return, the frontier is that one point.
+
+    Raises:
+        ValidationError: ``PT-E-OPT-INPUT`` for a count of points outside
+            :data:`FRONTIER_POINTS`, ``PT-E-OPT-INFEASIBLE`` naming the
+            conflict, ``PT-E-OPT-UNBOUNDED`` when nothing caps the expected
+            return, or any other refusal of a solve.
+    """
+    fewest, most = FRONTIER_POINTS
+    if not fewest <= points <= most:
+        raise ValidationError(
+            f"a frontier of {points} points",
+            code=E_OPT_INPUT,
+            remedy=f"Between {fewest} and {most} points.",
+        )
+    setup = _setup(assets, covariance, constraints, current)
+    mu_decimal = tuple(expected)
+    mu = _expected_vector(setup, mu_decimal)
+
+    # The highest expected return the constraints allow. Unbounded (no cap on
+    # a weight, shorts allowed) is refused by the solve, not capped here.
+    maximum = _solve(setup, cp.Maximize(mu @ setup.w))
+    highest = _expected_of(weights_from(setup.w.value), mu_decimal)
+    lowest_found = _finish(
+        setup,
+        _solve(setup, cp.Minimize(setup.risk)),
+        objective=Objective.MINIMUM_VARIANCE,
+        parameters=(),
+        cash=cash,
     )
+    lowest = _expected_of(lowest_found.weights, mu_decimal)
+
+    with _context():
+        span = highest - lowest
+    if span <= FRONTIER_SPAN_TOLERANCE:
+        return Frontier(
+            points=(FrontierPoint(lowest, lowest_found),),
+            lowest=lowest,
+            highest=highest,
+            maximum=maximum,
+        )
+
+    found = []
+    for k in range(points):
+        with _context():
+            floor = lowest + span * k / (points - 1)
+        target = _float(floor, what="a frontier point's expected return")
+        solved = _solve(
+            setup,
+            cp.Minimize(setup.risk),
+            {f"frontier: expected return >= {floor}": mu @ setup.w >= target},
+        )
+        found.append(
+            FrontierPoint(
+                floor,
+                _finish(
+                    setup,
+                    solved,
+                    objective=Objective.MINIMUM_VARIANCE,
+                    parameters=(("expected_return_at_least", str(floor)),),
+                    cash=cash,
+                ),
+            )
+        )
+    return Frontier(points=tuple(found), lowest=lowest, highest=highest, maximum=maximum)
 
 
 def conditioning(sigma: Array, *, cash: Sequence[int] = ()) -> Conditioning:

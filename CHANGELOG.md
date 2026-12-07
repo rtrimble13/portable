@@ -18,6 +18,36 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-07
+
+### Added
+
+- **`po frontier`, the constrained efficient frontier** (issue #18, part 2,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md), its as-built section
+  for #18).
+  - **Points evenly spaced in expected return** (`--points`, 20 by
+    default, 2 to 200), from the constrained minimum-variance portfolio to the
+    constrained maximum-return one. Each is the least variance for at least
+    its expected return, under the same constraints file as `po optimize`.
+  - **The book is placed beside it** by its own expected return and
+    volatility, ex ante.
+  - **Expected returns have no default**; a risk aversion is read only for
+    equilibrium returns, which need it.
+  - **Refusals, not stand-ins:** constraints that cap nothing (shorts
+    allowed, no upper bound) are refused as unbounded, and constraints that
+    leave one expected return give a one-point frontier with a warning.
+  - **Each point carries its own diagnostics**, its active constraints, its
+    turnover from the book and its bands; the maximum-return solve is
+    reported too. Labelled theoretical and supplemental in every format.
+    `po-frontier-1.0` publishes the JSON. Golden files pin the sample's
+    frontier in all four formats.
+
+### Changed
+
+- **`po optimize` reports the worst constraint violation to two
+  significant figures**, as it does the residuals (ADR 0061 §7). It is
+  still checked against the tolerance at full precision.
+
 ## [0.16.0] - 2026-12-06
 
 ### Added
