@@ -313,6 +313,10 @@ checklist, not a dependency.
      TOML file, recorded on the result with the rows active, and an
      infeasible set diagnosed down to the constraints that conflict;
    - `po optimize`, the frontier, and writing a target back to a `.bmk` (#18).
+     *`po optimize` done*: minimum variance or mean-variance, with every
+     estimate, constraint and solver diagnostic beside the target, and a
+     theoretical return that `portable` refuses to link to a track record.
+     The frontier and the write-back follow, each its own release.
 2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
    HRP, maximum diversification, log utility, robust and resampled
    mean-variance (#90).

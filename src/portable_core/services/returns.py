@@ -35,7 +35,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Final
+from typing import Final, overload
 
 from portable_core.domain.enums import FeeClass, FlowLevel, TransactionType
 from portable_core.domain.models import Account, Transaction, ValuationSnapshot
@@ -51,6 +51,7 @@ from portable_core.domain.returns import (
     EstimatedDay,
     ReturnMethod,
     SubPeriod,
+    TheoreticalReturn,
     TimedFlow,
     TimeWeightedReturn,
 )
@@ -64,6 +65,7 @@ from portable_core.errors.kinds import (
     E_ESTIMATE_LIMIT,
     E_FEE_EMBEDDED_IN_CASH,
     E_GIPS_NO_FLOW_POLICY,
+    E_GIPS_THEORETICAL_LINK,
     E_GIPS_VALUATION_GAP,
     E_PRICE_STALE,
     E_RETURN_BLOCKED,
@@ -205,13 +207,52 @@ def dietz_parts(
         return ending - beginning - total, beginning * days + weighted
 
 
-def link(returns: Iterable[Decimal]) -> Decimal:
-    """Geometric linking: ``prod(1 + r) - 1``. ``PORT-GIPS-B04``. Never a sum."""
+@overload
+def link(returns: Iterable[Decimal]) -> Decimal: ...
+@overload
+def link(returns: Iterable[TheoreticalReturn]) -> TheoreticalReturn: ...
+def link(
+    returns: Iterable[Decimal] | Iterable[TheoreticalReturn],
+) -> Decimal | TheoreticalReturn:
+    """Geometric linking: ``prod(1 + r) - 1``. ``PORT-GIPS-B04``. Never a sum.
+
+    The one place returns are chained, and the guard ``PORT-GIPS-J04``
+    requires there: a series that mixes a :class:`TheoreticalReturn` with
+    returns the portfolio earned is refused, never linked into one continuous
+    record. A series wholly theoretical links to a theoretical return, naming
+    every source it came from. Anything else, a float above all, is refused.
+    """
+    values: list[object] = list(returns)
+    theoretical = [v for v in values if isinstance(v, TheoreticalReturn)]
+    actual: list[Decimal] = [v for v in values if type(v) is Decimal]
+    if len(theoretical) + len(actual) != len(values):
+        stray = next(v for v in values if not isinstance(v, (TheoreticalReturn, Decimal)))
+        raise TypeError(
+            f"link() takes Decimal or TheoreticalReturn, not {type(stray).__name__}"
+        )
+    if theoretical and actual:
+        sources = sorted({t.source for t in theoretical})
+        raise GipsRefusalError(
+            f"{len(theoretical)} theoretical return(s) ({'; '.join(sources)}) cannot be "
+            f"linked to {len(actual)} the portfolio earned",
+            requirement="PORT-GIPS-J04",
+            code=E_GIPS_THEORETICAL_LINK,
+            remedy=(
+                "Show the theoretical result beside the track record, labelled "
+                "supplemental, never chained onto it."
+            ),
+            sources=sources,
+        )
     with decimal.localcontext(RETURN_CONTEXT):
         growth = _ONE
-        for value in returns:
+        for value in [t.value for t in theoretical] or actual:
             growth *= _ONE + value
-        return growth - _ONE
+        linked = growth - _ONE
+    if theoretical:
+        return TheoreticalReturn(
+            linked, source="; ".join(dict.fromkeys(t.source for t in theoretical))
+        )
+    return linked
 
 
 def fee_addback(txn: Transaction, basis: Basis) -> Decimal:

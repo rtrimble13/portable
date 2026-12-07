@@ -64,7 +64,16 @@ def run_pt(tmp_path: Path) -> CliRunner:
 @pytest.fixture
 def run_pert(tmp_path: Path) -> CliRunner:
     """Invoke `pert`, JSON by default, isolated and decoded as `run_pt` is."""
+    return _module_runner("portable_pert", tmp_path)
 
+
+@pytest.fixture
+def run_po(tmp_path: Path) -> CliRunner:
+    """Invoke `po`, JSON by default, isolated and decoded as `run_pt` is."""
+    return _module_runner("portable_po", tmp_path)
+
+
+def _module_runner(module: str, tmp_path: Path) -> CliRunner:
     def run(
         *args: str,
         expect: int | None = 0,
@@ -78,11 +87,12 @@ def run_pert(tmp_path: Path) -> CliRunner:
             "HOME": str(tmp_path),
         }
         env.pop("PORTABLE_PORT", None)
+        env.pop("PORTABLE_BMK", None)
         env |= extra_env or {}
         completed = subprocess.run(
-            [sys.executable, "-m", "portable_pert", "--format", fmt, *args],
+            [sys.executable, "-m", module, "--format", fmt, *args],
             capture_output=True,
-            # `pert` writes UTF-8 on every platform (portable_core.cli.streams).
+            # Each CLI writes UTF-8 on every platform (portable_core.cli.streams).
             encoding="utf-8",
             check=False,
             cwd=tmp_path,

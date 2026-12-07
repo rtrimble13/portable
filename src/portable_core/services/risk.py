@@ -319,11 +319,8 @@ def capture(portfolio: Series, benchmark: Series, *, up: bool) -> tuple[Decimal,
 
 
 def _linked(values: Sequence[Decimal]) -> Decimal:
-    with decimal.localcontext(RETURN_CONTEXT):
-        growth = _ONE
-        for value in values:
-            growth *= _ONE + value
-        return growth - _ONE
+    """Through :func:`returns.link`, the one linker and its ``PORT-GIPS-J04`` guard."""
+    return returns.link(values)
 
 
 def _annualized_mean(values: Sequence[Decimal]) -> Decimal:
