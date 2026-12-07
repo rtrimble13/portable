@@ -357,6 +357,22 @@ and change.
   bound may sit a few units of 1e-10 past it, within the stated tolerance,
   so a long-only target can show `-0.0000000001`.
 
+`po frontier` (`po-frontier-1.0`, ADR 0061) is the constrained efficient
+frontier for the book's assets, with the book beside it.
+
+- **`rows`** hold one point each: `point`, `expected_return`, `volatility`
+  and a `weight:ASSET` per asset. **`points`** repeat them with each point's
+  `floor`, the expected return it was held at or above, and its active
+  constraints, turnover from the book, bands and solver diagnostics.
+- **`frontier`** gives the spacing, `even_in_expected_return`, the two ends,
+  the maximum-return solve's diagnostics, and `single_point`. That is true
+  when the constraints leave one expected return; a warning then says so.
+- **`current`** places the book by its own expected return and volatility.
+- **Theoretical**, as `po optimize` is: `theoretical.is_supplemental` is
+  fixed `true`, each point's `expected_return_source` says it is ex ante,
+  and `disclaimer` is null. The covariance, expected returns, constraints
+  (once, without rows), conditioning and hashes have `po optimize`'s shapes.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

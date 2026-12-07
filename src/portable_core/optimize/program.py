@@ -251,7 +251,9 @@ def solve(
         iterations=int(stats.num_iters) if stats.num_iters is not None else None,
         options=tuple(sorted((k, str(v)) for k, v in options.items())),
         feasibility_tolerance=FEASIBILITY_TOLERANCE,
-        max_violation=worst,
+        # Checked above at full precision; reported to the same two figures as
+        # the residuals, so noise below them cannot change a byte (§7).
+        max_violation=Decimal(0) if worst == 0 else Decimal(f"{worst:.1e}"),
         **_residuals(checked.raw if checked is not None else None),
     )
 

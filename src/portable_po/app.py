@@ -16,7 +16,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_po import state
-from portable_po.commands import optimize
+from portable_po.commands import frontier, optimize
 
 app = typer.Typer(
     name="po",
@@ -25,9 +25,10 @@ app = typer.Typer(
         "(ADR 0061).\n\n"
         "Built so far: `po optimize`, minimum variance or mean-variance under a "
         "constraints file, with every estimate, constraint and solver diagnostic "
-        "beside the target. Everything it reports is theoretical: shown beside a "
-        "track record, never linked onto it (PORT-GIPS-J04). The frontier and writing "
-        "a target back to a .bmk come next (issue #18).\n\n"
+        "beside the target, and `po frontier`, the constrained efficient frontier "
+        "with the book placed beside it. Everything it reports is theoretical: shown "
+        "beside a track record, never linked onto it (PORT-GIPS-J04). Writing a target "
+        "back to a .bmk comes next (issue #18).\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
     ),
@@ -91,3 +92,4 @@ def main(
 
 
 app.command("optimize")(optimize.optimize_command)
+app.command("frontier")(frontier.frontier_command)

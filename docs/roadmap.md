@@ -316,7 +316,9 @@ checklist, not a dependency.
      *`po optimize` done*: minimum variance or mean-variance, with every
      estimate, constraint and solver diagnostic beside the target, and a
      theoretical return that `portable` refuses to link to a track record.
-     The frontier and the write-back follow, each its own release.
+     *`po frontier` done*: points even in expected return from the
+     constrained minimum-variance portfolio to the maximum-return one, with
+     the book beside them. The write-back follows, as its own release.
 2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
    HRP, maximum diversification, log utility, robust and resampled
    mean-variance (#90).

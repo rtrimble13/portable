@@ -548,13 +548,52 @@ first.
   risk aversion of 4 with historical expected returns over eleven months,
   in all four formats. Eleven months of a synthetic history put it in a
   corner, all in ECHO; the point is that any library change shows.
-- **Still to come in #18**, decided by the owner: the frontier, evenly
-  spaced in expected return from the constrained minimum-variance portfolio
-  to the constrained maximum-return one, 20 points by default, with the
-  book placed by its own expected return and risk; and a write-back to a
-  named `--write-to` custom `.bmk` with a `--reason`, rounded to 1e-4 by
-  largest remainder so the weights sum to exactly 1, as a reconstitution
-  dated after the file's latest.
+- **Still to come in #18**, decided by the owner: a write-back to a named
+  `--write-to` custom `.bmk` with a `--reason`, rounded to 1e-4 by largest
+  remainder so the weights sum to exactly 1, as a reconstitution dated after
+  the file's latest.
+
+## As built: #18, part 2, `po frontier` (2026-12-07)
+
+- **Even in expected return, from minimum variance to maximum return** (the
+  owner). The constrained minimum-variance portfolio sets the lowest
+  expected return. A linear solve of the expected return under the same
+  constraints sets the highest. `--points` floors, 20 by default and 2 to
+  200, are spaced evenly between them in `Decimal`. Each point minimizes
+  variance under the owner's constraints with one more row, its expected
+  return at least its floor. On the efficient side of the minimum that row
+  binds, so each point expects its floor, and the first point is the
+  minimum-variance portfolio. The added row is not one of the owner's and
+  is not in the constraint record.
+- **One setup, many solves.** `optimize/problem.py` now builds the assets,
+  the risk model and the constraint rows once (`_setup`). It solves under
+  them (`_solve`, which diagnoses an infeasible set as before) and records
+  each solution before the next moves it (`_finish`). `optimize()` and
+  `frontier()` share all three, so a point carries the same record a target
+  does: weights, active rows, turnover from the book, bands, diagnostics.
+- **What a frontier refuses:**
+  - Constraints that cap nothing, shorts allowed and no upper bound, leave
+    the expected return without a maximum. The linear solve's
+    `PT-E-OPT-UNBOUNDED` is the refusal; no cap is invented.
+  - Constraints that leave one expected return, within 1e-9, give a frontier
+    of one point, the minimum-variance portfolio, with a warning; it is not
+    padded to the number asked for.
+  - Expected returns have no default. A risk aversion is read only for
+    equilibrium returns, which need one: on any other frontier it would
+    change nothing, so naming one is refused rather than ignored.
+- **The book is placed by its own figures**, expected return and
+  volatility ex ante, beside the points. No extra solve compares it with the
+  frontier at its expected return.
+- **The output.** One row per point, with its expected return, volatility
+  and a `weight:ASSET` column per asset. `points` repeats them with each
+  point's floor, active constraints, turnover, bands and diagnostics.
+  `frontier` holds the two ends and the maximum-return solve. The
+  constraints are listed once. Like `po optimize`, it is labelled
+  theoretical and supplemental in every format, with a null GIPS
+  disclaimer.
+- **The worst violation is rounded to two significant figures** when it is
+  reported, as the residuals are (§7). It is checked against the tolerance
+  before rounding.
 
 ## Consequences
 

@@ -39,6 +39,7 @@ from portable_core.domain.book import CASH, Book
 from portable_core.domain.returns import TheoreticalReturn
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
+from portable_core.optimize.constraints import Spec
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
     CovarianceMethod,
@@ -49,7 +50,7 @@ from portable_core.optimize.estimate import (
     estimate_covariance,
     expected_returns,
 )
-from portable_core.optimize.problem import Objective, Optimized, optimize
+from portable_core.optimize.problem import Frontier, Objective, Optimized, frontier, optimize
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
 from portable_core.services.optimization_constraints import (
@@ -61,11 +62,21 @@ from portable_core.services.optimization_constraints import (
 )
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS, history_for
 
+#: The points a frontier is drawn with when the owner names no number.
+DEFAULT_POINTS: Final = 20
+
 __all__ = [
+    "DEFAULT_POINTS",
+    "THEORETICAL",
+    "Estimation",
     "Figures",
+    "FrontierRequest",
+    "FrontierResult",
     "Line",
     "Optimization",
+    "Point",
     "Request",
+    "draw_frontier",
     "read_expected_file",
     "run",
 ]
@@ -78,17 +89,19 @@ THEORETICAL: Final = (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class Request:
-    """What the owner asked for. Nothing here has a silent default."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Estimation:
+    """How the risk model and the expected returns are estimated, and under what.
 
-    objective: Objective
+    Shared by :class:`Request` and :class:`FrontierRequest`. Nothing here has a
+    silent default.
+    """
+
     covariance: CovarianceMethod
     months: int = DEFAULT_MONTHS
     ragged: Ragged | None = None
     ewma_lambda: Decimal | None = None
     allow_fewer_observations: bool = False
-    #: Mean-variance only, and then required.
     expected: ReturnsMethod | None = None
     risk_aversion: Decimal | None = None
     #: Cash's return, for historical expected returns: no history holds it.
@@ -105,7 +118,6 @@ class Request:
             return "" if value is None else str(value)
 
         return (
-            ("objective", str(self.objective)),
             ("covariance", str(self.covariance)),
             ("months", str(self.months)),
             ("ragged", text(self.ragged)),
@@ -115,6 +127,26 @@ class Request:
             ("risk_aversion", text(self.risk_aversion)),
             ("riskless_return", text(self.riskless_return)),
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Request(Estimation):
+    """`po optimize`: an objective, and for mean-variance its returns and risk aversion."""
+
+    objective: Objective
+
+    def parameters(self) -> tuple[tuple[str, str], ...]:
+        return (("objective", str(self.objective)), *Estimation.parameters(self))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FrontierRequest(Estimation):
+    """`po frontier`: expected returns, always, and how many points."""
+
+    points: int = DEFAULT_POINTS
+
+    def parameters(self) -> tuple[tuple[str, str], ...]:
+        return (("points", str(self.points)), *Estimation.parameters(self))
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +251,7 @@ def _figures(
     expected: ExpectedReturns | None,
     *,
     what: str,
+    command: str = "po optimize",
 ) -> Figures:
     assets = covariance.assets
     with decimal.localcontext(PORTABLE_CONTEXT):
@@ -237,21 +270,19 @@ def _figures(
         if expected is not None:
             total = sum((weights[a] * expected.of(a) for a in assets), Decimal(0))
             found = TheoreticalReturn(
-                total, source=f"po optimize: the {what} allocation's expected return, ex ante"
+                total, source=f"{command}: the {what} allocation's expected return, ex ante"
             )
     return Figures(expected_return=found, volatility=volatility)
 
 
-def _expected(
-    request: Request, book: Book, history: History, covariance: CovarianceEstimate
-) -> ExpectedReturns | None:
+def _checked_for_optimize(request: Request) -> None:
     if request.objective is Objective.MINIMUM_VARIANCE:
         if request.expected is not None or request.risk_aversion is not None:
             raise _refuse(
                 "minimum variance reads no expected returns and no risk aversion",
                 "Drop --expected and --risk-aversion, or choose mean_variance.",
             )
-        return None
+        return
     if request.expected is None:
         raise _refuse(
             "mean-variance needs expected returns, and they have no default",
@@ -262,33 +293,73 @@ def _expected(
             "mean-variance needs a risk aversion, and it has no default",
             "State delta with --risk-aversion.",
         )
+
+
+def _checked_for_frontier(request: FrontierRequest) -> None:
+    if request.expected is None:
+        raise _refuse(
+            "a frontier is drawn in expected return, and expected returns have no default",
+            "Name them: --expected historical, equilibrium or supplied (with --expected-file).",
+        )
+    equilibrium = request.expected is ReturnsMethod.EQUILIBRIUM
+    if equilibrium and request.risk_aversion is None:
+        raise _refuse(
+            "equilibrium expected returns need a risk aversion, and it has no default",
+            "State delta with --risk-aversion.",
+        )
+    if not equilibrium and request.risk_aversion is not None:
+        raise _refuse(
+            "a frontier reads a risk aversion only for equilibrium expected returns",
+            "Every point is the least variance for its expected return, whatever delta; "
+            "drop --risk-aversion.",
+        )
+
+
+def _expected(
+    request: Estimation, book: Book, history: History, covariance: CovarianceEstimate
+) -> ExpectedReturns | None:
+    if request.expected is None:
+        return None
+    equilibrium = request.expected is ReturnsMethod.EQUILIBRIUM
     return expected_returns(
         history,
         request.expected,
         ragged=request.ragged,
         riskless_return=request.riskless_return,
         covariance=covariance,
-        weights=book.weights if request.expected is ReturnsMethod.EQUILIBRIUM else None,
-        risk_aversion=request.risk_aversion
-        if request.expected is ReturnsMethod.EQUILIBRIUM
-        else None,
+        weights=book.weights if equilibrium else None,
+        risk_aversion=request.risk_aversion if equilibrium else None,
         supplied=request.supplied,
         supplied_source=request.supplied_source,
     )
 
 
-def run(
+@dataclass(frozen=True, slots=True)
+class _Inputs:
+    """The book as extended, and everything estimated or read for it."""
+
+    book: Book
+    added: tuple[str, ...]
+    constraints_hash: str | None
+    covariance: CovarianceEstimate
+    expected: ExpectedReturns | None
+    specs: tuple[Spec, ...]
+
+    @property
+    def cash(self) -> frozenset[str]:
+        return frozenset({CASH}) & frozenset(self.book.labels)
+
+    def expected_vector(self) -> list[Decimal] | None:
+        found = self.expected
+        return None if found is None else [found.of(a) for a in self.covariance.assets]
+
+
+def _inputs(
     book: Book,
     history_index: IndexRepositories,
-    request: Request,
-    *,
-    repos: Repositories | None = None,
-) -> Optimization:
-    """Optimize *book* on its date, reading returns from *history_index*.
-
-    *repos* is the `.port` a `.port` book came from: its classification,
-    sectors and assigned benchmark resolve the constraints file.
-    """
+    request: Estimation,
+    repos: Repositories | None,
+) -> _Inputs:
     on = book.as_of
     constraint_file: ConstraintFile | None = None
     constraints_hash = None
@@ -311,23 +382,58 @@ def run(
     specs = (
         ()
         if constraint_file is None
-        else resolve_constraints(constraint_file, book, on=on, repos=repos)
+        else tuple(resolve_constraints(constraint_file, book, on=on, repos=repos))
     )
+    return _Inputs(book, added, constraints_hash, covariance, expected, specs)
+
+
+def _hashes(found: _Inputs, request: Estimation, optimized: Optimized) -> Hashes:
+    return Hashes(
+        book=_book_hash(found.book),
+        history=found.covariance.provenance.input_hash,
+        expected=None if found.expected is None else found.expected.provenance.input_hash,
+        constraints=found.constraints_hash,
+        parameters=_sha256(
+            "\n".join(f"{k}={v}" for k, v in request.parameters())
+            + "\n"
+            + "\n".join(
+                f"{c.name}:{k}={v}"
+                for c in optimized.constraints
+                for k, v in (("kind", c.kind), *c.parameters)
+            )
+        ),
+    )
+
+
+def run(
+    book: Book,
+    history_index: IndexRepositories,
+    request: Request,
+    *,
+    repos: Repositories | None = None,
+) -> Optimization:
+    """Optimize *book* on its date, reading returns from *history_index*.
+
+    *repos* is the `.port` a `.port` book came from: its classification,
+    sectors and assigned benchmark resolve the constraints file.
+    """
+    _checked_for_optimize(request)
+    found = _inputs(book, history_index, request, repos)
+    book, covariance, expected = found.book, found.covariance, found.expected
     optimized = optimize(
         covariance.assets,
         covariance.matrix,
-        specs,
+        found.specs,
         objective=request.objective,
         current=book.weights,
-        expected=None if expected is None else [expected.of(a) for a in covariance.assets],
+        expected=found.expected_vector(),
         risk_aversion=request.risk_aversion,
-        cash=frozenset({CASH}) & frozenset(book.labels),
+        cash=found.cash,
     )
 
     current = book.weights
     target = dict(zip(optimized.assets, optimized.weights, strict=True))
     lines = tuple(Line(a, current[a], target[a]) for a in covariance.assets)
-    warnings = _warnings(optimized, covariance, added)
     return Optimization(
         book=book,
         request=request,
@@ -337,23 +443,107 @@ def run(
         lines=lines,
         current=_figures(current, covariance, expected, what="current"),
         target=_figures(target, covariance, expected, what="target"),
-        hashes=Hashes(
-            book=_book_hash(book),
-            history=covariance.provenance.input_hash,
-            expected=None if expected is None else expected.provenance.input_hash,
-            constraints=constraints_hash,
-            parameters=_sha256(
-                "\n".join(f"{k}={v}" for k, v in request.parameters())
-                + "\n"
-                + "\n".join(
-                    f"{c.name}:{k}={v}"
-                    for c in optimized.constraints
-                    for k, v in (("kind", c.kind), *c.parameters)
-                )
+        hashes=_hashes(found, request, optimized),
+        added=found.added,
+        warnings=_warnings(optimized, covariance, found.added),
+    )
+
+
+# ── the frontier ─────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class Point:
+    """One allocation on the frontier, numbered from minimum variance up."""
+
+    number: int
+    #: The expected return it was held at or above.
+    floor: Decimal
+    optimized: Optimized
+    figures: Figures
+
+    def weight(self, asset: str) -> Decimal:
+        return self.optimized.weight(asset)
+
+
+@dataclass(frozen=True, slots=True)
+class FrontierResult:
+    """The constrained frontier, with the book placed beside it."""
+
+    book: Book
+    request: FrontierRequest
+    covariance: CovarianceEstimate
+    expected: ExpectedReturns
+    frontier: Frontier
+    points: tuple[Point, ...]
+    #: The book's own expected return and volatility, ex ante.
+    current: Figures
+    hashes: Hashes
+    added: tuple[str, ...]
+    warnings: tuple[str, ...]
+
+
+def draw_frontier(
+    book: Book,
+    history_index: IndexRepositories,
+    request: FrontierRequest,
+    *,
+    repos: Repositories | None = None,
+) -> FrontierResult:
+    """The constrained efficient frontier for *book*'s assets, and the book beside it.
+
+    Points are spaced evenly in expected return, from the constrained
+    minimum-variance portfolio to the constrained maximum-return one, and
+    each is solved under the same constraints. Each point's expected return
+    and volatility are computed here in ``Decimal`` from its weights.
+    """
+    _checked_for_frontier(request)
+    found = _inputs(book, history_index, request, repos)
+    book, covariance, expected = found.book, found.covariance, found.expected
+    assert expected is not None  # _checked_for_frontier requires a method
+    drawn = frontier(
+        covariance.assets,
+        covariance.matrix,
+        found.specs,
+        expected=[expected.of(a) for a in covariance.assets],
+        points=request.points,
+        current=book.weights,
+        cash=found.cash,
+    )
+    points = tuple(
+        Point(
+            number=n,
+            floor=point.floor,
+            optimized=point.optimized,
+            figures=_figures(
+                dict(zip(point.optimized.assets, point.optimized.weights, strict=True)),
+                covariance,
+                expected,
+                what=f"frontier point {n}",
+                command="po frontier",
             ),
+        )
+        for n, point in enumerate(drawn.points, start=1)
+    )
+    warnings = list(_warnings(drawn.points[0].optimized, covariance, found.added))
+    if drawn.single:
+        warnings.append(
+            f"The constraints leave one expected return, {drawn.lowest}: the frontier is "
+            "a single point."
+        )
+    return FrontierResult(
+        book=book,
+        request=request,
+        covariance=covariance,
+        expected=expected,
+        frontier=drawn,
+        points=points,
+        current=_figures(
+            book.weights, covariance, expected, what="current", command="po frontier"
         ),
-        added=added,
-        warnings=warnings,
+        hashes=_hashes(found, request, drawn.points[0].optimized),
+        added=found.added,
+        warnings=tuple(warnings),
     )
 
 

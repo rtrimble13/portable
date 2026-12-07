@@ -169,7 +169,7 @@
       "duality_gap": "0.000000024",
       "feasibility_tolerance": "0.0000001",
       "iterations": 6,
-      "max_violation": "0.0000000000631017345841681",
+      "max_violation": "0.000000000063",
       "modeller": "cvxpy 1.9.4",
       "options": {},
       "primal_residual": "0.00000000015",
