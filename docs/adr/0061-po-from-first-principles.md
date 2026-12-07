@@ -551,7 +551,7 @@ first.
 - **Still to come in #18**, decided by the owner: a write-back to a named
   `--write-to` custom `.bmk` with a `--reason`, rounded to 1e-4 by largest
   remainder so the weights sum to exactly 1, as a reconstitution dated after
-  the file's latest.
+  the file's latest. Built in part 3.
 
 ## As built: #18, part 2, `po frontier` (2026-12-07)
 
@@ -594,6 +594,56 @@ first.
 - **The worst violation is rounded to two significant figures** when it is
   reported, as the residuals are (§7). It is checked against the tolerance
   before rounding.
+
+## As built: #18, part 3, the write-back (2026-12-07)
+
+- **`po optimize --write-to MODEL.bmk --reason TEXT`** (the owner). The
+  target becomes a custom `.bmk`'s full membership from a close:
+  `--effective-date`, `--as-of` by default. Nothing is written without a
+  named file and a reason, and `--reason`, `--effective-date` and
+  `--precision` are refused without `--write-to`.
+- **Largest remainder to 1e-4** (the owner). The solver's weights, to 1e-10,
+  are stated to `--precision` by `portable_core.decimals.allocate`, the
+  apportionment that already splits fees across lots. Ties go by asset
+  name, and the written weights sum to exactly 1, as
+  `bmk reconstitute` requires. A precision is a power of ten from 0.01 to
+  1e-10. A weight that rounds to nothing leaves the membership. The output
+  lists it as dropped when the solver held it above its feasibility
+  tolerance, 1e-7; a weight within that of zero was not held. Each member
+  shows its written weight, the solver's and the move between them, with
+  the largest move.
+- **Added after the file's history, never over it.** The date must fall
+  after the file's latest membership, so every earlier one stays as it was.
+  It must not precede `--as-of`: a target estimated from history through
+  a close cannot be a membership from an earlier one. The file must be
+  custom-weighted on that date. To correct a membership already there,
+  use `bmk reconstitute --corrects`, by hand.
+- **What a write-back refuses**, with nothing written:
+  - a short beyond the solver's tolerance, which a `.bmk` cannot hold (a
+    weight a hair below zero is zero);
+  - weights that do not sum to 1 within 1e-6;
+  - cash left in the target, which a `.bmk` cannot hold; constrain it to
+    nothing first;
+  - an asset the file does not hold. It is found by fafnir id where the
+    book knows one, as a `.port`'s instrument does, and by symbol
+    otherwise. A symbol that happens to match is never a fallback for an
+    id the file does not hold.
+- **The row says where it came from.** The reconstitution's note carries the
+  reason, the objective, the book and its date, and the hashes of the
+  parameters, the book, the history, the expected returns and the
+  constraints. The weights are a `.bmk`'s like any other: the index is
+  theoretical (ADR 0050) and `bmk build` carries it forward. Until then,
+  `bmk levels` and `bmk validate` report the build stale, and the output
+  says to run it.
+- **`--dry-run` and `--yes` are `po`'s global flags now.** A dry run is the
+  real write, rolled back (ADR 0026), and leaves the file byte-identical. The
+  savepoint that rehearses a write was written out twice, in `pt`'s context
+  and `bmk`'s. It is now one function, `persistence.connection.write_or_rehearse`,
+  which all three CLIs use. Nothing prompts: the named file and the reason
+  are the confirmation, as `bmk reconstitute` takes none.
+- **`po-optimize-1.1`** adds `write_back`, null unless a target was written,
+  and each row's `written` weight; nothing in 1.0 changed. `po frontier`
+  writes nothing.
 
 ## Consequences
 

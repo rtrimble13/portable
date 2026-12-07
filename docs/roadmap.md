@@ -318,7 +318,10 @@ checklist, not a dependency.
      theoretical return that `portable` refuses to link to a track record.
      *`po frontier` done*: points even in expected return from the
      constrained minimum-variance portfolio to the maximum-return one, with
-     the book beside them. The write-back follows, as its own release.
+     the book beside them. *Write-back done*: `po optimize --write-to`
+     states the target to 1e-4 by largest remainder and adds it to a custom
+     `.bmk` as a dated reconstitution after its latest, with its reason and
+     the hashes of its inputs. #18 is complete.
 2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
    HRP, maximum diversification, log utility, robust and resampled
    mean-variance (#90).

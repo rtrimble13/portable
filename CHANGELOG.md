@@ -18,6 +18,38 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-07
+
+### Added
+
+- **`po optimize --write-to`: a target written back to a custom `.bmk`**
+  (issue #18, part 3, [ADR 0061](docs/adr/0061-po-from-first-principles.md),
+  its as-built section for #18). #18 is complete.
+  - **A dated reconstitution, after the file's history.** The target becomes
+    the index's full membership from `--effective-date`'s close (`--as-of` by
+    default), refused unless that date is after the file's latest
+    membership, not before `--as-of`, and custom-weighted. Nothing earlier is
+    rewritten. `--reason` is required, and is kept on the row with the hashes
+    of every input.
+  - **Weights to 1e-4 by largest remainder**, so they sum to exactly 1
+    (`--precision`, a power of ten from 0.01 to 1e-10). A weight that rounds
+    to nothing leaves the membership. Each member is reported beside the
+    solver's weight, with what dropped and the largest move.
+  - **Refused, with nothing written:** a short, cash, weights that do not
+    sum to 1, and an asset the file does not hold. A `.port`'s asset is
+    matched by fafnir id, never by a symbol that happens to match.
+  - **`--dry-run` and `--yes`** join `po`'s global flags. A dry run does the
+    write and rolls it back, leaving the file byte-identical.
+  - **`po-optimize-1.1`**: `write_back`, null unless a target was written, and
+    each row's `written` weight. Nothing in 1.0 changed.
+
+### Changed
+
+- **One rehearsal of a write.** The savepoint that makes `--dry-run` the
+  real write rolled back (ADR 0026) is one function,
+  `persistence.connection.write_or_rehearse`, used by `pt`, `bmk` and `po`,
+  instead of two copies.
+
 ## [0.17.0] - 2026-12-07
 
 ### Added

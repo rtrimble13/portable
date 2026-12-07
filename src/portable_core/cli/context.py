@@ -19,7 +19,7 @@ from portable_core.config import Config, load_config
 from portable_core.errors import PortfolioFileError, UsageError
 from portable_core.errors.kinds import E_PORTFOLIO_NOT_FOUND
 from portable_core.formatters import OutputFormat
-from portable_core.persistence.connection import open_portfolio, transaction
+from portable_core.persistence.connection import open_portfolio, write_or_rehearse
 from portable_core.persistence.repositories import Repositories
 from portable_core.providers import (
     MarketDataProvider,
@@ -165,20 +165,8 @@ class CommandContext:
         repos = self.require_portfolio()
         self.wrote = True
         con = repos.con
-        if not self.dry_run:
-            with transaction(con):
-                yield repos
-            return
-        if not con.in_transaction:
-            con.execute("BEGIN IMMEDIATE")
-        con.execute("SAVEPOINT dry_run")
-        try:
+        with write_or_rehearse(con, dry_run=self.dry_run):
             yield repos
-        except BaseException:
-            con.execute("ROLLBACK TO dry_run")
-            con.execute("RELEASE dry_run")
-            raise
-        con.execute("RELEASE dry_run")
 
     def close(self) -> None:
         """Close the connection, rolling back anything not committed.

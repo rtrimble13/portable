@@ -22,7 +22,7 @@ from portable_core.config import Config, load_config
 from portable_core.errors import PortfolioFileError, UsageError
 from portable_core.errors.kinds import E_PORTFOLIO_NOT_FOUND
 from portable_core.formatters import CommandResult, OutputFormat
-from portable_core.persistence.connection import open_index, transaction
+from portable_core.persistence.connection import open_index, write_or_rehearse
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.providers import (
     MarketDataProvider,
@@ -127,20 +127,8 @@ class IndexContext:
         """One transaction, or under --dry-run the real write rolled back (ADR 0026)."""
         self.wrote = True
         con = self.connection
-        if not self.options.dry_run:
-            with transaction(con):
-                yield self.repos
-            return
-        if not con.in_transaction:
-            con.execute("BEGIN IMMEDIATE")
-        con.execute("SAVEPOINT dry_run")
-        try:
+        with write_or_rehearse(con, dry_run=self.options.dry_run):
             yield self.repos
-        except BaseException:
-            con.execute("ROLLBACK TO dry_run")
-            con.execute("RELEASE dry_run")
-            raise
-        con.execute("RELEASE dry_run")
 
     def close(self) -> None:
         if self.connection.in_transaction:
