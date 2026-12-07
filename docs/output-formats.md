@@ -331,7 +331,7 @@ net-of-fees return it is taken from.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
-`po optimize` (`po-optimize-1.0`, ADR 0061) is a target allocation beside
+`po optimize` (`po-optimize-1.1`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
 
@@ -356,6 +356,17 @@ and change.
 - **Weights are to 1e-10**, the solver's rounding boundary. A weight at a
   bound may sit a few units of 1e-10 past it, within the stated tolerance,
   so a long-only target can show `-0.0000000001`.
+- **`write_back`** (new in 1.1) is null unless `--write-to` wrote the target
+  into a custom `.bmk`. It then gives the file, the index's name, the
+  `effective_date` the membership holds from and the `previous_membership`,
+  the `reason`, the `reconstitution_id`, and the `precision` the weights
+  were stated to by `largest_remainder`. `members` holds each member's
+  written `weight` beside its `solver_weight` and the `move` between them.
+  `dropped` lists the assets the solver held that rounded to nothing, and
+  `largest_move` the largest move. `note` is what the row records, and
+  `build_required` is fixed `true`: `bmk build` carries the index forward.
+  Each row then carries `written`. Under `--dry-run`, `dry_run` is `true` and
+  the file is unchanged.
 
 `po frontier` (`po-frontier-1.0`, ADR 0061) is the constrained efficient
 frontier for the book's assets, with the book beside it.

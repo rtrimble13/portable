@@ -18,7 +18,19 @@ from portable_core.cli import argv as _argv
 __all__ = ["GLOBAL_FLAGS", "GLOBAL_VALUE_FLAGS", "normalise_argv"]
 
 GLOBAL_FLAGS: Final[frozenset[str]] = frozenset(
-    {"--quiet", "-q", "--no-color", "--log-json", "-v", "-vv", "-vvv", "--verbose"}
+    {
+        "--quiet",
+        "-q",
+        "--no-color",
+        "--log-json",
+        "-v",
+        "-vv",
+        "-vvv",
+        "--verbose",
+        "--dry-run",
+        "--yes",
+        "-y",
+    }
 )
 
 GLOBAL_VALUE_FLAGS: Final[frozenset[str]] = frozenset(

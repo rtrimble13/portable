@@ -25,10 +25,10 @@ app = typer.Typer(
         "(ADR 0061).\n\n"
         "Built so far: `po optimize`, minimum variance or mean-variance under a "
         "constraints file, with every estimate, constraint and solver diagnostic "
-        "beside the target, and `po frontier`, the constrained efficient frontier "
-        "with the book placed beside it. Everything it reports is theoretical: shown "
-        "beside a track record, never linked onto it (PORT-GIPS-J04). Writing a target "
-        "back to a .bmk comes next (issue #18).\n\n"
+        "beside the target, written back to a custom .bmk as a dated reconstitution "
+        "with --write-to, and `po frontier`, the constrained efficient frontier with "
+        "the book placed beside it. Everything it reports is theoretical: shown beside "
+        "a track record, never linked onto it (PORT-GIPS-J04).\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
     ),
@@ -68,6 +68,11 @@ def main(
             "--as-of", help="The book and its history as of this date. Default: today."
         ),
     ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Do the write --write-to names, then roll it back."),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Answer yes to any prompt.")] = False,
     verbose: Annotated[int, typer.Option("--verbose", "-v", count=True)] = 0,
     quiet: Annotated[bool, typer.Option("--quiet", "-q")] = False,
     no_color: Annotated[bool, typer.Option("--no-color")] = False,
@@ -85,6 +90,8 @@ def main(
         bmk=bmk,
         output_format=output_format,
         as_of=as_of,
+        dry_run=dry_run,
+        yes=yes,
         verbose=verbose,
         quiet=quiet,
         no_color=no_color,

@@ -237,6 +237,34 @@ def scratch_savepoint(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         con.execute("RELEASE scratch")
 
 
+@contextmanager
+def write_or_rehearse(
+    con: sqlite3.Connection, *, dry_run: bool
+) -> Iterator[sqlite3.Connection]:
+    """The transaction a mutating command writes in, or under ``--dry-run`` its rehearsal.
+
+    Normally one all-or-nothing transaction. Under a dry run, a savepoint
+    inside one outer transaction that is never committed: the command runs
+    exactly the code it would run for real, refusals raised while writing
+    included, and later writes see earlier ones; whoever closes the
+    connection rolls the outer transaction back, so nothing is kept (ADR 0026).
+    """
+    if not dry_run:
+        with transaction(con):
+            yield con
+        return
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    con.execute("SAVEPOINT dry_run")
+    try:
+        yield con
+    except BaseException:
+        con.execute("ROLLBACK TO dry_run")
+        con.execute("RELEASE dry_run")
+        raise
+    con.execute("RELEASE dry_run")
+
+
 def decimal_or_none(value: Any) -> Decimal | None:
     """Convert a nullable text column to a Decimal.
 

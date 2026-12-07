@@ -3,18 +3,28 @@
 Thin: it reads the flags, opens the book and the history, calls
 :func:`portable_core.services.optimization.run`, and lays the result out. The
 table is the weights; every estimate, constraint and solver diagnostic is a
-footnote in `table` and `markdown`, and a field in `json`.
+footnote in `table` and `markdown`, and a field in `json`. With
+``--write-to``, the target is written into a custom `.bmk` as a dated
+reconstitution by
+:func:`portable_core.services.optimization_writeback.write_back`, and the
+weights written are a column beside the solver's.
 """
 
 from __future__ import annotations
 
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
+from portable_core.cli.context import parse_date
+from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate
 from portable_core.optimize.problem import Objective
 from portable_core.services import optimization
+from portable_core.services import optimization_writeback as writeback
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS
 from portable_po import state
 from portable_po.commands import _shared as shared
@@ -33,7 +43,7 @@ from portable_po.commands._shared import (
 
 __all__ = ["DEFAULT_COVARIANCE", "SCHEMA", "optimize_command"]
 
-SCHEMA = "po-optimize-1.0.json"
+SCHEMA = "po-optimize-1.1.json"
 
 
 def optimize_command(
@@ -67,6 +77,40 @@ def optimize_command(
     riskless_return: RisklessOption = None,
     constraints: ConstraintsOption = None,
     history: HistoryOption = None,
+    write_to: Annotated[
+        Path | None,
+        typer.Option(
+            "--write-to",
+            help=(
+                "Write the target into this custom .bmk as its membership from "
+                "--effective-date's close. Needs --reason."
+            ),
+        ),
+    ] = None,
+    reason: Annotated[
+        str | None,
+        typer.Option("--reason", help="Why the target is written back: kept on the row."),
+    ] = None,
+    effective_date: Annotated[
+        str | None,
+        typer.Option(
+            "--effective-date",
+            help=(
+                "The close the written membership holds from. Default: --as-of. After the "
+                "file's latest membership, and not before --as-of."
+            ),
+        ),
+    ] = None,
+    precision: Annotated[
+        str | None,
+        typer.Option(
+            "--precision",
+            help=(
+                f"What the written weights are stated to, by largest remainder. Default "
+                f"{writeback.DEFAULT_PRECISION}."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """A target allocation, beside the book's current weights.
 
@@ -80,9 +124,18 @@ def optimize_command(
 
     Theoretical: an allocation no assets earned a return on. It is never
     linked to a track record (PORT-GIPS-J04).
+
+    With --write-to, the target becomes a custom .bmk's membership from
+    --effective-date's close: the weights stated to --precision by largest
+    remainder so they sum to exactly 1, a weight that rounds to nothing
+    dropped, and the reason and the hashes of every input kept on the row.
+    It is added after the file's latest membership and rewrites nothing;
+    `bmk build` carries the index forward. --dry-run does the write and rolls
+    it back.
     """
 
     def action() -> CommandResult:
+        stated = _write_back_flags(write_to, reason, effective_date, precision)
         chosen = shared.choice(Objective, objective, "--objective")
         assert chosen is not None
         request = optimization.Request(
@@ -102,12 +155,90 @@ def optimize_command(
             ),
         )
         book, history_index, repos = shared.open_book(history)
-        return _render(optimization.run(book, history_index, request, repos=repos))
+        found = optimization.run(book, history_index, request, repos=repos)
+        written = None
+        if write_to is not None:
+            on, places = stated
+            assert reason is not None
+            assert places is not None
+            with state.write_index(write_to) as index:
+                written = writeback.write_back(
+                    index, found, on=on or book.as_of, reason=reason, precision=places
+                )
+        return _render(found, write_to, written)
 
     state.dispatch(action)
 
 
-def _data(found: optimization.Optimization) -> dict[str, Any]:
+def _write_back_flags(
+    write_to: Path | None,
+    reason: str | None,
+    effective_date: str | None,
+    precision: str | None,
+) -> tuple[date | None, Decimal | None]:
+    """The write-back's date and precision, checked before anything is solved."""
+    if write_to is None:
+        given = [
+            flag
+            for flag, value in (
+                ("--reason", reason),
+                ("--effective-date", effective_date),
+                ("--precision", precision),
+            )
+            if value is not None
+        ]
+        if given:
+            raise UsageError(
+                f"{', '.join(given)} {'goes' if len(given) == 1 else 'go'} with --write-to, "
+                "and only with it",
+                remedy='po optimize ... --write-to MODEL.bmk --reason "..."',
+            )
+        return None, None
+    if reason is None or not reason.strip():
+        raise UsageError(
+            "--write-to needs --reason: why the target is written back is kept on the row",
+            remedy='--reason "Quarterly review: minimum variance under the policy bands."',
+        )
+    places = shared.number(precision, "--precision") or writeback.DEFAULT_PRECISION
+    writeback.check_precision(places)
+    return parse_date(effective_date, what="--effective-date"), places
+
+
+def _write_back_json(path: Path, written: writeback.WriteBack) -> dict[str, Any]:
+    shares = written.apportionment
+    by_asset = {m.asset: m for m in written.members}
+    return {
+        "file": str(path),
+        "index_name": written.index_name,
+        "effective_date": written.effective_date.isoformat(),
+        "previous_membership": None
+        if written.previous is None
+        else written.previous.isoformat(),
+        "reason": written.reason,
+        "reconstitution_id": written.reconstitution_id,
+        "precision": shares.precision,
+        "apportionment": "largest_remainder",
+        "members": [
+            {
+                "asset": a.asset,
+                "symbol": by_asset[a.asset].symbol,
+                "security_id": by_asset[a.asset].security_id,
+                "weight": a.written,
+                "solver_weight": a.solved,
+                "move": a.move,
+            }
+            for a in shares.kept
+        ],
+        "dropped": list(shares.dropped),
+        "largest_move": shares.largest_move,
+        "note": written.note,
+        "build_required": True,
+    }
+
+
+def _data(
+    found: optimization.Optimization, path: Path | None, written: writeback.WriteBack | None
+) -> dict[str, Any]:
     opt = found.optimized
     return {
         "theoretical": shared.theoretical(),
@@ -129,10 +260,39 @@ def _data(found: optimization.Optimization) -> dict[str, Any]:
             "conditioning": shared.conditioning_json(opt.conditioning),
         },
         "hashes": shared.hashes_json(found.hashes),
+        "write_back": None
+        if path is None or written is None
+        else _write_back_json(path, written),
     }
 
 
-def _notes(found: optimization.Optimization) -> list[str]:
+def _write_back_note(path: Path, written: writeback.WriteBack) -> str:
+    shares = written.apportionment
+    count = len(written.members)
+    after = (
+        f", after its membership from {written.previous.isoformat()}"
+        if written.previous is not None
+        else ""
+    )
+    dropped = (
+        f" Dropped, rounding to nothing: {shared.names(shares.dropped)}."
+        if shares.dropped
+        else ""
+    )
+    return (
+        f"Written back to {path} ({written.index_name}) as its membership from "
+        f"{written.effective_date.isoformat()}'s close{after}: {count} "
+        f"{'member' if count == 1 else 'members'}, the weights stated to "
+        f"{shares.precision} by largest remainder so they "
+        f"sum to exactly 1; the largest move from the solver's weight is "
+        f'{shares.largest_move}.{dropped} Reason given: "{written.reason}". Run `bmk build` to '
+        "carry the index forward from that date."
+    )
+
+
+def _notes(
+    found: optimization.Optimization, path: Path | None, written: writeback.WriteBack | None
+) -> list[str]:
     opt = found.optimized
     notes = [optimization.THEORETICAL]
     if opt.objective is Objective.MINIMUM_VARIANCE:
@@ -170,11 +330,20 @@ def _notes(found: optimization.Optimization) -> list[str]:
         )
     notes.append(shared.solver_note(opt.solved))
     notes.append(shared.conditioning_note(opt.conditioning, "the target"))
+    if path is not None and written is not None:
+        notes.append(_write_back_note(path, written))
     return notes
 
 
-def _render(found: optimization.Optimization) -> CommandResult:
+def _render(
+    found: optimization.Optimization,
+    path: Path | None = None,
+    written: writeback.WriteBack | None = None,
+) -> CommandResult:
     book = found.book
+    shares = (
+        {} if written is None else {a.asset: a.written for a in written.apportionment.lines}
+    )
     table = Table(
         title=(
             f"Target beside the book: {book.name}, {book.as_of.isoformat()} "
@@ -185,6 +354,7 @@ def _render(found: optimization.Optimization) -> CommandResult:
             Column("current", "Current", ColumnKind.RATE),
             Column("target", "Target", ColumnKind.RATE),
             Column("change", "Change", ColumnKind.RATE),
+            *(() if written is None else (Column("written", "Written", ColumnKind.RATE),)),
         ),
         rows=tuple(
             {
@@ -192,15 +362,16 @@ def _render(found: optimization.Optimization) -> CommandResult:
                 "current": line.current,
                 "target": line.target,
                 "change": line.change,
+                **({} if written is None else {"written": shares[line.asset]}),
             }
             for line in found.lines
         ),
-        footnotes=tuple(_notes(found)),
+        footnotes=tuple(_notes(found, path, written)),
     )
     return CommandResult(
         command="optimize",
         table=table,
-        data=_data(found),
+        data=_data(found, path, written),
         warnings=found.warnings,
         as_of=book.as_of,
         portfolio=book.name,
