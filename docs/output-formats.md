@@ -384,6 +384,37 @@ frontier for the book's assets, with the book beside it.
   and `disclaimer` is null. The covariance, expected returns, constraints
   (once, without rows), conditioning and hashes have `po optimize`'s shapes.
 
+`po propose` (`po-propose-1.0`, ADR 0061, issue #15) is the trades that move
+each account of a `.port` to a target, a custom `.bmk`'s membership on
+`--as-of`.
+
+- **`rows`** list every trade in the order the replay applied them, every
+  sale and then every buy, which is the order they are entered in: the
+  account, `side`, `symbol`, `quantity`, the `price` and `price_date` it is
+  valued at, and `gross_amount` to the cent. A sale carries the
+  `relief_method` its lots were chosen by and `lots`, the designation by
+  lineage that `pt sell --lots` takes (`@key:qty;...`), or null at average
+  cost.
+- **`accounts`** give each account's `market_value`, what `--hold` keeps
+  (`held`, `held_value`), what was `investable`, `cash_before`, and
+  `cash_after` beside `estimated_cash_after`. `weights` give each asset's
+  `target`, `estimated` and `replayed` weight, the `residual` whole shares
+  leave against the target, and the `difference` the check measures.
+  `realized` lists every lot sold, with its gain, holding period, any
+  `wash_sale_disallowed` and the `estimated_tax`. `buys_capped_to_cash` is
+  `true` where the buys were scaled down to the cash after the account's own
+  sales.
+- **Every figure is the replay's.** The trades were applied to the ledger
+  through `pt`'s engines and rolled back. `check` states that cash agreed to
+  the cent and gives the largest weight difference against `tolerance`. A
+  proposal that fails the check has no output here: it is an error,
+  `PT-E-PROPOSAL-DISAGREES` (exit 6), with every disagreement in its context.
+- **`wash_sales`** are what the replay's pairing said, including washes the
+  proposal makes between its own accounts. `disclaimer` is the tax
+  disclaimer, also `tax_disclaimer`, beside `wash_sales_not_detected`.
+  `commissions_modelled` is fixed `false`, and `is_proposal` fixed `true`:
+  nothing is written, and the `.port` is byte-identical afterwards.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

@@ -645,6 +645,78 @@ first.
   and each row's `written` weight; nothing in 1.0 changed. `po frontier`
   writes nothing.
 
+## As built: #15, `po propose` (2026-12-07)
+
+- **`po --port BOOK.port propose --target MODEL.bmk`** (the owner). The
+  target is a custom `.bmk`'s membership on `--as-of`, read as `po optimize`
+  reads a `.bmk` book. Each security is matched to an instrument of the
+  `.port` by fafnir id, then by symbol, and a symbol is never a fallback for
+  an id that disagrees. A target that names a bond, an option or an
+  instrument nothing prices is refused: a proposal trades shares and fund
+  units. Its weights sum to exactly 1, or it is refused.
+- **Each account moves to the target on its own** (the owner). Its value,
+  less what `--hold` keeps as it is, less `--cash-weight` of it (default
+  0), is spread over the target's weights. Cash is never pooled, and nothing
+  needs a transfer (#36). An account that holds whole shares trades whole
+  shares: a buy is floored, and a sale is rounded up, so as never to sell
+  more than is held. The residual, each asset's replayed weight less its
+  target, is reported and never refused. Buys never spend more than the
+  cash an account has once its own sales settle; where a receivable or a
+  cent of rounding leaves too little, they are scaled down and the account
+  is marked. An account whose cash is operating cash is refused; `--account`
+  names the others.
+- **What a proposal cannot trade is refused, or held** (the owner). A bond,
+  an option, a short or multi-leg position, or an instrument nothing prices
+  stops the proposal unless `--hold SYMBOL` keeps it as it is. The sample's
+  taxable account holds a Treasury, so its proposal needs
+  `--hold T-4.25-2030`. A bond's trade states its accrued interest to
+  settlement (ADR 0041), which a proposal cannot know, so selling one is
+  left to a person.
+- **Sales name their lots by a named rule** (the owner). The rule is
+  `--relief`, or the account's own. Specific identification has no rule to
+  choose by, so an account whose default it is is refused a sale unless
+  `--relief` names one. Each sale's lots are chosen by `LotEngine.select`
+  and designated by lineage (`@key:qty`, ADR 0036), as `pt sell --lots`
+  takes them; at average cost nothing is designated. The rule is recorded
+  on each sale and each account.
+- **Lots are designated in the replay, so the trades have an order.** A loss
+  sold in one account can make part of a lot in another its replacement, and
+  the wash sale splits that lot under a new key (ADR 0037). A designation
+  made before the replay could name a lot that no longer exists. So each
+  sale's lots are chosen from the lots open when the replay applies it.
+  Every sale goes first, account by account, then every buy, and the output
+  lists the trades in that order: the order they are entered in.
+- **The estimate, then the replay** (the owner). Before the replay, each
+  account's cash after its trades and each asset's weight are computed in
+  `Decimal` from the quantities and prices: the proposal's own estimate.
+  Each trade is then planned and committed through `TradingService`, the
+  path `pt buy` and `pt sell` take, inside ADR 0026's rehearsal. A rollback
+  the service makes itself, whatever happens, keeps nothing. The cash,
+  weights, realized gains with their holding periods, the estimated tax and
+  every wash-sale pairing are read back before the rollback, and those are
+  what the proposal reports. Cash must agree with the estimate to the cent,
+  and each weight within `--tolerance` (default 1e-4). Otherwise the
+  proposal is refused, `PT-E-PROPOSAL-DISAGREES` (exit 6), with every
+  difference, and neither number is shown. This is #15's check against
+  "the optimizer's estimate": until #16 brings a solve that trades, the
+  estimate is the proposal's own arithmetic.
+- **A refusal from the ledger's engines is the proposal's refusal.** A
+  taxable account with no rate schedule cannot estimate its tax, and a sale
+  of more than a designation names cannot be planned. The replay raises
+  what `pt` would raise, and the proposal stops.
+- **A proposal is made on the book as it stands.** A ledger row dated after
+  `--as-of` refuses it. Each trade is priced at the price its instrument is
+  valued at on `--as-of`, within the staleness tolerance. No commission or
+  fee is modelled, and every output says so.
+- **`po-propose-1.0`**, to stdout. It carries every trade, every account's
+  cash, weights and lots sold, the wash sales, the check, the tax disclaimer
+  as the envelope's `disclaimer`, and the wash sales not detected. A table
+  for reading lists the trades, then cash, weights and lots sold.
+- **`po` never writes the ledger.** The `.port` is byte-identical after a
+  proposal, and after a refused one. The trades are recorded when their
+  fills are imported. `Book.require` no longer refuses a `.port`'s lots,
+  accounts, tax and trades as not yet read.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

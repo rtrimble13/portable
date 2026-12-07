@@ -4,7 +4,9 @@
 (``--bmk``), never both, and the history of its assets from a `.bmk`, each
 opened read-only. It writes one thing: a target, into the custom `.bmk`
 ``po optimize --write-to`` names, in one transaction, or under ``--dry-run``
-the same write rolled back (ADR 0026, issue #18). What every CLI needs lives
+the same write rolled back (ADR 0026, issue #18). ``po propose`` opens the
+`.port` to rehearse its trades on the ledger, and the service rolls them back
+itself: `po` never writes the ledger (issue #15). What every CLI needs lives
 in `portable_core.cli`; no CLI imports another (`CLAUDE.md`).
 """
 

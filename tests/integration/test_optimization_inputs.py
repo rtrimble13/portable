@@ -118,8 +118,8 @@ def test_a_book_from_the_sample_port_keeps_its_cash(port: Repositories) -> None:
         for line in book.lines:
             assert line.market_value is not None
             assert abs(line.weight * book.total_market_value - line.market_value) < D("1E-20")
-    with pytest.raises(NotImplementedError, match="issues/15"):
-        book.require(Need.TAX)
+    for need in Need:
+        book.require(need)  # a .port answers every need: `po propose` reads them
 
 
 def test_a_portfolio_held_nowhere_in_the_bmk_is_refused(

@@ -18,6 +18,37 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-07
+
+### Added
+
+- **`po propose`: the trades that move a `.port` to a target** (issue #15,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)).
+  `po --port BOOK.port propose --target MODEL.bmk` reads a custom `.bmk`'s
+  membership on `--as-of` and moves each account to it on its own: whole
+  shares where the account holds whole shares, cash never pooled, and buys
+  never past the cash an account has after its own sales. `--cash-weight`
+  leaves a share in cash, `--hold` keeps an instrument as it is, and
+  `--account` names the accounts. Sales designate their lots by lineage, as
+  `pt sell --lots` takes them, chosen by `--relief` or the account's own
+  rule; an account that relieves by specific identification is refused a
+  sale unless `--relief` names one.
+  - **Every figure is the replay's.** The trades are applied to the ledger
+    through `pt`'s engines and rolled back. The cash, weights, realized
+    gains, holding periods, estimated tax and wash sales reported, washes
+    between the proposal's own accounts included, are what the replay
+    recorded. Where the replay's cash differs from the proposal's own
+    estimate by a cent, or a weight by more than `--tolerance` (a basis
+    point by default), nothing is shown: `PT-E-PROPOSAL-DISAGREES`, exit 6.
+  - **Refused, not guessed:** a bond, an option, a short or multi-leg
+    position, or an unpriced instrument not named in `--hold`; a target
+    instrument the `.port` does not hold an instrument for; a ledger row
+    after `--as-of`; operating cash.
+  - **`po-propose-1.0`**, with the tax disclaimer and the wash sales not
+    detected. No commission is modelled, and the proposal says so.
+  - **`po` never writes the ledger:** the `.port` is byte-identical after a
+    proposal, refused or not.
+
 ### Changed
 
 - **`docs/gips-standard.md` binds what changes a number or prevents a false
