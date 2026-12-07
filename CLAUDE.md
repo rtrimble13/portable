@@ -67,8 +67,8 @@ believe one is wrong, say so and propose an ADR — do not quietly work around i
    defaults it explicitly rather than implicitly to "now". A stamp written to a `.port`
    file (`created_at`, `updated_at`, `applied_at`) is read from the clock handed to
    `Repositories` and the migration runner, never from `datetime.now()` at the call site
-   (ADR 0035). This is also what makes report-level error detection work — see
-   `docs/gips-standard.md` `PORT-GIPS-J01`.
+   (ADR 0035). This is also what makes a report evidence: rebuilt, it is the same
+   bytes — see `docs/gips-standard.md` `PORT-GIPS-J06`.
 
 7. **Trade-date accounting**, not settlement-date. Settlement dates are recorded but do
    not drive position or P&L recognition. This is stricter than the archived T+3
@@ -475,13 +475,16 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0061 | `po` from first principles: Python on CVXPY with Clarabel and HiGHS, `.port` and `.bmk` in, every proposal checked in `Decimal`, and no C++ |
   | 0062 | Economic indicators are read through `duk`, as of a stated date, and no macro engine lives here |
   | 0063 | Forecasts are read through `duk`, and no forecasting engine lives here: `po` and `risky` take expected returns, volatility, VaR, CMAs and asset-class covariance from fafnir's forecast platform |
+  | 0064 | The standard binds what changes a number or prevents a false claim; what presents a report to someone else is out of scope |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager
 - `docs/gips-standard.md` — **the performance-measurement standard.** Provision-traceable
-  to the 2020 GIPS standards (Firms and Asset Owners), 50 numbered requirements with
+  to the 2020 GIPS standards (Firms and Asset Owners), numbered requirements with
   acceptance tests, the compliance boundary, and a verification register recording what
-  was checked and what is still open. Binds `pert` entirely and parts of `pt`.
+  was checked and what is still open. Binds `pert` entirely and parts of `pt`. What
+  changes a number or prevents a false claim is in force; what only presents a report
+  to another reader (composites, disclosures, reissue) is out of scope (§8, ADR 0064).
 - `docs/tax-methodology.md` — relief methods, holding periods, basis adjustments,
   what is estimated vs. exact
 - `docs/port-format.md`, `docs/schema.md` — the `.port` file

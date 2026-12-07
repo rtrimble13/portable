@@ -82,8 +82,9 @@ fixtures has been validated against the easy case. Designed in
    separately with proceeds only and marking the year incomplete. **The
    pipeline runs end to end and reconciles to the custodian's own snapshot** —
    `docs/broker-import.md` §9, which is the only thing standing behind the
-   reconstruction. Remaining: the `report_issue` row of §2b, which waits on
-   report issuance (`PORT-GIPS-J01`/`J02`) being built at all.
+   reconstruction. The `report_issue` row of §2b is not planned: report
+   issuance (`PORT-GIPS-J01`/`J02`) is out of scope
+   ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)).
 4. **The generic tabular adapter** ([ADR 0018](adr/0018-minimum-broker-dataset.md))
    — *done*. Two required documents (a holdings snapshot with cash, and a
    transaction history), everything beyond them a declared capability whose
@@ -542,7 +543,10 @@ stale a forecast may be, and whether backfilled forecasts and fallbacks are used
   right granularity for it.
 - **Composites, retirement-account rules, and report disclosures.** Closed as
   not planned in the 2026-11-12 review (issues 33, 34, 37): one portfolio, one
-  reader, and a tool used for planning, not filing.
+  reader, and a tool used for planning, not filing. `docs/gips-standard.md`
+  marks their requirements out of scope, with report reissue (#64,
+  [ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)); what
+  changes a number or prevents a false claim stays in force.
 - **A compliance claim.** Not a roadmap item at any version. Compliance is an
   entity-wide assertion that cannot be made for a single portfolio or by an
   individual, and a lint rule enforces the language.
