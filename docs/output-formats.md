@@ -274,9 +274,10 @@ benchmark, and the portfolio against the benchmark.
   the 36 months has a day at Cash (0%). The report-level `relative` object
   states each definition.
 
-`pert after-tax` (`after-tax-1.1`, ADR 0053) is the pre-liquidation
+`pert after-tax` (`after-tax-1.2`, ADR 0053) is the pre-liquidation
 after-tax return over every period of `pert periods`, set beside the
-net-of-fees return it is taken from.
+net-of-fees return it is taken from, with the mark-to-liquidation return in
+addition.
 
 - **Supplemental.** Every after-tax return has basis
   `after_tax_pre_liquidation` and `is_supplemental: true`, so it cannot be
@@ -298,6 +299,15 @@ net-of-fees return it is taken from.
   months. Each is a value or its refusal, never both and never neither. The
   top-level `deviation` states the method, and `benchmark_disclosures`
   explains the benchmark.
+- **Each row's `mark_to_liquidation`** (new in 1.2) holds the
+  mark-to-liquidation return, cumulative and annualized, with basis
+  `after_tax_mark_to_liquidation` and `is_supplemental: true`. It is null
+  beside `mark_to_liquidation_refusal`, never both and never neither. A
+  refusal is the row's own, or `PT-E-AFTER-TAX-NOT-LIQUIDATED` (an
+  instrument with no market price, a lot with no basis, securities moved in
+  kind, an estimated return), a price code, or `PT-E-TAX-NO-RATE-SCHEDULE`.
+  The top-level `mark_to_liquidation` states the method. `pert summary`
+  carries `after-tax-1.0` rows, without it.
 - **What it rests on travels with it:**
   - `rates` gives each taxable account's schedules and relief method;
   - `sheltered_accounts` lists the accounts that owe nothing here;

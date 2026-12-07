@@ -204,6 +204,10 @@ E_AFTER_TAX_DIVIDEND_UNDECLARED: Final = "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
 #: ADR 0053 §4. Interest on an instrument whose federal or state exemption is
 #: not declared: a Treasury's or a municipal bond's would be overtaxed.
 E_AFTER_TAX_INTEREST_UNDECLARED: Final = "PT-E-AFTER-TAX-INTEREST-UNDECLARED"
+#: ADR 0053 §3. A liquidation value that cannot be stated: an instrument with
+#: no market price, a lot with no basis, securities moved in kind, or a
+#: return estimated over unpriced days.
+E_AFTER_TAX_NOT_LIQUIDATED: Final = "PT-E-AFTER-TAX-NOT-LIQUIDATED"
 
 E_CASH_INSUFFICIENT: Final = "PT-E-CASH-INSUFFICIENT"
 E_CASH_NOT_CONSERVED: Final = "PT-E-CASH-NOT-CONSERVED"
@@ -366,6 +370,7 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_OPT_CONSTRAINT_VIOLATED,
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
+    E_AFTER_TAX_NOT_LIQUIDATED,
     E_CASH_INSUFFICIENT,
     E_CASH_NOT_CONSERVED,
     E_FRACTIONAL_SHARE,

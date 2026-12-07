@@ -517,6 +517,22 @@ deviation of the after-tax monthly returns (USIPC A.4.h). It sits beside the
 same months before tax and the benchmark's, over the 36 months `pert risk`
 counts. A month whose taxes cannot be stated ends the run.
 
+**Mark-to-liquidation**, shown in addition (USIPC B.3.a), asks what the
+owner would keep if everything were sold. Each month end's market value is
+reduced by the tax every open lot in a taxable account would owe if sold
+that day: the lots are sold through the sale path, never stored, at the
+account's default relief method and the rate in force for the holding period
+each lot would then have, a short lot short-term, a loss credited in full.
+It is exactly what `pt lot candidates` estimates lot by lot, except that no
+wash sale is applied to a sale that never happens. The return is the
+guidance's Modified Dietz formula with those liquidation values in place of
+market values, from one month end to the next, linked, cash flows at face.
+It is refused, never guessed, for a month in which securities moved in kind
+across a taxable account, for an instrument with no market price, for a lot
+with no basis, and for a return estimated over unpriced days. It can exceed
+the pre-liquidation return: the guidance's own example gives 30.7% against
+28.2%.
+
 **After-tax performance is outside the GIPS standards entirely.** It was removed
 at the *2010* edition — not 2020 — and transferred to the US country sponsor,
 because tax rules are jurisdiction-specific. The governing reference is the

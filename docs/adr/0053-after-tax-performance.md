@@ -1,6 +1,6 @@
 # ADR 0053 — After-tax performance: the pre-liquidation return the USIPC standards require, and mark-to-liquidation beside it
 
-- **Status:** Phase 1 implemented (2026-12-01), released in 0.8.0: the pre-liquidation return, `pert after-tax`, schema 16 and the summary's after-tax rows. Phase 3, the after-tax three-year σ, implemented the same day, released in 0.10.0 (see Phase 3, as decided and built). Phase 2 (mark-to-liquidation) remains, on issue 10. Accepted by the owner on 2026-11-30: all eight open questions as recommended. See Owner's answers, and As built
+- **Status:** Phase 1 implemented (2026-12-01), released in 0.8.0: the pre-liquidation return, `pert after-tax`, schema 16 and the summary's after-tax rows. Phase 3, the after-tax three-year σ, implemented the same day, released in 0.10.0 (see Phase 3, as decided and built). Phase 2, mark-to-liquidation, implemented 2026-12-07, released in 0.19.0 (see Phase 2, as built), closing issue 10. Accepted by the owner on 2026-11-30: all eight open questions as recommended. See Owner's answers, and As built
 - **Date:** 2026-11-30
 - **Milestone:** v0.2, issue 10 (P2); roadmap item 12
 - **Governs:** the USIPC After-Tax Performance Standards (revised effective 1 January 2011), not GIPS; `PORT-GIPS-H08` (supplemental information); `docs/gips-standard.md` §7.1; `CLAUDE.md` invariants 1, 6, 9 and 10, and its traps on wash sales, return of capital and tax advice
@@ -355,7 +355,8 @@ Where the code settles what the text above left open:
   than a year. `longer_than_a_year` moved to `domain/periods.py` so both
   commands use one test.
 - **`after-tax-1.0` holds the pre-liquidation return only.** Phase 2 adds
-  mark-to-liquidation beside it as an additive `after-tax-1.1`.
+  mark-to-liquidation beside it as an additive schema: `after-tax-1.2`, as
+  it turned out, phase 3 having taken 1.1.
 - **The summary** (§8) takes its after-tax rows from the same walk as its
   returns (`after_tax_table(..., periods=...)`) and publishes them under a
   new key, `data.after_tax`, beside `data.after_tax_refusal`, as
@@ -422,6 +423,59 @@ As built:
 - **The test** recomputes 2025's figure without the report's walk. For each
   month it takes `time_weighted_return`, deducts that month's taxes with
   `after_tax`, and then takes `statistics.stdev`.
+
+## Phase 2, as built (2026-12-07)
+
+Mark-to-liquidation (§3), shown beside every pre-liquidation return.
+
+- **The embedded tax is the sale path's** (`services/liquidation.py`). On a
+  date, every open lot in a taxable account is sold, all of it, through
+  `LotEngine.select` under the account's default relief method,
+  `LotEngine.realize` (or `realize_cover` for a short lot, always
+  short-term, ADR 0038), and `TaxEngine.estimate` at the rate in force that
+  day. Nothing is stored. The price is refused missing or stale as a
+  snapshot would refuse it. A test holds the embedded gain to `pt holdings`'
+  unrealized gains and the embedded tax to `pt lot candidates` at every
+  year end of the sample.
+- **No wash sale is applied to the hypothetical sale.** Nothing is bought
+  after it, and a loss is credited in full (A.1.h). The output says so.
+- **One replay over every month end** (`over_dates`, ADR 0021), not one
+  per date. It adds about a tenth of a second on the sample.
+- **A month is composed exactly from the walk's sub-periods**
+  (`month_parts`). The gains add. The capital moves each sub-period's
+  day-weighted flows, and the fees the basis undoes, by the days between
+  the month's start and the sub-period's. No flow is re-dated, and a unit
+  test holds it to `dietz_parts` over the whole month. A run of unpriced
+  days across a month end carries that month on to the next month end it
+  reaches: a liquidation value is taken only on a valued day.
+- **The formula** (`liquidate`) is `(gain - realized - (ET_end - ET_start))
+  x D / (capital - D x ET_start)`, A.1.a's with liquidation values in place
+  of market values and cash flows at face. Example 1 (30.7%) is a unit test.
+  So is the identity, on every month of the sample without flows.
+- **Monthly, so it differs from the daily pre-liquidation return by method
+  as well as by tax.** Over a scope with no taxable account it is the
+  net-of-fees return by monthly Modified Dietz, not the daily figure. The
+  note says so.
+- **Refused, not guessed**, with `PT-E-AFTER-TAX-NOT-LIQUIDATED` where no
+  other code fits:
+  - a month in which securities moved in kind into or out of a taxable
+    account. §3 counts such a flow "net of its embedded tax". That needs
+    the transferred lots' basis valued on the transfer day. It is not
+    built, so the month is refused rather than counted at face. The sample
+    has none.
+  - an instrument with no market price (its zero is a convention, ADR
+    0028, not a sale price);
+  - a lot with no basis (ADR 0017 §2b);
+  - a return estimated over unpriced days (ADR 0044);
+  - a missing or stale price, or no rate schedule, under those codes.
+  A pre-liquidation refusal refuses mark-to-liquidation too, with the
+  same error.
+- **`after-tax-1.2`**, not 1.1 as §8 and phase 1 said: phase 3 took 1.1.
+  Each row gains `mark_to_liquidation` (cumulative and annualized, basis
+  `after_tax_mark_to_liquidation`, supplemental) or
+  `mark_to_liquidation_refusal`, never both and never neither. A
+  top-level `mark_to_liquidation` states the method. `pert summary` keeps
+  `after-tax-1.0` rows and does not compute it.
 
 ## Consequences
 
