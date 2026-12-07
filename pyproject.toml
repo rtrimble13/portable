@@ -163,6 +163,10 @@ filterwarnings = ["error"]
 branch = true
 source = ["src"]
 omit = ["*/__main__.py"]
+# Measure the CLIs tests/integration runs as subprocesses (issue #40). The
+# coverage package's own .pth, installed with it into the dev venv, starts
+# measurement in each child; nothing of it ships in portable's wheel.
+patch = ["subprocess"]
 
 [tool.coverage.report]
 skip_covered = false
