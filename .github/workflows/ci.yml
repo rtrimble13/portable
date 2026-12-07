@@ -86,7 +86,9 @@ jobs:
       # keeps each test file on one worker, so each portfolio template is
       # built once (tests/integration/conftest.py). Coverage goes
       # through pytest-cov, which measures the workers; `coverage run` would
-      # measure only the controller, which runs no tests.
+      # measure only the controller, which runs no tests. The CLIs the
+      # integration tests run as subprocesses are measured too, by
+      # coverage's `patch = ["subprocess"]` (pyproject.toml, issue #40).
       #
       # The suite includes the JSON Schema validation of every command's
       # output (invariant 8, tests/unit/test_json_schemas.py) and the

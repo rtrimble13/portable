@@ -54,8 +54,16 @@ Two rules specific to this repository:
     `mark_to_liquidation_refusal`, and a top-level `mark_to_liquidation`
     stating the method. `pert summary` is unchanged.
 
+## [0.18.1] - 2026-12-07
+
 ### Changed
 
+- **Coverage measures the CLIs the integration tests run as subprocesses**
+  (issue #40). `[tool.coverage.run]` sets `patch = ["subprocess"]`, so every
+  `pt`, `pert`, `bmk` and `po` command module reports what the tests run,
+  rather than 0%. The total moves from 74% to 92%. Only `pyproject.toml`'s
+  coverage table changes; nothing of it is in the wheel, and no command's
+  behaviour or output changes.
 - **`docs/gips-standard.md` binds what changes a number or prevents a false
   claim** (issue #64,
   [ADR 0064](docs/adr/0064-the-standard-binds-what-changes-a-number.md)). The
