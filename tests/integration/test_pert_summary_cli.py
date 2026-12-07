@@ -101,6 +101,10 @@ def test_port_gips_h08_after_tax_rows_are_pert_after_taxs_and_carry_their_discla
     """ADR 0053: the page's after-tax figures are `pert after-tax`'s, from the same walk."""
     page = _summary(run_pert, sample)
     own = run_pert("--port", sample, "--as-of", AS_OF, "after-tax").json()["data"]
+    # The page holds after-tax-1.0 rows: `pert after-tax`'s, less the
+    # mark-to-liquidation return it shows in addition (after-tax-1.2).
+    for row in (*own["summary"], *own["fiscal_years"]):
+        del row["mark_to_liquidation"], row["mark_to_liquidation_refusal"]
     since = next(row for row in own["summary"] if row["label"] == "Since inception")
     latest = own["fiscal_years"][-1]
     rows = page["after_tax"]["rows"]

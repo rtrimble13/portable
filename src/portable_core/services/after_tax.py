@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import decimal
 import enum
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -48,18 +48,21 @@ from portable_core.domain.models import (
     Transaction,
 )
 from portable_core.domain.periods import at_least_a_year
-from portable_core.domain.returns import Basis, BasisMeasure, TimeWeightedReturn
+from portable_core.domain.returns import Basis, BasisMeasure, SubPeriod, TimeWeightedReturn
 from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import (
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
+    E_AFTER_TAX_NOT_LIQUIDATED,
+    E_RETURN_UNDEFINED,
 )
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import risk
 from portable_core.services.holdings import holdings_on
+from portable_core.services.liquidation import EmbeddedTax, embedded_taxes
 from portable_core.services.periods import PeriodRow, PeriodTable, annualize, period_table
 from portable_core.services.replay import effective_ledger
-from portable_core.services.returns import RETURN_CONTEXT
+from portable_core.services.returns import RETURN_CONTEXT, link
 from portable_core.services.tax import TaxEngine
 
 __all__ = [
@@ -67,6 +70,8 @@ __all__ = [
     "AfterTaxReturn",
     "AfterTaxRow",
     "AfterTaxTable",
+    "LiquidationMonth",
+    "MarkToLiquidation",
     "TaxEvent",
     "TaxKind",
     "TaxProblem",
@@ -79,6 +84,11 @@ __all__ = [
     "declare_tax_character",
     "deduct",
     "dividend_character_on",
+    "liquidate",
+    "liquidation_dates",
+    "mark_to_liquidation",
+    "month_groups",
+    "month_parts",
     "ordinary_income_rate",
     "taxes",
 ]
@@ -637,6 +647,218 @@ def ordinary_income_rate(events: Iterable[TaxEvent]) -> Decimal | None:
             return sum((event.tax for event in ordinary), _ZERO) / income
 
 
+# ── mark-to-liquidation (ADR 0053 §3) ───────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class LiquidationMonth:
+    """One month end to the next, at liquidation value. ADR 0053 §3.
+
+    *gain* and *capital* are the net-of-fees Modified Dietz numerator and
+    day-weighted denominator over the month, before tax, composed exactly from
+    the walk's sub-periods (:func:`month_parts`); the embedded taxes are those
+    of :func:`portable_core.services.liquidation.embedded_taxes` at either end.
+    """
+
+    after: date
+    through: date
+    gain: Decimal
+    capital: Decimal
+    realized_taxes: Decimal
+    embedded_start: Decimal
+    embedded_end: Decimal
+    value: Decimal
+
+    @property
+    def days(self) -> int:
+        return (self.through - self.after).days
+
+
+@dataclass(frozen=True, slots=True)
+class MarkToLiquidation:
+    """The mark-to-liquidation return over a period: its months, linked."""
+
+    value: Decimal
+    months: tuple[LiquidationMonth, ...]
+
+
+def liquidate(
+    gain: Decimal,
+    capital: Decimal,
+    days: int,
+    realized_taxes: Decimal,
+    embedded_start: Decimal,
+    embedded_end: Decimal,
+) -> Decimal:
+    """A.1.a's Modified Dietz formula with liquidation values in place of market values.
+
+    ::
+
+        (LV_end - LV_start - sum(F) - Realized Taxes)
+        ---------------------------------------------- ,   LV = MV - embedded tax
+              LV_start + sum(w x F)
+
+    Cash flows count at face, so with *gain* ``= MV_end - MV_start - sum(F)``
+    and *capital* ``= days x (MV_start + sum(w x F))``, as :func:`dietz_parts`
+    states them, the return is::
+
+        (gain - realized - (embedded_end - embedded_start)) x days
+        ----------------------------------------------------------
+                  capital - days x embedded_start
+
+    The USIPC guidance's Example 1 is 30.7% by it (Appendix A, C.i).
+
+    Raises:
+        ValidationError: the capital at liquidation value is not positive.
+    """
+    with decimal.localcontext(RETURN_CONTEXT):
+        span = Decimal(days)
+        denominator = capital - span * embedded_start
+        if denominator <= 0:
+            raise ValidationError(
+                "the mark-to-liquidation return is undefined: the capital it is "
+                "measured on, at liquidation value, is not positive",
+                code=E_RETURN_UNDEFINED,
+                remedy="Measure a period that excludes it; the pre-liquidation return "
+                "is unaffected.",
+            )
+        return (gain - realized_taxes - (embedded_end - embedded_start)) * span / denominator
+
+
+def month_groups(result: TimeWeightedReturn) -> tuple[tuple[SubPeriod, ...], ...]:
+    """*result*'s sub-periods, grouped from one month end to the next.
+
+    A group ends at a sub-period ending on a month end, at the result's end,
+    or where the sub-periods do not join. A sub-period across a month end, a
+    stretch of unpriced days measured by Modified Dietz (ADR 0040), carries
+    its month on to the next month end it reaches: a liquidation value is
+    taken only on a valued day.
+    """
+    groups: list[tuple[SubPeriod, ...]] = []
+    current: list[SubPeriod] = []
+    for sub in result.subperiods:
+        if current and sub.after != current[-1].through:
+            groups.append(tuple(current))
+            current = []
+        current.append(sub)
+        if (sub.through + _DAY).day == 1:
+            groups.append(tuple(current))
+            current = []
+    if current:
+        groups.append(tuple(current))
+    return tuple(groups)
+
+
+def month_parts(subs: Sequence[SubPeriod], basis: Basis) -> tuple[Decimal, Decimal]:
+    """One Modified Dietz gain and capital over *subs*, composed exactly from theirs.
+
+    Each sub-period's flows, the fees *basis* undoes among them, sit at a
+    day-weight its own capital already states. Over the longer span each moves
+    by the days between the span's start and the sub-period's: the gains add,
+    and the capital is ``D x V_B`` plus, per sub-period,
+    ``(capital - d x V_b) + (D - offset - d) x (V_e - V_b - gain)``. Over one
+    sub-period it is that sub-period's own; over a month of days it is the
+    month's Modified Dietz, with no flow re-dated.
+    """
+    first = subs[0].after
+    span = Decimal((subs[-1].through - first).days)
+    with decimal.localcontext(RETURN_CONTEXT):
+        gain = _ZERO
+        capital = span * subs[0].beginning_value
+        for sub in subs:
+            measure = sub.measure_for(basis)
+            days = Decimal(sub.days)
+            offset = Decimal((sub.after - first).days)
+            flows = sub.ending_value - sub.beginning_value - measure.gain
+            gain += measure.gain
+            capital += (measure.capital - days * sub.beginning_value) + (
+                span - offset - days
+            ) * flows
+        return gain, capital
+
+
+def _not_liquidated(message: str, **context: object) -> ValidationError:
+    return ValidationError(
+        message,
+        code=E_AFTER_TAX_NOT_LIQUIDATED,
+        remedy="The pre-liquidation return, the one the standard requires, is unaffected.",
+        **context,
+    )
+
+
+def mark_to_liquidation(
+    result: TimeWeightedReturn,
+    found: Taxes,
+    embedded: Mapping[date, EmbeddedTax],
+    in_kind: Mapping[int, str],
+) -> MarkToLiquidation:
+    """*result*'s net-of-fees return at liquidation value, month by month, linked.
+
+    *embedded* holds the embedded tax at every month end :func:`month_groups`
+    gives; *in_kind* names each flow, by transaction id, that moved securities
+    into or out of a taxable account.
+
+    Raises:
+        PortableError: a tax problem covers the days (§4), an end's embedded
+            tax cannot be stated, the result is estimated, or securities moved
+            in kind: their embedded tax at the transfer is not stated.
+    """
+    if result.is_estimated:
+        raise _not_liquidated(
+            "a return estimated over unpriced days (ADR 0044) is not taken to "
+            "liquidation: the tax on a sale at a carried price is not a tax anyone owes"
+        )
+    refusal = found.refusal_between(result.start - _DAY, result.end)
+    if refusal is not None:
+        raise refusal
+    months: list[LiquidationMonth] = []
+    for subs in month_groups(result):
+        after, through = subs[0].after, subs[-1].through
+        moved = [f for sub in subs for f in sub.flows if f.txn_id in in_kind]
+        if moved:
+            raise _not_liquidated(
+                f"{in_kind[moved[0].txn_id]} on {moved[0].on.isoformat()} moved securities "
+                "in kind across a taxable account's boundary; their embedded tax at the "
+                "transfer is not stated, so the month's flows have no liquidation value",
+                txn_id=moved[0].txn_id,
+            )
+        ends = (embedded[after], embedded[through])
+        for end in ends:
+            if end.refusal is not None:
+                raise end.refusal
+        start_tax, end_tax = ends[0].tax, ends[1].tax
+        assert start_tax is not None and end_tax is not None
+        gain, capital = month_parts(subs, AFTER_TAX_BASIS)
+        with money_context():
+            realized = sum((e.tax for e in found.between(after, through)), _ZERO)
+        months.append(
+            LiquidationMonth(
+                after=after,
+                through=through,
+                gain=gain,
+                capital=capital,
+                realized_taxes=realized,
+                embedded_start=start_tax,
+                embedded_end=end_tax,
+                value=liquidate(
+                    gain, capital, (through - after).days, realized, start_tax, end_tax
+                ),
+            )
+        )
+    return MarkToLiquidation(link(m.value for m in months), tuple(months))
+
+
+def liquidation_dates(results: Iterable[TimeWeightedReturn]) -> set[date]:
+    """Every day a liquidation value is needed on for *results*."""
+    return {
+        on
+        for result in results
+        if not result.is_estimated
+        for subs in month_groups(result)
+        for on in (subs[0].after, subs[-1].through)
+    }
+
+
 # ── declaring a tax character ────────────────────────────────────────────────
 
 
@@ -804,6 +1026,10 @@ class AfterTaxRow:
     #: Over a year or more; None under it, or when the period has no return.
     annualized: Decimal | None
     refusal: PortableError | None
+    #: ADR 0053 §3, in addition: None when not asked for, or refused.
+    liquidation: MarkToLiquidation | None = None
+    liquidation_annualized: Decimal | None = None
+    liquidation_refusal: PortableError | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -859,6 +1085,8 @@ class AfterTaxTable:
     rates: tuple[tuple[Account, tuple[TaxRateSchedule, ...]], ...]
     #: What must be said about the benchmarks the year-end deviations used.
     benchmark_disclosures: tuple[str, ...] = ()
+    #: Whether each row was also taken to liquidation (ADR 0053 §3).
+    liquidation: bool = False
 
     @property
     def rows(self) -> tuple[AfterTaxRow, ...]:
@@ -873,12 +1101,16 @@ def after_tax_table(
     staleness_days: int,
     estimate: Decimal | None = None,
     periods: PeriodTable | None = None,
+    liquidation: bool = False,
 ) -> AfterTaxTable:
     """Every period `pert periods` measures, after tax, and each year's figures. ADR 0053.
 
     *periods* is that table when the caller has it already, as `pert summary`
     does, so the page's after-tax rows are taken from the same walk as its
     returns; it must be the table for *through*, *account* and *estimate*.
+
+    With *liquidation*, each row also carries its mark-to-liquidation return
+    (ADR 0053 §3), from one replay over every month end the rows need.
 
     Raises:
         PortableError: what `pert periods` raises when no period can be
@@ -894,8 +1126,17 @@ def after_tax_table(
     )
     accounts = [account] if account is not None else repos.accounts.all()
     found = taxes(repos, accounts=accounts, through=through)
-    summary = tuple(_row(row, found) for row in table.summary)
-    fiscal_years = tuple(_row(row, found) for row in table.fiscal_years)
+    marks: _Marks | None = None
+    if liquidation:
+        results = [r.result for r in (*table.summary, *table.fiscal_years) if r.result]
+        marks = _Marks(
+            embedded_taxes(
+                repos, accounts, liquidation_dates(results), staleness_days=staleness_days
+            ),
+            _in_kind(repos, results),
+        )
+    summary = tuple(_row(row, found, marks) for row in table.summary)
+    fiscal_years = tuple(_row(row, found, marks) for row in table.fiscal_years)
     taxable = [a for a in accounts if a.account_type is AccountType.TAXABLE]
     try:
         # Net-of-fees, the after-tax return's own basis (ADR 0053 §6), whatever
@@ -925,24 +1166,76 @@ def after_tax_table(
         benchmark_disclosures=(
             report.benchmark_disclosures if isinstance(report, risk.RiskReport) else ()
         ),
+        liquidation=liquidation,
     )
 
 
-def _row(row: PeriodRow, found: Taxes) -> AfterTaxRow:
+@dataclass(frozen=True, slots=True)
+class _Marks:
+    """What every row's mark-to-liquidation return is read from."""
+
+    embedded: Mapping[date, EmbeddedTax]
+    in_kind: Mapping[int, str]
+
+
+def _in_kind(repos: Repositories, results: Iterable[TimeWeightedReturn]) -> dict[int, str]:
+    """Each flow of *results* that moved securities into or out of a taxable account."""
+    moved: dict[int, str] = {}
+    seen: set[int] = set()
+    for result in results:
+        for sub in result.subperiods:
+            for flow in sub.flows:
+                if flow.txn_id in seen:
+                    continue
+                seen.add(flow.txn_id)
+                txn = repos.transactions.get(flow.txn_id)
+                if txn is None or txn.instrument_id is None:
+                    continue
+                touched = (repos.accounts.get(txn.account_id),) + (
+                    (repos.accounts.get(txn.counter_account_id),)
+                    if txn.counter_account_id is not None
+                    else ()
+                )
+                if any(a is not None and a.is_taxable for a in touched):
+                    moved[flow.txn_id] = (
+                        f"txn {txn.txn_id}, {txn.txn_type} of "
+                        f"{_symbol(repos, txn.instrument_id)}"
+                    )
+    return moved
+
+
+def _annualized(value: Decimal, result: TimeWeightedReturn) -> Decimal | None:
+    after = result.start - _DAY
+    if not at_least_a_year(after, result.end):
+        return None
+    try:
+        return annualize(value, after=after, through=result.end)
+    except PortableError:
+        return None
+
+
+def _row(row: PeriodRow, found: Taxes, marks: _Marks | None = None) -> AfterTaxRow:
     if row.result is None:
-        return AfterTaxRow(row, None, None, row.refusal)
+        return AfterTaxRow(row, None, None, row.refusal, liquidation_refusal=row.refusal)
     try:
         measured = after_tax(row.result, found)
     except PortableError as refusal:
-        return AfterTaxRow(row, None, None, refusal)
-    annualized: Decimal | None = None
-    after = row.result.start - _DAY
-    if at_least_a_year(after, row.result.end):
-        try:
-            annualized = annualize(measured.value, after=after, through=row.result.end)
-        except PortableError:
-            annualized = None
-    return AfterTaxRow(row, measured, annualized, None)
+        return AfterTaxRow(row, None, None, refusal, liquidation_refusal=refusal)
+    annualized = _annualized(measured.value, row.result)
+    if marks is None:
+        return AfterTaxRow(row, measured, annualized, None)
+    try:
+        marked = mark_to_liquidation(row.result, found, marks.embedded, marks.in_kind)
+    except PortableError as refusal:
+        return AfterTaxRow(row, measured, annualized, None, liquidation_refusal=refusal)
+    return AfterTaxRow(
+        row,
+        measured,
+        annualized,
+        None,
+        liquidation=marked,
+        liquidation_annualized=_annualized(marked.value, row.result),
+    )
 
 
 def _year(

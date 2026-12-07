@@ -269,8 +269,9 @@ Then:
     ordinary income, and the harvesting benefit. The summary carries it too.
     *Phase 3 done*: the after-tax three-year standard deviation at each
     fiscal year end (USIPC A.4.h). It sits beside the before-tax figure and
-    the benchmark's, over `pert risk`'s 36 months. *Still to come*:
-    mark-to-liquidation (phase 2).
+    the benchmark's, over `pert risk`'s 36 months. *Phase 2 done*:
+    mark-to-liquidation beside every pre-liquidation return, month end to
+    month end, from the tax every open lot would owe if sold that day.
 
 This order follows the project review of 2026-11-12: what drives a decision
 comes before what describes a result. Brinson-Fachler attribution and

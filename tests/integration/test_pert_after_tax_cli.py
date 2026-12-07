@@ -45,8 +45,8 @@ def sample(tmp_path: Path) -> str:
 
 def _after_tax(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", "2025-12-31", "after-tax", *args).json()
-    assert payload["$schema"] == "after-tax-1.1.json"
-    errors = sorted(_validator("after-tax-1.1.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "after-tax-1.2.json"
+    errors = sorted(_validator("after-tax-1.2.json").iter_errors(payload), key=str)
     assert not errors, [f"{list(e.absolute_path)}: {e.message}" for e in errors[:5]]
     assert payload["disclaimer"]
     data: dict[str, Any] = payload["data"]
@@ -73,6 +73,28 @@ def test_after_tax_returns_are_supplemental(run_pert: CliRunner, sample: str) ->
         "subject to the limitations of the specific calculation methodology applied" in note
         for note in data["notes"]
     )
+
+
+def test_mark_to_liquidation_is_shown_in_addition_and_labelled(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """ADR 0053 §3 and §8: beside the pre-liquidation return, never instead of it (B.3.a)."""
+    data = _after_tax(run_pert, sample)
+    assert data["method"] == "pre_liquidation"
+    assert data["mark_to_liquidation"]["valuation"] == "month_end"
+    for row in data["summary"] + data["fiscal_years"]:
+        if row["after_tax"] is None:
+            assert row["mark_to_liquidation"] is None
+            assert row["mark_to_liquidation_refusal"] == row["refusal"]
+            continue
+        marked = row["mark_to_liquidation"]["cumulative"]
+        assert marked["basis"] == "after_tax_mark_to_liquidation"
+        assert marked["is_supplemental"] is True
+        assert marked["period_start"] == row["after_tax"]["cumulative"]["period_start"]
+    assert any(note.startswith("After-tax, mark-to-liquidation") for note in data["notes"])
+    table = run_pert("--port", sample, "--as-of", "2025-12-31", "after-tax", fmt="table").stdout
+    assert "mark-to-liquidation" in table
+    assert table.index("pre-liquidation") < table.index("mark-to-liquidation")
 
 
 def test_after_tax_output_states_wash_sale_limitation(run_pert: CliRunner, sample: str) -> None:
@@ -173,6 +195,9 @@ def test_interest_of_undeclared_character_refuses_until_declared(
     assert since["refusal"]["code"] == "PT-E-AFTER-TAX-INTEREST-UNDECLARED"
     assert "pt instrument tax-character set" in since["refusal"]["remedy"]
     assert since["before_tax_cumulative"] is not None
+    # Mark-to-liquidation deducts the same realized taxes: refused with them.
+    assert since["mark_to_liquidation"] is None
+    assert since["mark_to_liquidation_refusal"]["code"] == since["refusal"]["code"]
 
     run_pt(
         "--port",

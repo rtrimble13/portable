@@ -34,12 +34,21 @@ from portable_pert import state
 from portable_pert.commands import periods as periods_command
 from portable_pert.commands.twr import ESTIMATE_HELP, estimate_limit
 
-__all__ = ["AFTER_TAX_LABEL", "after_tax_command", "after_tax_value", "general_notes"]
+__all__ = [
+    "AFTER_TAX_LABEL",
+    "LIQUIDATION_LABEL",
+    "after_tax_command",
+    "after_tax_value",
+    "general_notes",
+    "liquidation_value",
+]
 
 _DAY: Final = timedelta(days=1)
 AFTER_TAX_LABEL: Final = "After-tax, pre-liquidation"
 #: ReturnValue.basis for it: not one of the GIPS bases, so it cannot be read as one.
 AFTER_TAX_BASIS_NAME: Final = "after_tax_pre_liquidation"
+LIQUIDATION_LABEL: Final = "After-tax, mark-to-liquidation"
+LIQUIDATION_BASIS_NAME: Final = "after_tax_mark_to_liquidation"
 
 METHOD_NOTE: Final = (
     "After-tax, pre-liquidation: the net-of-fees time-weighted return with each "
@@ -72,6 +81,32 @@ LIMITS_NOTE: Final = (
 )
 
 
+LIQUIDATION_EMBEDDED: Final = (
+    "every open lot in a taxable account sold that day, through the sale path's own "
+    "arithmetic, at the account's rate in force for the holding period the lot would then "
+    "have, a loss credited in full (A.1.h)"
+)
+LIQUIDATION_FLOWS: Final = "cash at face; a month holding securities moved in kind is refused"
+LIQUIDATION_WASH: Final = "none applied to the hypothetical sale"
+LIQUIDATION_SHELTERED: Final = "liquidation value is market value: no tax is owed inside"
+LIQUIDATION_NOTE: Final = (
+    "After-tax, mark-to-liquidation, in addition to the pre-liquidation return (B.3.a): "
+    "A.1.a's Modified Dietz formula with liquidation values in place of market values, "
+    "taken from one month end to the next and linked. A liquidation value is the market "
+    "value less the tax on "
+    + LIQUIDATION_EMBEDDED
+    + "; wash sales: "
+    + LIQUIDATION_WASH
+    + "; flows: "
+    + LIQUIDATION_FLOWS
+    + "; a tax-deferred or tax-exempt account's "
+    + LIQUIDATION_SHELTERED
+    + ". Month ends are enough for a figure shown in addition, "
+    "and because it is measured monthly it differs from the daily pre-liquidation return "
+    "by method as well as by the tax not yet realized. It can exceed the pre-liquidation "
+    "return: the smaller liquidation value it is divided by can outweigh the larger tax."
+)
+
 DEVIATION_NOTE: Final = (
     "Three-year standard deviation (A.4.h): the sample deviation of 36 consecutive "
     "calendar-month returns, annualized by sqrt(12), over the months `pert risk` "
@@ -95,7 +130,7 @@ def after_tax_command(
         str | None, typer.Option("--estimate", metavar="MAX_SHARE", help=ESTIMATE_HELP)
     ] = None,
 ) -> None:
-    """The pre-liquidation after-tax return over every period, supplemental information.
+    """The after-tax return over every period, pre-liquidation and mark-to-liquidation.
 
     The USIPC After-Tax Performance Standards' method: the net-of-fees
     time-weighted return with each period's realized taxes deducted, each on
@@ -105,7 +140,11 @@ def after_tax_command(
     schedule, a dividend of unknown character, interest whose exemption is
     not declared -- is empty with its reason, never zero.
 
-    Beside it, at each fiscal year end: unrealized gains as a share of value,
+    In addition, the mark-to-liquidation return: the same formula with each
+    month end's value less the tax every open lot in a taxable account would
+    owe if sold that day.
+
+    Beside them, at each fiscal year end: unrealized gains as a share of value,
     the dollar-weighted tax rate on ordinary income, and, in a year of net
     realized losses, the benefit of harvesting them. Not tax advice.
     """
@@ -122,6 +161,7 @@ def after_tax_command(
             account=target,
             staleness_days=int(ctx.config.get("staleness_tolerance_days", 5)),
             estimate=limit,
+            liquidation=True,
         )
         return _render(table, portfolio=ctx.portfolio_name())
 
@@ -150,6 +190,35 @@ def after_tax_value(row: AfterTaxRow, *, annualized: bool) -> ReturnValue | None
         is_estimated=result.is_estimated,
         label=AFTER_TAX_LABEL,
     )
+
+
+def liquidation_value(row: AfterTaxRow, *, annualized: bool) -> ReturnValue | None:
+    """The row's mark-to-liquidation return, cumulative or annualized, labelled supplemental."""
+    if row.liquidation is None or row.row.result is None:
+        return None
+    value = row.liquidation_annualized if annualized else row.liquidation.value
+    if value is None:
+        return None
+    result = row.row.result
+    return ReturnValue(
+        value=value,
+        method="twr",
+        basis=LIQUIDATION_BASIS_NAME,
+        period_start=result.start - _DAY,
+        period_end=result.end,
+        is_annualized=annualized,
+        is_supplemental=True,
+        is_estimated=False,
+        label=LIQUIDATION_LABEL,
+    )
+
+
+def _shown_liquidation(row: AfterTaxRow) -> ReturnValue | None:
+    result = row.row.result
+    if result is None:
+        return None
+    longer = longer_than_a_year(result.start - _DAY, result.end)
+    return liquidation_value(row, annualized=longer and row.liquidation_annualized is not None)
 
 
 def _shown(row: AfterTaxRow) -> tuple[ReturnValue | None, ReturnValue | None]:
@@ -206,6 +275,8 @@ def _refusal(error: PortableError | None) -> dict[str, Any] | None:
 def general_notes(table: AfterTaxTable) -> list[str]:
     """What every reader of an after-tax figure needs, generated from the table."""
     notes = [SUPPLEMENTAL_NOTE, METHOD_NOTE, EVENTS_NOTE]
+    if table.liquidation:
+        notes.append(LIQUIDATION_NOTE)
     for account, schedules in table.rates:
         parts = [
             f"from {s.effective_from.isoformat()}: short-term {s.short_term_federal}, "
@@ -280,6 +351,11 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
         label = row.row.window.label
         if row.refusal is not None:
             label += mark(f"{row.row.window.label}: {row.refusal.message}.")
+        elif row.liquidation_refusal is not None:
+            label += mark(
+                f"{row.row.window.label}, mark-to-liquidation: "
+                f"{row.liquidation_refusal.message}."
+            )
         after, before = _shown(row)
         rows.append(
             {
@@ -287,6 +363,7 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
                 "from": result.start if result else row.row.window.first,
                 "to": result.end if result else row.row.window.through,
                 "after_tax": after,
+                "liquidation": _shown_liquidation(row),
                 "before_tax": before,
                 "taxes": row.found.realized_taxes if row.found else None,
                 "ending_value": row.row.ending_value,
@@ -342,6 +419,7 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
                 Column("from", "From", ColumnKind.DATE),
                 Column("to", "To", ColumnKind.DATE),
                 Column("after_tax", AFTER_TAX_LABEL, ColumnKind.RETURN),
+                Column("liquidation", LIQUIDATION_LABEL, ColumnKind.RETURN),
                 Column("before_tax", "Net-of-fees, before tax", ColumnKind.RETURN),
                 Column("taxes", "Realized taxes", ColumnKind.MONEY),
                 Column("ending_value", "Ending value", ColumnKind.MONEY),
@@ -365,16 +443,17 @@ def _render(table: AfterTaxTable, *, portfolio: str | None) -> CommandResult:
         as_of=table.periods.through,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="after-tax-1.1.json",
+        schema_ref="after-tax-1.2.json",
     )
 
 
 # ── JSON ─────────────────────────────────────────────────────────────────────
 
 
-def row_data(row: AfterTaxRow) -> dict[str, Any]:
+def row_data(row: AfterTaxRow, *, liquidation: bool = False) -> dict[str, Any]:
+    """One row as `after-tax-1.0` states it; with *liquidation*, as 1.2 does."""
     result = row.row.result
-    return {
+    found = {
         "label": row.row.window.label,
         "kind": str(row.row.window.kind),
         "requested": {
@@ -401,6 +480,17 @@ def row_data(row: AfterTaxRow) -> dict[str, Any]:
         "ending_value": row.row.ending_value,
         "refusal": _refusal(row.refusal),
     }
+    if liquidation:
+        found["mark_to_liquidation"] = (
+            {
+                "cumulative": liquidation_value(row, annualized=False),
+                "annualized": liquidation_value(row, annualized=True),
+            }
+            if row.liquidation is not None
+            else None
+        )
+        found["mark_to_liquidation_refusal"] = _refusal(row.liquidation_refusal)
+    return found
 
 
 def _data(table: AfterTaxTable) -> dict[str, Any]:
@@ -413,8 +503,10 @@ def _data(table: AfterTaxTable) -> dict[str, Any]:
         "before_tax_basis": str(AFTER_TAX_BASIS),
         "rate_combination": "federal + state + niit",
         "tax_kinds": [str(kind) for kind in TaxKind],
-        "summary": [row_data(row) for row in table.summary],
-        "fiscal_years": [row_data(row) for row in table.fiscal_years],
+        "summary": [row_data(row, liquidation=table.liquidation) for row in table.summary],
+        "fiscal_years": [
+            row_data(row, liquidation=table.liquidation) for row in table.fiscal_years
+        ],
         "years": [
             {
                 "label": y.label,
@@ -465,6 +557,15 @@ def _data(table: AfterTaxTable) -> dict[str, Any]:
             "benchmark": "the before-tax total-return index; no after-tax benchmark",
         },
         "benchmark_disclosures": list(table.benchmark_disclosures),
+        "mark_to_liquidation": {
+            "valuation": "month_end",
+            "formula": "modified_dietz_linked",
+            "embedded_tax": LIQUIDATION_EMBEDDED,
+            "flows": LIQUIDATION_FLOWS,
+            "wash_sales": LIQUIDATION_WASH,
+            "sheltered": LIQUIDATION_SHELTERED,
+            "basis": str(AFTER_TAX_BASIS),
+        },
         "notes": general_notes(table),
         "tax_disclaimer": TAX_DISCLAIMER,
         "wash_sales_not_detected": list(WASH_SALES_NOT_DETECTED),
