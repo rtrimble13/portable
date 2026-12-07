@@ -30,6 +30,9 @@ Two conformance profiles are used:
 
 - **CORE** — required before `pert` may emit any return number. Failing a CORE item is a bug of the "silently wrong number" class that `CLAUDE.md` names as the worst failure mode in this repo.
 - **EXT** — required only when the corresponding feature exists (composites, private markets, multi-currency). Until then, the feature must refuse rather than approximate (`CLAUDE.md` invariant 10).
+- **OUT** — out of scope ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md), §8). The requirement governs only what a report presents to a reader other than the owner, who is the only reader of every report. It is kept here with its reasoning and never renumbered. Nothing more is built for it; what was built stays, and so do its tests.
+
+A requirement is in force when it changes a number or prevents a false claim (ADR 0064). §8 lists every area's scope and why.
 
 ---
 
@@ -568,7 +571,9 @@ For a self-managed portfolio with no external manager, gross-of-fees and net-of-
 
 ---
 
-### 6.E — Composites and aggregation · EXT (deferred to v1.0)
+### 6.E — Composites and aggregation · OUT (was EXT; §8)
+
+> **Out of scope** ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)). Composites were closed as not planned in the 2026-11-12 review (issue 33): one portfolio, one reader. All ten requirements are kept as the record of what composites would bind.
 
 `portable` has no composites today, and asset owners are not required to have them. This subsection records what becomes binding **if** the v1.0 "Performance composites" backlog item is built, so the schema does not have to be redesigned then.
 
@@ -701,9 +706,11 @@ For a self-managed portfolio with no external manager, gross-of-fees and net-of-
 
 ### 6.H — Report contents
 
+> **Partly out of scope** ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)). `H02`, `H04`, `H06` and `H08` are in force: each changes a number or prevents a false claim. `H01`, `H03`, `H05` and `H07` are OUT: they set what a report presents to another reader. `H01`, `H03` and `H05` are built, and stay built and tested.
+
 What a GIPS Asset Owner Report must contain, and therefore what a `pert` tearsheet should contain in order to be *modelled on* one. Because `portable` makes no compliance claim, these are **`portable` design requirements**, not obligations — but a tearsheet that omits them is less informative than the standard it borrows from, which defeats the purpose.
 
-**`PORT-GIPS-H01` — Periods presented · CORE**
+**`PORT-GIPS-H01` — Periods presented · OUT (was CORE; §8)**
 
 **Source** — Asset Owners **24.A.1.a (A)**; contrast Firms **4.A.1.a (A)**.
 **What GIPS says** — asset owners: **at least one year** of compliant performance (or since inception if shorter), then **add one year each year until a minimum of ten years** is presented. Firms: at least **five** years initially, building to ten.
@@ -717,7 +724,7 @@ What a GIPS Asset Owner Report must contain, and therefore what a `pert` tearshe
 **What `portable` must do** — Stub years are computed from the actual inception date, not from 1 January, and are labelled as partial and **not annualised** (`PORT-GIPS-B07`).
 **Test** — `test_partial_first_year_labelled_and_unannualized`.
 
-**`PORT-GIPS-H03` — Assets alongside returns · CORE**
+**`PORT-GIPS-H03` — Assets alongside returns · OUT (was CORE; §8)**
 
 **Source** — Asset Owners **24.A.1.g, .h, .i (A)**; footnotes: (g) and (i) required for periods ending on/after 31 Dec 2020. Firms **4.A.1.f–h (A)**, fn 5 on total firm assets.
 **What GIPS says** — number of total funds or portfolios in the composite; total fund or composite assets; total asset owner assets — each **as of each annual period end**.
@@ -730,7 +737,7 @@ What a GIPS Asset Owner Report must contain, and therefore what a `pert` tearshe
 **What GIPS says** — clearly label or identify the **periods presented** and **the return basis**. Asset Owners 24.A.3 gives the three-way choice (gross-of-fees, net-of-external-costs-only, net-of-fees); the Firms analogue 4.A.3 is two-way (gross-of-fees or net-of-fees), since the middle basis exists only in the Asset Owner regime.
 **What `portable` must do** — In `--format json`, the return basis is a field on every return object, not a report-level footnote. In `table` and `markdown`, it appears in the column header. `CLAUDE.md` already says "Label every return with its method"; extend that to **method *and* basis *and* period**.
 
-**`PORT-GIPS-H05` — Level-5 valuation percentage · EXT**
+**`PORT-GIPS-H05` — Level-5 valuation percentage · OUT (was EXT; §8)**
 
 **Source** — Asset Owners **24.A.2 (A)**; Firms **4.A.2 (A)**.
 **What GIPS says** — present the percentage of total fund or composite assets valued using **subjective, unobservable inputs** (hierarchy level (e)) as of the most recent annual period end, **if such investments represent a material amount**.
@@ -743,7 +750,7 @@ What a GIPS Asset Owner Report must contain, and therefore what a `pert` tearshe
 **What `portable` must do** — If the portfolio goes fully to zero market value with no positions and no cash, and later restarts, `pert` must break the chain rather than link through the gap. Chain-linking across an empty period silently manufactures a return. The same rule applies to each account (ADR 0045 §4). A day on which the level held nothing and nothing moved, followed later by activity, is a break. A return that spans one is refused (`PT-E-RETURN-BREAK`). One lying entirely inside the empty days is refused (`PT-E-RETURN-NOTHING-HELD`), never shown as 0%. One that runs past the day the record ended stops there, carrying the requested end beside it.
 **Test** — `test_track_record_break_not_linked`, in `pert twr` and `pert periods`.
 
-**`PORT-GIPS-H07` — One currency · CORE**
+**`PORT-GIPS-H07` — One currency · OUT (was CORE; §8)**
 
 **Source** — Asset Owners **24.A.7 (A)**; Firms **4.A.12 (A)**.
 **What GIPS says** — all required and recommended information in a report must be presented in the **same currency**.
@@ -760,6 +767,8 @@ What a GIPS Asset Owner Report must contain, and therefore what a `pert` tearshe
 ---
 
 ### 6.I — Disclosure
+
+> **Out of scope except `I11` and `I16`** ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)). Report disclosures were closed as not planned in the 2026-11-12 review (issue 37), and no `DisclosureEngine` is built. `I11`, labelling theoretical performance, is in force: `po` rests on it and on `J04`. `I16`, the absent standard deviation, is in force as `F02`. The `I01` and `I17` fields that exist stay.
 
 The disclosure requirements are the largest block in GIPS (Firms 4.C.1–4.C.48; AO 24.C.1–24.C.37). Most concern firm identity, fee schedules, and prospective-client mechanics that have no analogue here. Those that translate:
 
@@ -791,7 +800,7 @@ The disclosure requirements are the largest block in GIPS (Firms 4.C.1–4.C.48;
 
 ---
 
-**`PORT-GIPS-J01` — Materiality is a policy, not a number GIPS supplies · CORE**
+**`PORT-GIPS-J01` — Materiality is a policy, not a number GIPS supplies · OUT (was CORE; §8)**
 
 **Source** — Firms **1.A.20, 1.A.21 (A)** (as amended by errata **E1**); Asset Owners **21.A.16 (A)**. Glossary, **MATERIAL ERROR**: "An error in a GIPS composite report, GIPS pooled fund report, or GIPS asset owner report that must be corrected and disclosed in a corrected report."
 **What GIPS says** — the definition is deliberately circular. **There is no numeric materiality threshold anywhere in the provisions.** The firm or asset owner must define materiality itself, in its policies (1.A.5.a / 21.A.6). GIPS then prescribes only the *distribution* obligation on correction.
@@ -801,7 +810,7 @@ The disclosure requirements are the largest block in GIPS (Firms 4.C.1–4.C.48;
 
 ---
 
-**`PORT-GIPS-J02` — Correction is additive, never destructive · CORE**
+**`PORT-GIPS-J02` — Correction is additive, never destructive · OUT (was CORE; §8)**
 
 **Source** — Firms **1.A.20 (A)**; Asset Owners **21.A.16 (A)**; disclosure at 24.C.31 / 4.C.38.
 **What GIPS says** — the corrected report must be provided to the current verifier, to current clients / the oversight body, and to former verifiers and current prospects who received the erroneous version. There is **no obligation** to former clients, former investors, or former prospects (this narrowing is precisely what errata **E1** clarified). The correction must be **disclosed** in the corrected report for a minimum of one year.
@@ -906,28 +915,28 @@ Entirely outside GIPS. The domain traps listed in `CLAUDE.md` — holding-period
 
 ## 8. Conformance summary
 
-What `pert` v0.2 must satisfy before it emits a return:
+What is in force, and why ([ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)). The owner is the only reader of every report, so a requirement is in force when it **changes a number or prevents a false claim**, and out of scope (**OUT**, §0) when it governs only what a report presents to someone else. Nothing is deleted, and no test or lint rule is removed for any requirement, in force or not.
 
-| Area | CORE items | Status |
+| Area | Scope | Why |
 |---|---|---|
-| Valuation | A01–A09 | A01, A04, A05, A09 largely satisfied by v0.1; **A02 (valuation level), A06 (dividend accrual into snapshots), A07 (`cash_treatment`) need work** |
-| TWR | B01–B07 | **All new in v0.2. B02 (flow classification) is the highest-risk item in the whole document.** |
-| MWR | C01–C05 | All new in v0.2 |
-| Fees | D01–D05 | **D01 requires a schema change before `pert` starts** |
-| Risk | F01–F05 | All new in v0.2 |
-| Benchmarks | G01–G05 | All new in v0.2; **G01 (price-only refusal) should land with the benchmark schema** |
-| Reporting | H01–H08 | All new in v0.2 |
-| Disclosure | I01–I17 | `DisclosureEngine`, new in v0.2 |
-| Integrity | J01–J06 | **J05 (compliance-language lint) should land now, in v0.1** |
-| Composites | E01–E10 | EXT — v1.0 |
+| A — Valuation, A01–A09 | **In force** | How a holding is valued is the number. |
+| B — TWR, B01–B07 | **In force** | Flow classification (`B02`) and linking decide every return. |
+| C — MWR, C01–C05 | **In force** | The money-weighted rate, its uniqueness, and that it is never shown alone. |
+| D — Fees and bases, D01–D05 | **In force** | Which fee reduces which basis changes the return. |
+| E — Composites, E01–E10 | **OUT** | One portfolio and no composites; closed as not planned (issue 33). |
+| F — Risk, F01–F05 | **In force** | 36 monthly returns, and an absence disclosed, never shown as zero. |
+| G — Benchmarks, G01–G05 | **In force** | A price-only benchmark flatters every active return. |
+| H — Report contents | **`H02`, `H04`, `H06`, `H08` in force** | No annualized stub year (`H02`), every return labelled (`H04`), no link across an empty period (`H06`), supplemental results labelled (`H08`). |
+| | **`H01`, `H03`, `H05`, `H07` OUT** | What a report shows another reader: the periods, the assets, the level-5 share, one currency. `H01`, `H03` and `H05` are built and stay. |
+| I — Disclosure | **`I11` in force; `I16` in force as `F02`** | Theoretical performance labelled and never linked: `po` rests on it. |
+| | **The other fifteen OUT** | Disclosures to another reader; closed as not planned (issue 37). No `DisclosureEngine` is built. |
+| J — Integrity | **`J03`–`J06` in force** | The record behind every figure (`J03`), no theoretical link (`J04`), no compliance claim (`J05`), determinism (`J06`). |
+| | **`J01`, `J02` OUT** | Materiality and reissue protect the recipients of a corrected report. `report_issue` and the `materiality_*` settings stay in the schema, unused. |
+| §9.3 disclaimer | **In force** | It prevents the false claim. |
 
-**Three things to do before `pert` work begins**, in priority order:
+**Return bases.** All three are kept (the owner, ADR 0064). For a self-managed portfolio, net-of-external-costs-only equals gross-of-fees; `pert` already shows the two once, labelled, when they coincide (`gross_equals_net_of_external_costs_only`, as `D01` asks), so the third basis costs no column. Dropping it would break every `pert` schema that lists bases, and would have to be undone the day an external manager's fee is recorded.
 
-1. **`PORT-GIPS-J05`** — the compliance-language lint, plus correcting "GIPS-consistent" in `CLAUDE.md` and the `pert` backlog issues. Cheapest item here, and the one that prevents a claim shipping.
-2. **`PORT-GIPS-D01`** — the `fee_class` schema change and migration. Retrofitting a fee taxonomy after returns exist means restating every published number.
-3. **`PORT-GIPS-B02`** — audit `pt cash-flows --external-only` against the classification matrix and move the classification into a single service function. Everything in §6.B and §6.C consumes it; if it is wrong, every return is wrong in a way that looks entirely plausible.
-
-Each warrants an ADR. `PORT-GIPS-E07` (composite aggregation method) and `PORT-GIPS-B06` (Modified Dietz as the documented fallback) will each need one when their features land.
+**The three items that once had to land before `pert` began** — `J05`, the compliance-language lint; `D01`, the `fee_class` schema change; `B02`, one classification function for external flows — all landed in v0.1 and v0.2.
 
 ---
 

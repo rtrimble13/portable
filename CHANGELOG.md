@@ -54,6 +54,20 @@ Two rules specific to this repository:
     `mark_to_liquidation_refusal`, and a top-level `mark_to_liquidation`
     stating the method. `pert summary` is unchanged.
 
+### Changed
+
+- **`docs/gips-standard.md` binds what changes a number or prevents a false
+  claim** (issue #64,
+  [ADR 0064](docs/adr/0064-the-standard-binds-what-changes-a-number.md)). The
+  owner is the only reader of every report, so the requirements that govern
+  only what a report presents to someone else are out of scope, under a new
+  profile, OUT: composites (§6.E), `H01`, `H03`, `H05`, `H07`, the disclosures
+  of §6.I except `I11` and `I16`, and `J01` and `J02`, materiality and report
+  reissue. `H02`, `H04`, `H06`, `H08` and `I11` stay in force: each changes a
+  number or prevents a false claim. Nothing is deleted or renumbered, no test or
+  lint rule is removed, and all three return bases are kept. §8 gives each
+  area's scope and why. Documentation only; nothing that ships changes.
+
 ## [0.18.0] - 2026-12-07
 
 ### Added
