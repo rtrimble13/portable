@@ -107,12 +107,13 @@ make check        # everything CI runs
   in-place build.
 - **Golden files** — so formatting regressions show up in a diff.
 
-**A note on the coverage number.** `portable_pt/commands/*` reports 0%. Those
-modules are *not* untested — `tests/integration` exercises them through the real
-CLI, as a subprocess, so that argument parsing and exit codes are covered too,
-and `coverage` does not follow into a subprocess by default. Do not "fix" the
-number by deleting the integration tests or by omitting the modules from the
-report; see issue #40.
+**The coverage number includes the CLIs.** `tests/integration` runs every CLI
+as a subprocess, so that argument parsing and exit codes are covered too.
+`coverage` measures those subprocesses because `[tool.coverage.run]` sets
+`patch = ["subprocess"]`: the coverage package's own `.pth` file, installed with
+it into the dev venv, starts measurement in each child and the data is combined
+with the workers'. Nothing of it is in the wheel. Do not convert the
+integration tests to in-process calls to raise the number.
 
 **Before declaring any task done:** `make check` is green, and any new invariant
 has a test that fails without your change.
