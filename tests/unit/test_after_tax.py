@@ -4,11 +4,13 @@ USIPC After-Tax Performance Standards, Appendix A, C.i, Example 1: a month of
 30 days, a starting value of 10.00, distributions of 1.75 long-term gains and
 0.75 short-term gains and income paid out on day 10, an ending value of 10.50,
 at 20.0% long-term and 39.6% ordinary rates. The standard gives a before-tax
-return of 36.0% and a pre-liquidation after-tax return of 28.2%.
+return of 36.0%, a pre-liquidation after-tax return of 28.2% and a
+mark-to-liquidation return of 30.7%, the starting basis 5.00 throughout.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal as D
 from decimal import localcontext
@@ -17,7 +19,7 @@ import pytest
 
 from portable_core.domain.enums import TransactionType
 from portable_core.domain.models import Account, Instrument, TaxRateSchedule, Transaction
-from portable_core.domain.returns import Basis, BasisMeasure
+from portable_core.domain.returns import Basis, BasisMeasure, ReturnMethod, SubPeriod, TimedFlow
 from portable_core.errors import ValidationError
 from portable_core.persistence.repositories import Repositories
 from portable_core.services.after_tax import (
@@ -27,6 +29,9 @@ from portable_core.services.after_tax import (
     declare_dividend_character,
     declare_tax_character,
     deduct,
+    liquidate,
+    month_groups,
+    month_parts,
     ordinary_income_rate,
     taxes,
 )
@@ -64,6 +69,118 @@ def test_usipc_example_1_pre_liquidation_is_3_less_0_647_over_8_333() -> None:
     assert round(after, 3) == D("0.282")
     with localcontext(RETURN_CONTEXT):
         assert after == (D("3.00") - taxes) * 30 / 250
+
+
+def test_usipc_example_1_mark_to_liquidation_is_3_less_0_647_less_0_1_over_9_less_1_667() -> (
+    None
+):
+    """ADR 0053 §3: liquidation values 10 - 0.2 x (10 - 5) = 9.0 and 10.5 - 0.2 x 5.5 = 9.4.
+
+    (1.75 + 0.75 + 0.4 - 0.647) / (9 - 1.667) = 30.7%: above the pre-liquidation
+    28.2%, so issue 10's "post-liquidation <= pre-liquidation" is false for it.
+    """
+    measure, days = _example()
+    with localcontext(RETURN_CONTEXT):
+        start, end = D("0.2") * (D("10.00") - 5), D("0.2") * (D("10.50") - 5)
+    assert (start, end) == (D("1.0"), D("1.1"))
+    marked = liquidate(measure.gain, measure.capital, days, D("0.647"), start, end)
+    assert round(marked, 3) == D("0.307")
+    assert marked > deduct(measure, days, D("0.647"))
+    with localcontext(RETURN_CONTEXT):
+        assert marked == (D("3.00") - D("0.647") - D("0.1")) * 30 / (250 - 30 * D("1.0"))
+
+
+def test_mark_to_liquidation_with_no_embedded_tax_is_the_pre_liquidation_formula() -> None:
+    measure, days = _example()
+    assert liquidate(measure.gain, measure.capital, days, D("0.647"), D(0), D(0)) == deduct(
+        measure, days, D("0.647")
+    )
+
+
+def test_mark_to_liquidation_over_capital_that_is_not_positive_is_refused() -> None:
+    measure, days = _example()
+    with pytest.raises(ValidationError) as refused:
+        liquidate(measure.gain, measure.capital, days, D(0), D("8.40"), D("8.40"))
+    assert refused.value.code == "PT-E-RETURN-UNDEFINED"
+
+
+# ── a month composed from the walk's sub-periods (ADR 0053 §3) ──────────────
+
+
+def _sub(
+    after: date,
+    through: date,
+    begin: str,
+    end: str,
+    flows: list[tuple[date, str]],
+    undone: Sequence[tuple[date, str]] = (),
+) -> SubPeriod:
+    """A sub-period as the walk builds it: *undone* fees are outflows in the measure only."""
+    timed = [(on, D(a)) for on, a in flows] + [(on, -D(a)) for on, a in undone]
+    gain, capital = dietz_parts(D(begin), D(end), timed, after=after, through=through)
+    return SubPeriod(
+        after=after,
+        through=through,
+        method=ReturnMethod.DAILY
+        if (through - after).days == 1
+        else ReturnMethod.MODIFIED_DIETZ,
+        beginning_value=D(begin),
+        ending_value=D(end),
+        flows=tuple(TimedFlow(i, on, D(a), False) for i, (on, a) in enumerate(flows, 1)),
+        returns=(),
+        measures=(BasisMeasure(Basis.NET_OF_FEES, gain, capital),),
+    )
+
+
+def test_a_months_parts_are_its_modified_dietz_with_no_flow_redated() -> None:
+    """Days, a gap of unpriced days and an undone fee compose to the month's own Dietz."""
+    d = date
+    subs = [
+        _sub(d(2025, 5, 31), d(2025, 6, 1), "1000.00", "1010.00", []),
+        _sub(d(2025, 6, 1), d(2025, 6, 2), "1010.00", "1515.00", [(d(2025, 6, 2), "500.00")]),
+        # Unpriced days: Modified Dietz across them, an outflow inside.
+        _sub(d(2025, 6, 2), d(2025, 6, 20), "1515.00", "1300.00", [(d(2025, 6, 9), "-250.00")]),
+        _sub(
+            d(2025, 6, 20), d(2025, 6, 30), "1300.00", "1320.00", [], [(d(2025, 6, 25), "4.00")]
+        ),
+    ]
+    flows = [
+        (d(2025, 6, 2), D("500.00")),
+        (d(2025, 6, 9), D("-250.00")),
+        (d(2025, 6, 25), D("-4.00")),
+    ]
+    expected = dietz_parts(
+        D("1000.00"), D("1320.00"), flows, after=d(2025, 5, 31), through=d(2025, 6, 30)
+    )
+    assert month_parts(subs, Basis.NET_OF_FEES) == expected
+    assert month_parts(subs[1:2], Basis.NET_OF_FEES) == (
+        subs[1].measures[0].gain,
+        subs[1].measures[0].capital,
+    )
+
+
+def test_months_end_at_month_ends_and_a_gap_carries_its_month_on() -> None:
+    d = date
+    subs = [
+        _sub(d(2025, 5, 30), d(2025, 5, 31), "1.00", "1.00", []),
+        _sub(d(2025, 5, 31), d(2025, 6, 30), "1.00", "1.00", []),
+        # Unpriced from July 30 to August 4: July's month runs on to August 4.
+        _sub(d(2025, 6, 30), d(2025, 7, 30), "1.00", "1.00", []),
+        _sub(d(2025, 7, 30), d(2025, 8, 4), "1.00", "1.00", []),
+        _sub(d(2025, 8, 4), d(2025, 8, 31), "1.00", "1.00", []),
+        _sub(d(2025, 8, 31), d(2025, 9, 10), "1.00", "1.00", []),
+    ]
+
+    class Result:
+        subperiods = subs
+
+    groups = month_groups(Result())  # type: ignore[arg-type]
+    assert [(g[0].after, g[-1].through) for g in groups] == [
+        (d(2025, 5, 30), d(2025, 5, 31)),
+        (d(2025, 5, 31), d(2025, 6, 30)),
+        (d(2025, 6, 30), d(2025, 8, 31)),
+        (d(2025, 8, 31), d(2025, 9, 10)),
+    ]
 
 
 def test_a_realized_loss_is_credited_in_full_raising_the_after_tax_return() -> None:

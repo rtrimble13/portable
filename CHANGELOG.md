@@ -18,7 +18,7 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
-## [0.19.0] - 2026-12-07
+## [0.20.0] - 2026-12-07
 
 ### Added
 
@@ -49,8 +49,52 @@ Two rules specific to this repository:
   - **`po` never writes the ledger:** the `.port` is byte-identical after a
     proposal, refused or not.
 
+## [0.19.0] - 2026-12-07
+
+### Added
+
+- **Mark-to-liquidation in `pert after-tax`** (issue #10, phase 2,
+  [ADR 0053](docs/adr/0053-after-tax-performance.md) §3 and its phase 2
+  as-built section). Issue #10 is complete.
+  - **What it is.** Every period now shows the mark-to-liquidation return
+    beside the pre-liquidation return, in addition (USIPC B.3.a), never
+    instead of it. It answers "what if I sold everything?". It replaces the
+    post-liquidation return issue 10 first asked for: the standard's
+    guidance says that cannot be linked across periods.
+  - **Liquidation value.** Each month end's market value, less the tax every
+    open lot in a taxable account would owe if sold that day. The lots are
+    sold through the sale path's own arithmetic and nothing is stored: the
+    account's relief method, the rate in force for each lot's holding period,
+    a short lot short-term, a loss credited in full. That is
+    `pt lot candidates`' estimate, without its wash-sale check, since the
+    sale never happens. A sheltered account's liquidation value is its
+    market value.
+  - **The return.** The guidance's Modified Dietz formula with liquidation
+    values in place of market values. Cash flows count at face. It runs
+    from one month end to the next, composed exactly from the daily walk,
+    and the months are linked. The guidance's Example 1, 30.7% against a
+    pre-liquidation 28.2%, is a unit test. So is its identity: with no
+    flows, the gain is the pre-liquidation gain less the change in embedded
+    tax.
+  - **Refused, never guessed:** a month in which securities moved in kind
+    across a taxable account; an instrument with no market price; a lot
+    with no basis; a return estimated over unpriced days. Each refusal is
+    `PT-E-AFTER-TAX-NOT-LIQUIDATED`. A missing or stale price and a missing
+    rate schedule refuse under their own codes.
+  - **`after-tax-1.2`**, additive: each row's `mark_to_liquidation` or
+    `mark_to_liquidation_refusal`, and a top-level `mark_to_liquidation`
+    stating the method. `pert summary` is unchanged.
+
+## [0.18.1] - 2026-12-07
+
 ### Changed
 
+- **Coverage measures the CLIs the integration tests run as subprocesses**
+  (issue #40). `[tool.coverage.run]` sets `patch = ["subprocess"]`, so every
+  `pt`, `pert`, `bmk` and `po` command module reports what the tests run,
+  rather than 0%. The total moves from 74% to 92%. Only `pyproject.toml`'s
+  coverage table changes; nothing of it is in the wheel, and no command's
+  behaviour or output changes.
 - **`docs/gips-standard.md` binds what changes a number or prevents a false
   claim** (issue #64,
   [ADR 0064](docs/adr/0064-the-standard-binds-what-changes-a-number.md)). The
