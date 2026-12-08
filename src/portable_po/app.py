@@ -1,9 +1,11 @@
 """The `po` Typer application. ADR 0061.
 
 `po` is thin: each command parses its arguments, calls one service in
-`portable_core`, and lays the result out. What it reports is theoretical, an
-allocation estimated ex ante, labelled so in every format, and never linked to
-a track record (``PORT-GIPS-J04``, ``PORT-GIPS-I11``).
+`portable_core`, and lays the result out. A target or a frontier is
+theoretical, an allocation estimated ex ante, labelled so in every format, and
+never linked to a track record (``PORT-GIPS-J04``, ``PORT-GIPS-I11``). A
+proposal is trades, replayed on the ledger and rolled back: `po` never writes
+the ledger (issue #15).
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_po import state
-from portable_po.commands import frontier, optimize
+from portable_po.commands import frontier, optimize, propose
 
 app = typer.Typer(
     name="po",
@@ -27,8 +29,10 @@ app = typer.Typer(
         "constraints file, with every estimate, constraint and solver diagnostic "
         "beside the target, written back to a custom .bmk as a dated reconstitution "
         "with --write-to, and `po frontier`, the constrained efficient frontier with "
-        "the book placed beside it. Everything it reports is theoretical: shown beside "
-        "a track record, never linked onto it (PORT-GIPS-J04).\n\n"
+        "the book placed beside it, both theoretical: shown beside a track record, "
+        "never linked onto it (PORT-GIPS-J04). And `po propose`, the trades that move "
+        "each account of a .port to a custom .bmk's weights, replayed through pt's "
+        "engines and rolled back: po never writes the ledger.\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
     ),
@@ -100,3 +104,4 @@ def main(
 
 app.command("optimize")(optimize.optimize_command)
 app.command("frontier")(frontier.frontier_command)
+app.command("propose")(propose.propose_command)

@@ -329,7 +329,13 @@ checklist, not a dependency.
    mean-variance (#90).
 3. **`.port` and tax**:
    - trades from weights, the `Decimal` replay check and the proposal file
-     (#15);
+     (#15). *Done*: `po propose --target MODEL.bmk` moves each account to a
+     custom `.bmk`'s membership on its own, in whole shares where the
+     account holds whole shares, its sales designating lots by lineage under
+     a named rule. The trades are replayed through `pt`'s engines and rolled
+     back; the cash, weights, realized gains, tax and wash sales reported are
+     the replay's, and a replay that differs from the proposal's own estimate
+     by a cent or a basis point is refused. `po` never writes the ledger;
    - the lot-level tax objective, loss harvesting and wash-sale exclusion
      (#16). **This is the differentiator.**
 4. **Many accounts**: asset location, rebalancing to a policy or a `.bmk`,

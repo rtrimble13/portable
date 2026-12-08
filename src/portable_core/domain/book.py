@@ -104,7 +104,8 @@ class Book:
         """Refuse *need* when the book's file cannot answer it. ADR 0061 §2.
 
         A `.bmk` holds weights alone: no accounts, no lots, no basis, no tax
-        status, no quantities. A `.port` holds all of them, read by #15.
+        status, no quantities. A `.port` holds all of them, and `po propose`
+        reads them from its ledger (issue #15).
         """
         if self.source is BookSource.INDEX:
             raise ValidationError(
@@ -118,7 +119,3 @@ class Book:
                 need=str(need),
                 book=self.name,
             )
-        raise NotImplementedError(
-            f"a .port's {need} is read in phase 3: "
-            "https://github.com/rtrimble13/portable/issues/15"
-        )

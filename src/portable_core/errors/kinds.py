@@ -300,6 +300,8 @@ E_OPT_INFEASIBLE: Final = "PT-E-OPT-INFEASIBLE"
 E_OPT_UNBOUNDED: Final = "PT-E-OPT-UNBOUNDED"
 E_OPT_UNCONVERGED: Final = "PT-E-OPT-UNCONVERGED"
 E_OPT_CONSTRAINT_VIOLATED: Final = "PT-E-OPT-CONSTRAINT-VIOLATED"
+#: ADR 0061 §6, issue #15: a proposal whose replay and own estimate disagree.
+E_PROPOSAL_DISAGREES: Final = "PT-E-PROPOSAL-DISAGREES"
 
 #: Every code above, for `pt introspect` and for the uniqueness test.
 ERROR_CODES: Final[tuple[str, ...]] = (
@@ -368,6 +370,7 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_OPT_UNBOUNDED,
     E_OPT_UNCONVERGED,
     E_OPT_CONSTRAINT_VIOLATED,
+    E_PROPOSAL_DISAGREES,
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
     E_AFTER_TAX_NOT_LIQUIDATED,
