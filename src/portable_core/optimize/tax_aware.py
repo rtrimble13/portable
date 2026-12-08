@@ -57,7 +57,6 @@ import numpy as np
 from cvxpy.atoms.affine.hstack import hstack
 from cvxpy.atoms.affine.sum import sum as total_of
 
-from portable_core.domain.book import CASH
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT, E_OPT_UNCONVERGED
 from portable_core.optimize.convert import Array, _float
@@ -78,6 +77,10 @@ __all__ = [
 #: cent of tax or distance on any trade the model can propose, large enough to
 #: separate trades that cost the same.
 TIE_BREAK: Final = Decimal("0.000001")
+#: The key for cash in :attr:`AccountTerms.targets`: the book's own label for
+#: it, ``portable_core.domain.book.CASH``, which this layer may not import
+#: (docs/architecture.md §1). A unit test holds the two equal.
+CASH: Final = "cash"
 _NOTHING: Final[Any] = cp.Constant(0.0)  # no-float: allow -- an empty sum in the solve
 
 #: A fractional account's quantities, as the ledger holds them.

@@ -236,3 +236,10 @@ def test_a_fractional_account_trades_to_a_millionth() -> None:
 def test_nothing_to_trade_is_refused() -> None:
     with pytest.raises(PortableError, match="holds anything to sell or may buy anything"):
         solve_tax_model(model([account("B", targets={CASH: "0"}, buyable={})], [], scale="1"))
+
+
+def test_the_model_marks_cash_as_the_book_does() -> None:
+    # optimize/ may not import the domain, so it spells the key itself.
+    from portable_core.domain.book import CASH as BOOK_CASH
+
+    assert CASH == BOOK_CASH
