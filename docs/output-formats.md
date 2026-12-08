@@ -394,7 +394,7 @@ frontier for the book's assets, with the book beside it.
   and `disclaimer` is null. The covariance, expected returns, constraints
   (once, without rows), conditioning and hashes have `po optimize`'s shapes.
 
-`po propose` (`po-propose-1.0`, ADR 0061, issue #15) is the trades that move
+`po propose` (`po-propose-1.1`, ADR 0061, issues #15 and #16) is the trades that move
 each account of a `.port` to a target, a custom `.bmk`'s membership on
 `--as-of`.
 
@@ -424,6 +424,34 @@ each account of a `.port` to a target, a custom `.bmk`'s membership on
   disclaimer, also `tax_disclaimer`, beside `wash_sales_not_detected`.
   `commissions_modelled` is fixed `false`, and `is_proposal` fixed `true`:
   nothing is written, and the `.port` is byte-identical afterwards.
+- **`distance_before` and `distance_after`** are each account's dollars off
+  its target before and after the trades: half the sum of the absolute
+  differences between each asset's value, and cash's, and its target.
+  `replayed_tax` is the tax the replay recorded, and `estimated_tax` the tax
+  the sale path estimates from the same lots.
+- **`--tax-aware`** (issue #16) chooses the trades and lots by a solve that
+  weighs `--tax-per-dollar-moved` (λ, required) against each lot's tax.
+  `lot_choice` is then `solve` rather than `rule`, every sale's
+  `relief_method` is `spec`, and `parameters.tax_aware` records λ,
+  `long_term_window` and `cost_bps`. Each account adds `model_tax`, the
+  solve's own figure, and `lots_sold`. `tax_model` gives the solve's status
+  and diagnostics, the instruments whose losses were `harvested` and those
+  `deferred` so that something substantially identical could be bought, and
+  `excluded_lots` and `excluded_buys`, each with its `reason`:
+  `near_long_term`, `washed_by_ledger` or `would_wash_ledger_loss`.
+  `check.tax` states that replayed tax agreed with the estimate to the
+  cent, and the model's within a cent per lot sold. Without `--tax-aware`
+  these are null.
+
+A worked example (`tests/integration/test_po_propose_tax.py`). An account
+holds one lot, 100 shares bought at 80 six months ago and worth 100 now, and
+the target is all of another stock. `distance_before` is 10000.00. The gain
+is $2,000, short-term, at 37%. Pro rata sells the lot and buys the target:
+`distance_after` 0.00, `replayed_tax` 740.00. With `--tax-aware
+--tax-per-dollar-moved 0.05`, that sale would cost 7.4¢ of tax per dollar it
+moves, against the 5¢ a dollar is worth, so nothing is traded and
+`distance_after` stays 10000.00. Bought a year and a half ago, the same lot
+is long-term, 3¢ a dollar at 15%, and is sold.
 
 ### Errors are JSON too
 

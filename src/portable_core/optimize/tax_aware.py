@@ -1,0 +1,444 @@
+"""The tax-aware trade model: lot-level tax, loss harvesting, wash-sale exclusion. Issue #16.
+
+ADR 0061 §5, as the owner settled it for #16: the objective is the distance
+to a target, priced in tax, not mean-variance. Risk and expected return enter
+through the target, which `po optimize` chose; what this model decides is how
+to reach it from a real book, lot by lot, and how far to go.
+
+**The variables.** The units sold from each open lot, and the units bought of
+each target asset in each account. Where an account holds whole shares both
+are integers. One binary per instrument whose loss could be harvested decides
+whether its losses are harvested, or the instruments a loss sale of it would
+wash are bought; never both.
+
+**The objective**, every term in dollars and the whole divided by the
+portfolio's value (§5's "over the value of the portfolio")::
+
+    λ * (dollars off target) + Σ tax + (cost + tie-break) * (dollars traded)
+
+* *Dollars off target*, in each account: half the sum, over its assets and
+  its cash, of how far each one's value after the trades is from its target
+  value. Moving a dollar from an overweight asset to an underweight one
+  brings it down by one.
+* *λ* is the tax worth paying to move one dollar to the target: a lot is sold
+  only where its tax per dollar sold is less (the owner; no default).
+* *Tax* is linear in the sales: each lot's units sold times its tax per unit,
+  which is its gain per unit times the rate in force for its holding period
+  on the proposal's date. A sheltered account's rate is zero. A loss is a
+  negative tax, so harvesting is part of the objective, not a feature beside
+  it.
+* *Cost* is a stated penalty per dollar traded, in the solve only. The
+  tie-break, :data:`TIE_BREAK`, is a millionth of a dollar per dollar traded,
+  so that among trades that cost the same, fewer are proposed: without it a
+  sheltered account could sell and rebuy at no cost at all.
+
+**Constraints.** Sales never exceed a lot; buys never take an account's cash
+below its floor; and a loss sale of an instrument excludes a buy of anything
+declared substantially identical to it, in any account. What is excluded
+outright -- a lot near the long-term threshold, a loss the ledger's last 30
+days would wash, a buy that would wash a loss the ledger already realized --
+is decided in `Decimal` before the solve, and given here as a bound of zero.
+
+Every constraint is named and re-evaluated on the returned point
+(:func:`.program.check_feasibility`). The solve is HiGHS, on one thread, with
+no time limit (§7). The quantities come back as `Decimal`, whole where the
+account holds whole shares; every figure the proposal reports is the replay's.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
+from typing import Any, Final
+
+import cvxpy as cp
+import numpy as np
+from cvxpy.atoms.affine.hstack import hstack
+from cvxpy.atoms.affine.sum import sum as total_of
+
+from portable_core.domain.book import CASH
+from portable_core.errors import ValidationError
+from portable_core.errors.kinds import E_OPT_INPUT, E_OPT_UNCONVERGED
+from portable_core.optimize.convert import Array, _float
+from portable_core.optimize.program import Program, Solved, SolverName, solve
+
+__all__ = [
+    "CASH",
+    "FRACTION",
+    "TIE_BREAK",
+    "AccountTerms",
+    "LotTerm",
+    "TaxModel",
+    "TaxSolution",
+    "solve_tax_model",
+]
+
+#: Dollars per dollar traded: a millionth. Small enough never to outweigh a
+#: cent of tax or distance on any trade the model can propose, large enough to
+#: separate trades that cost the same.
+TIE_BREAK: Final = Decimal("0.000001")
+_NOTHING: Final[Any] = cp.Constant(0.0)  # no-float: allow -- an empty sum in the solve
+
+#: A fractional account's quantities, as the ledger holds them.
+FRACTION: Final = Decimal("0.000001")
+
+#: How far an integer the solver returns may sit from a whole number. HiGHS's
+#: own MIP feasibility tolerance is 1e-6.
+_INTEGRAL: Final = Decimal("0.000001")
+
+
+@dataclass(frozen=True, slots=True)
+class LotTerm:
+    """What may be sold from one lot -- or, in a sheltered account, one holding."""
+
+    #: Unique in the model: what the solution is keyed by.
+    name: str
+    #: Index into :attr:`TaxModel.accounts`.
+    account: int
+    asset: str
+    #: The most that may be sold. Zero excludes the lot; its units still count.
+    sellable: Decimal
+    #: The units it holds: what it is worth, sold or not.
+    quantity: Decimal
+    #: Dollars of tax per unit sold: negative for a loss, zero where sheltered.
+    tax_per_unit: Decimal
+    #: A loss in a taxable account: its sale is what a wash sale would disallow.
+    is_loss: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AccountTerms:
+    """One account: its cash, its target in dollars, and what it may buy."""
+
+    name: str
+    #: Trades whole units: its sales and buys are integers.
+    whole: bool
+    #: Net cash now: what sales add to and buys spend.
+    cash: Decimal
+    #: Counted in the account's cash line but not spendable: receivables.
+    receivable: Decimal
+    #: The least the cash may be after the trades.
+    cash_floor: Decimal
+    #: Each asset's target value, cash included. Assets it holds and the
+    #: target does not name have a target of zero.
+    targets: Mapping[str, Decimal]
+    #: Each asset it may buy, and the most units it could: zero excludes it.
+    buyable: Mapping[str, Decimal]
+
+
+@dataclass(frozen=True, slots=True)
+class TaxModel:
+    """Everything the solve is given, in `Decimal`."""
+
+    accounts: tuple[AccountTerms, ...]
+    lots: tuple[LotTerm, ...]
+    #: Each asset's value per unit at the proposal's price.
+    unit_values: Mapping[str, Decimal]
+    #: A loss asset, and the assets a loss sale of it excludes buying.
+    conflicts: Mapping[str, frozenset[str]]
+    #: λ: the tax worth paying to move one dollar to the target.
+    tax_per_dollar_moved: Decimal
+    #: A penalty per dollar traded, in the solve only.
+    cost_per_dollar: Decimal
+    #: The portfolio's value: the objective is divided by it.
+    scale: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class TaxSolution:
+    """The solve's quantities, as `Decimal`, and what produced them."""
+
+    #: Lot name to units sold; only lots something is sold from.
+    sold: dict[str, Decimal]
+    #: (account index, asset) to units bought; only what is bought.
+    bought: dict[tuple[int, str], Decimal]
+    #: Loss assets whose losses the solve chose to harvest, so not buy.
+    harvested: frozenset[str]
+    #: Loss assets whose binary chose buying, so their losses stay unsold.
+    deferred: frozenset[str]
+    #: The objective at the solution, in dollars, to two significant figures.
+    objective: Decimal
+    #: The solve's own tax, from its returned point, in dollars.
+    tax: Decimal
+    #: The solve's own dollars off target, from its returned point.
+    distance: Decimal
+    solved: Solved
+
+
+def _vector(values: Sequence[Decimal], what: str) -> Array:
+    return np.array(
+        [_float(v, what=what) for v in values],
+        dtype=np.float64,  # no-float: allow -- the solver's own array type
+    )
+
+
+def _scalar(value: Decimal, what: str) -> float:  # no-float: allow -- the solver's input
+    return _float(value, what=what)
+
+
+def _read(value: Any) -> Decimal:
+    """One number from the solver, exactly as it returned it."""
+    number = float(value)  # no-float: allow -- read from the solver, converted once
+    exact = Decimal(number)
+    if not exact.is_finite():
+        raise ValidationError(
+            f"the solver returned {number!r}",
+            code=E_OPT_UNCONVERGED,
+            remedy="A solve that returns a non-finite quantity is not reported.",
+        )
+    return exact
+
+
+def _quantity(value: Any, *, whole: bool, most: Decimal, buying: bool, what: str) -> Decimal:
+    """A solver's quantity as the ledger would hold it: whole, or to 1e-6.
+
+    A whole quantity must come back within :data:`_INTEGRAL` of an integer.
+    A fractional buy is floored, so it never spends more than the solve
+    allowed; a fractional sale is rounded to the nearest 1e-6, never past
+    what may be sold.
+    """
+    exact = _read(value)
+    if whole:
+        rounded = exact.quantize(Decimal(1), rounding=ROUND_HALF_EVEN)
+        if abs(exact - rounded) > _INTEGRAL:
+            raise ValidationError(
+                f"{what} came back as {exact:.9f}, not a whole number",
+                code=E_OPT_UNCONVERGED,
+                remedy="A whole-share account's quantity must be whole; nothing is rounded "
+                "into one.",
+            )
+    else:
+        rounded = exact.quantize(FRACTION, rounding=ROUND_FLOOR if buying else ROUND_HALF_EVEN)
+    rounded = min(max(rounded, Decimal(0)), most)
+    return Decimal(0) if rounded < FRACTION else rounded
+
+
+class _Split:
+    """A vector of variables, whole-unit entries integer, the rest continuous."""
+
+    def __init__(self, whole: Sequence[bool], name: str) -> None:
+        self.whole = [i for i, w in enumerate(whole) if w]
+        self.part = [i for i, w in enumerate(whole) if not w]
+        self.integer = (
+            cp.Variable(len(self.whole), integer=True, name=f"{name}_whole")
+            if (self.whole)
+            else None
+        )
+        self.continuous = (
+            cp.Variable(len(self.part), name=f"{name}_part") if self.part else None
+        )
+        self.size = len(whole)
+        # x = P_w @ integer + P_c @ continuous, in the original order.
+        terms: list[Any] = []
+        if self.integer is not None:
+            terms.append(_placement(self.whole, self.size) @ self.integer)
+        if self.continuous is not None:
+            terms.append(_placement(self.part, self.size) @ self.continuous)
+        self.x: Any = sum(terms[1:], terms[0]) if terms else None
+
+    def values(self) -> list[Any]:
+        found: list[Any] = [0.0] * self.size  # no-float: allow -- read back from the solver
+        if self.integer is not None:
+            for i, value in zip(self.whole, np.atleast_1d(_values(self.integer)), strict=True):
+                found[i] = value
+        if self.continuous is not None:
+            for i, value in zip(
+                self.part, np.atleast_1d(_values(self.continuous)), strict=True
+            ):
+                found[i] = value
+        return found
+
+
+def _values(variable: Any) -> Any:
+    """A solved variable's values: an array, read back as the solver left them."""
+    return np.asarray(variable.value)
+
+
+def _placement(indices: Sequence[int], size: int) -> Array:
+    matrix = np.zeros((size, len(indices)))
+    for column, row in enumerate(indices):
+        matrix[row, column] = 1.0  # no-float: allow -- a placement matrix
+    return matrix
+
+
+def _refuse(message: str, remedy: str) -> ValidationError:
+    return ValidationError(message, code=E_OPT_INPUT, remedy=remedy)
+
+
+def solve_tax_model(model: TaxModel) -> TaxSolution:
+    """Solve *model* with HiGHS and return its quantities, checked. ADR 0061 §5-§6.
+
+    Raises:
+        ValidationError: an input no solver can be given, or one of
+            :func:`.program.solve`'s refusals.
+    """
+    if model.scale <= 0:
+        raise _refuse(
+            f"the portfolio's value is {model.scale}: there is nothing to optimize",
+            "A proposal moves the value a portfolio holds.",
+        )
+    lots, accounts = model.lots, model.accounts
+    unit = {a: _scalar(v, f"the unit value of {a}") for a, v in model.unit_values.items()}
+    scale = _scalar(model.scale, "the portfolio's value")
+
+    sells = _Split([accounts[t.account].whole for t in lots], "sell") if lots else None
+    # An excluded buy keeps its variable, bounded at zero, so a book with
+    # nothing open to it still solves, to no trade, and says so.
+    buys_index = [
+        (i, asset) for i, account in enumerate(accounts) for asset in sorted(account.buyable)
+    ]
+    buys = _Split([accounts[i].whole for i, _ in buys_index], "buy") if buys_index else None
+    if sells is None and buys is None:
+        raise _refuse(
+            "no account holds anything to sell or may buy anything",
+            "A proposal needs a holding or a target asset to trade.",
+        )
+
+    constraints: dict[str, Any] = {}
+    sell_values = np.array([unit[t.asset] for t in lots])
+    buy_values = np.array([unit[asset] for _, asset in buys_index])
+    if sells is not None:
+        most = _vector([t.sellable for t in lots], "a lot's sellable units")
+        constraints["no lot sold below zero"] = sells.x >= 0
+        constraints["no lot sold beyond what it holds"] = sells.x <= most
+    if buys is not None:
+        most_buy = _vector(
+            [accounts[i].buyable[a] for i, a in buys_index], "a buy's most units"
+        )
+        constraints["no buy below zero"] = buys.x >= 0
+        constraints["no buy beyond its bound"] = buys.x <= most_buy
+
+    # Each account's lines: value after = now - sold + bought, against target.
+    distance_terms: list[Any] = []
+    for i, account in enumerate(accounts):
+        mine = [k for k, t in enumerate(lots) if t.account == i]
+        mine_buys = [k for k, (j, _) in enumerate(buys_index) if j == i]
+        sold_value = (
+            sum((sell_values[k] * sells.x[k] for k in mine), start=_NOTHING)
+            if sells is not None and mine
+            else _NOTHING
+        )
+        spent = (
+            sum((buy_values[k] * buys.x[k] for k in mine_buys), start=_NOTHING)
+            if buys is not None and mine_buys
+            else _NOTHING
+        )
+        cash = _scalar(account.cash, f"{account.name}'s cash")
+        floor = _scalar(account.cash_floor, f"{account.name}'s cash floor")
+        constraints[f"{account.name}: cash after its trades at least its floor"] = (
+            cash + sold_value - spent >= floor
+        )
+        assets = sorted(
+            (set(account.targets) | {t.asset for t in lots if t.account == i}) - {CASH}
+        )
+        lines: list[Any] = []
+        for asset in assets:
+            if asset == CASH:
+                continue
+            held = sum(
+                (
+                    _scalar(t.quantity, "a lot's units")
+                    for t in lots
+                    if t.account == i and t.asset == asset
+                ),
+                start=0.0,  # no-float: allow -- the solver's arithmetic
+            )
+            value: Any = cp.Constant(held * unit[asset])
+            if sells is not None:
+                for k in mine:
+                    if lots[k].asset == asset:
+                        value = value - sell_values[k] * sells.x[k]
+            if buys is not None:
+                for k in mine_buys:
+                    if buys_index[k][1] == asset:
+                        value = value + buy_values[k] * buys.x[k]
+            target = _scalar(account.targets.get(asset, Decimal(0)), f"{account.name} {asset}")
+            lines.append(value - target)
+        receivable = _scalar(account.receivable, f"{account.name}'s receivables")
+        cash_target = _scalar(account.targets.get(CASH, Decimal(0)), f"{account.name} cash")
+        lines.append(cash + receivable + sold_value - spent - cash_target)
+        gap = cp.Variable(len(lines), nonneg=True, name=f"off_{i}")
+        stacked = hstack(lines)
+        constraints[f"{account.name}: off target, above"] = gap >= stacked
+        constraints[f"{account.name}: off target, below"] = gap >= -stacked
+        distance_terms.append(0.5 * total_of(gap))  # no-float: allow -- half the gross
+
+    # Wash-sale exclusion: harvest a loss asset, or buy what it would wash.
+    binaries: dict[str, Any] = {}
+    for loss in sorted(model.conflicts):
+        losses = [
+            k for k, t in enumerate(lots) if t.asset == loss and t.is_loss and t.sellable > 0
+        ]
+        washers = [
+            k for k, (_, asset) in enumerate(buys_index) if asset in model.conflicts[loss]
+        ]
+        if not losses or not washers or sells is None or buys is None:
+            continue
+        harvest = cp.Variable(boolean=True, name=f"harvest_{loss}")
+        binaries[loss] = harvest
+        for k in losses:
+            constraints[f"wash: {lots[k].name} sold only if {loss} is harvested"] = (
+                sells.x[k] <= _scalar(lots[k].sellable, "a lot's sellable units") * harvest
+            )
+        for k in washers:
+            i, asset = buys_index[k]
+            bound = _scalar(accounts[i].buyable[asset], "a buy's most units")
+            constraints[
+                f"wash: {accounts[i].name} buys {asset} only if {loss} is not harvested"
+            ] = buys.x[k] <= bound * (1 - harvest)
+
+    lam = _scalar(model.tax_per_dollar_moved, "--tax-per-dollar-moved")
+    per_dollar = _scalar(model.cost_per_dollar + TIE_BREAK, "the cost per dollar traded")
+    distance = sum(distance_terms[1:], distance_terms[0])
+    tax: Any = _NOTHING
+    traded: Any = _NOTHING
+    if sells is not None:
+        tax = _vector([t.tax_per_unit for t in lots], "a lot's tax per unit") @ sells.x
+        traded = traded + sell_values @ sells.x
+    if buys is not None:
+        traded = traded + buy_values @ buys.x
+    objective = (lam * distance + tax + per_dollar * traded) / scale
+    program = Program(objective=cp.Minimize(objective), constraints=constraints)
+    solved = solve(program, solver=SolverName.HIGHS)
+
+    sold: dict[str, Decimal] = {}
+    if sells is not None:
+        for t, value in zip(lots, sells.values(), strict=True):
+            q = _quantity(
+                value,
+                whole=accounts[t.account].whole,
+                most=t.sellable,
+                buying=False,
+                what=f"the units sold from {t.name}",
+            )
+            if q > 0:
+                sold[t.name] = q
+    bought: dict[tuple[int, str], Decimal] = {}
+    if buys is not None:
+        for (i, asset), value in zip(buys_index, buys.values(), strict=True):
+            q = _quantity(
+                value,
+                whole=accounts[i].whole,
+                most=accounts[i].buyable[asset],
+                buying=True,
+                what=f"{accounts[i].name}'s units of {asset}",
+            )
+            if q > 0:
+                bought[(i, asset)] = q
+    harvested = frozenset(a for a, y in binaries.items() if _read(y.value) > Decimal("0.5"))
+    return TaxSolution(
+        sold=sold,
+        bought=bought,
+        harvested=harvested,
+        deferred=frozenset(binaries) - harvested,
+        objective=_figures(_read(objective.value) * model.scale),
+        tax=_read(tax.value),
+        distance=_read(distance.value),
+        solved=solved,
+    )
+
+
+def _figures(value: Decimal) -> Decimal:
+    """A solver's figure to two significant figures (ADR 0061 §7)."""
+    return Decimal(0) if value.is_zero() else Decimal(f"{value:.1e}")

@@ -18,6 +18,40 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-08
+
+### Added
+
+- **`po propose --tax-aware`: lot-level tax, loss harvesting and wash-sale
+  exclusion** (issue #16, [ADR 0061](docs/adr/0061-po-from-first-principles.md)).
+  The same proposal, the same `--target` and the same replay, with the trades
+  and lots chosen by a mixed-integer solve (HiGHS) rather than pro rata. It
+  weighs `--tax-per-dollar-moved` λ, required and without a default, times the
+  dollars each account is off its target, against each lot's tax: `pt lot
+  candidates`' arithmetic, the lot sold alone at the as-of price, at the rate
+  for its holding period. A loss is a negative tax, so harvesting is the same
+  objective. `--cost-bps` adds a cost to the solve only.
+  - **Kept, and listed:** a gain lot that turns long-term within
+    `--long-term-window` days (default 30, 0 for none); a loss sale the
+    ledger's last 30 days would wash; a buy that would wash a loss the ledger
+    realized in the last 30 days.
+  - **Never both** a loss sale and a purchase of anything declared
+    substantially identical, in any account. A wash the replay still finds
+    refuses the proposal.
+  - **Sales are specific identification**, every lot designated by lineage.
+    A sheltered account's lots are named oldest first. `--relief` with
+    `--tax-aware` is a usage error.
+  - **Refused:** an account or instrument at average cost, a taxable lot
+    with no basis, a taxable account with no rate schedule.
+  - **The check grows by tax:** the replayed tax must equal the sale path's
+    estimate to the cent, and the solve's own within a cent per lot sold, or
+    `PT-E-PROPOSAL-DISAGREES` (exit 6).
+- **Every proposal reports each account's distance from its target**, before
+  and after, in dollars, with or without `--tax-aware`.
+- **`po-propose-1.1`**, additive over 1.0: the distances, the replayed,
+  estimated and model tax, `lot_choice`, `parameters.tax_aware`, `tax_model`
+  with its exclusions, and `check.tax`.
+
 ## [0.20.0] - 2026-12-07
 
 ### Added

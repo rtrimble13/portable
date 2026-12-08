@@ -46,6 +46,7 @@ when their fills are imported (issue #15).
 from __future__ import annotations
 
 import decimal
+import enum
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -75,6 +76,7 @@ from portable_core.errors import (
     ValidationError,
 )
 from portable_core.errors.kinds import E_OPT_INPUT, E_PROPOSAL_DISAGREES
+from portable_core.optimize.program import Solved
 from portable_core.persistence.connection import write_or_rehearse
 from portable_core.persistence.repositories import Repositories
 from portable_core.services.holdings import HoldingLine, LineKind, holdings_on
@@ -83,24 +85,43 @@ from portable_core.services.trading import TradeIntent, TradingService
 from portable_core.services.valuation import Holding, ValuationEngine
 
 __all__ = [
+    "DEFAULT_LONG_TERM_WINDOW",
     "DEFAULT_TOLERANCE",
     "AccountProposal",
     "Disagreement",
     "Estimate",
+    "Exclusion",
+    "ExclusionReason",
+    "Plan",
     "Proposal",
     "Realized",
     "Request",
     "TargetLine",
+    "TaxAware",
+    "TaxModelReport",
     "Trade",
     "WashNotice",
     "WeightLine",
+    "cap",
     "check",
+    "distance",
     "estimate",
+    "gross",
     "propose",
+    "tidy",
 ]
 
 #: The owner's choice for #15: a basis point of weight.
 DEFAULT_TOLERANCE: Final = Decimal("0.0001")
+
+#: The owner's choice for #16: a gain lot that turns long-term within this
+#: many days is not sold by a tax-aware proposal.
+DEFAULT_LONG_TERM_WINDOW: Final = 30
+
+#: A tax-aware proposal's tax may differ from the model's by a cent for each
+#: lot it sells: the model's tax is the lot's own, the replay splits a sale's
+#: proceeds across its lots and rounds each lot's tax to the cent.
+TAX_CENT: Final = Decimal("0.01")
 
 #: What a proposal trades: a share or a unit priced by the share.
 _TRADEABLE: Final = frozenset(
@@ -123,6 +144,39 @@ def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
 
 
 @dataclass(frozen=True, slots=True)
+class TaxAware:
+    """What ``--tax-aware`` asks of the solve (issue #16, the owner's choices)."""
+
+    #: λ: the tax, in dollars, worth paying to move one dollar to the target.
+    #: Required: there is no default.
+    tax_per_dollar_moved: Decimal
+    #: A gain lot that turns long-term within this many days is not sold.
+    long_term_window: int = DEFAULT_LONG_TERM_WINDOW
+    #: A penalty per dollar traded, in basis points, in the solve only.
+    cost_bps: Decimal = ZERO
+
+    def __post_init__(self) -> None:
+        if self.tax_per_dollar_moved <= 0:
+            raise _refuse(
+                f"--tax-per-dollar-moved must be more than 0, got {self.tax_per_dollar_moved}",
+                remedy=(
+                    "It is the tax worth paying to move one dollar to the target: 0.05 "
+                    "sells a lot only where its tax is under 5 cents a dollar sold."
+                ),
+            )
+        if self.long_term_window < 0:
+            raise _refuse(
+                f"--long-term-window must not be negative, got {self.long_term_window}",
+                remedy="It is a number of days; 0 turns the window off.",
+            )
+        if self.cost_bps < 0:
+            raise _refuse(
+                f"--cost-bps must not be negative, got {self.cost_bps}",
+                remedy="It is a penalty per dollar traded, in basis points.",
+            )
+
+
+@dataclass(frozen=True, slots=True)
 class Request:
     """What the flags ask of a proposal."""
 
@@ -136,8 +190,16 @@ class Request:
     hold: frozenset[str] = frozenset()
     #: Account names; empty for every open account.
     accounts: tuple[str, ...] = ()
+    #: The tax-aware solve's parameters; None for the pro-rata proposal.
+    tax_aware: TaxAware | None = None
 
     def __post_init__(self) -> None:
+        if self.tax_aware is not None and self.relief is not None:
+            raise _refuse(
+                "--relief names the rule sales choose lots by, and --tax-aware chooses "
+                "them itself",
+                remedy="Drop --relief: a tax-aware proposal designates every lot it sells.",
+            )
         if not ZERO <= self.cash_weight < 1:
             raise _refuse(
                 f"--cash-weight must be at least 0 and less than 1, got {self.cash_weight}",
@@ -265,6 +327,62 @@ class AccountProposal:
     #: Buys scaled down to the cash on hand after the account's own sales.
     capped: bool
     held: tuple[str, ...]
+    #: Dollars off the target, before and after: half the sum of how far each
+    #: asset's value, cash included, is from its target value.
+    distance_before: Decimal = ZERO
+    distance_after: Decimal = ZERO
+    #: The replay's estimated tax on the account's sales; None where sheltered.
+    replayed_tax: Decimal | None = None
+    #: `--tax-aware` only: the sale path's estimate before the replay, and the
+    #: model's own. None otherwise, and the first None where sheltered.
+    estimated_tax: Decimal | None = None
+    model_tax: Decimal | None = None
+    #: `--tax-aware` only: how many lots the model sells from.
+    lots_sold: int = 0
+
+
+class ExclusionReason(enum.StrEnum):
+    """Why a tax-aware proposal leaves a lot unsold or an asset unbought."""
+
+    #: A gain lot that turns long-term within ``--long-term-window`` days.
+    NEAR_LONG_TERM = "near_long_term"
+    #: A loss the ledger's purchases in the last 30 days would wash.
+    WASHED_BY_LEDGER = "washed_by_ledger"
+    #: A purchase that would wash a loss the ledger realized in the last 30 days.
+    WOULD_WASH_LEDGER_LOSS = "would_wash_ledger_loss"
+
+
+@dataclass(frozen=True, slots=True)
+class Exclusion:
+    """A lot the solve may not sell, or an asset it may not buy, and why."""
+
+    reason: ExclusionReason
+    symbol: str
+    #: None for a buy, which is excluded in every account.
+    account: str | None
+    lot_key: str | None
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class TaxModelReport:
+    """How the tax-aware solve chose the trades (issue #16)."""
+
+    solved: Solved
+    #: The objective at the solution, in dollars, to two significant figures.
+    objective: Decimal
+    #: The model's own tax and dollars off target, at the solve's point.
+    model_tax: Decimal
+    model_distance: Decimal
+    #: Loss instruments harvested, so nothing identical bought; and those
+    #: whose identical instruments were bought instead, so not harvested.
+    harvested: tuple[str, ...]
+    deferred: tuple[str, ...]
+    excluded_lots: tuple[Exclusion, ...]
+    excluded_buys: tuple[Exclusion, ...]
+    #: By account id: the model's tax on its trades, and the lots it sells from.
+    account_model_tax: dict[int, Decimal]
+    lots_sold: dict[int, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,6 +398,8 @@ class Proposal:
     skipped: tuple[tuple[str, str], ...]
     washes: tuple[WashNotice, ...]
     warnings: tuple[str, ...] = ()
+    #: How the tax-aware solve chose the trades; None for the pro-rata proposal.
+    tax_model: TaxModelReport | None = None
 
     @property
     def trades(self) -> tuple[Trade, ...]:
@@ -388,7 +508,7 @@ def _tradeable(instrument: Instrument) -> bool:
 
 
 @dataclass(slots=True)
-class _Plan:
+class Plan:
     """An account's trades before the replay, and what they were made from."""
 
     account: Account
@@ -414,7 +534,7 @@ class _Plan:
         return [*self.sells, *self.buys]
 
 
-def _tidy(quantity: Decimal) -> Decimal:
+def tidy(quantity: Decimal) -> Decimal:
     """A quantity without trailing zeros: ``198``, not ``198.000000``."""
     if quantity == quantity.to_integral_value():
         return quantity.quantize(_WHOLE)
@@ -423,15 +543,15 @@ def _tidy(quantity: Decimal) -> Decimal:
 
 def _floor(value: Decimal, places: Decimal) -> Decimal:
     with money_context():
-        return _tidy(value.quantize(places, rounding=decimal.ROUND_FLOOR))
+        return tidy(value.quantize(places, rounding=decimal.ROUND_FLOOR))
 
 
 def _ceiling(value: Decimal, places: Decimal) -> Decimal:
     with money_context():
-        return _tidy(value.quantize(places, rounding=decimal.ROUND_CEILING))
+        return tidy(value.quantize(places, rounding=decimal.ROUND_CEILING))
 
 
-def _gross(instrument: Instrument, quantity: Decimal, price: Decimal) -> Decimal:
+def gross(instrument: Instrument, quantity: Decimal, price: Decimal) -> Decimal:
     """What *quantity* costs or fetches at *price*, to the cent, as the ledger row states."""
     with money_context():
         return quantize_money(instrument.value_of(quantity, price))
@@ -487,7 +607,7 @@ def _plan(
     request: Request,
     engine: ValuationEngine,
     on: date,
-) -> _Plan:
+) -> Plan:
     """What *account* holds, what it is worth, and what of it the target spreads over."""
     quantities: dict[int, Decimal] = {}
     instruments: dict[int, Instrument] = {}
@@ -551,7 +671,7 @@ def _plan(
         instruments.setdefault(key, t.instrument)
         if key not in prices:
             prices[key] = _price(repos, engine, t.instrument, on)
-    return _Plan(
+    return Plan(
         account=account,
         lines=lines,
         market_value=total,
@@ -566,7 +686,7 @@ def _plan(
     )
 
 
-def _relief(plan: _Plan, request: Request) -> ReliefMethod:
+def _relief(plan: Plan, request: Request) -> ReliefMethod:
     method = request.relief or plan.account.default_relief_method
     if method is ReliefMethod.SPEC:
         raise _refuse(
@@ -581,7 +701,7 @@ def _relief(plan: _Plan, request: Request) -> ReliefMethod:
     return method
 
 
-def _trades(plan: _Plan, targets: Sequence[TargetLine], request: Request) -> None:
+def _trades(plan: Plan, targets: Sequence[TargetLine], request: Request) -> None:
     """The sales and buys that move *plan*'s account toward the target."""
     account = plan.account
     places = QUANTITY_PLACES if account.allows_fractional else _WHOLE
@@ -618,16 +738,16 @@ def _trades(plan: _Plan, targets: Sequence[TargetLine], request: Request) -> Non
             quantity=quantity,
             price=price.price,
             price_date=price.price_date,
-            gross_amount=_gross(instrument, quantity, price.price),
+            gross_amount=gross(instrument, quantity, price.price),
         )
         (plan.sells if side is TransactionType.SELL else plan.buys).append(trade)
     if plan.sells:
         method = plan.relief_method = _relief(plan, request)
         plan.sells = [replace(s, relief_method=method) for s in plan.sells]
-    _cap(plan, places)
+    cap(plan, places)
 
 
-def _designate(repos: Repositories, plan: _Plan, sale: Trade, on: date) -> Trade:
+def _designate(repos: Repositories, plan: Plan, sale: Trade, on: date) -> Trade:
     """The lots *sale* consumes under the account's rule, named by lineage (ADR 0036).
 
     Chosen in the replay, from the lots open when the sale is applied: an
@@ -636,7 +756,9 @@ def _designate(repos: Repositories, plan: _Plan, sale: Trade, on: date) -> Trade
     """
     method = sale.relief_method
     assert method is not None
-    if method is ReliefMethod.AVERAGE:
+    if method is ReliefMethod.AVERAGE or sale.lots is not None:
+        # Average cost names no lot; a tax-aware sale's lots were named by the
+        # solve, which excluded every wash that could rename them.
         return sale
     instrument = next(i for i in plan.instruments.values() if i.symbol == sale.symbol)
     open_lots = lots_of_side(
@@ -647,10 +769,14 @@ def _designate(repos: Repositories, plan: _Plan, sale: Trade, on: date) -> Trade
     return replace(sale, relief_method=method, lots=lots)
 
 
-def _cap(plan: _Plan, places: Decimal) -> None:
-    """Scale the buys down to the cash on hand after the account's own sales."""
+def cap(plan: Plan, places: Decimal, *, floor: Decimal = ZERO) -> None:
+    """Scale the buys down to the cash on hand after the account's own sales.
+
+    *floor* is the least the cash may be left at: zero, or for `--tax-aware`
+    the cash of an account already below zero, which no buy takes further down.
+    """
     with money_context():
-        available = plan.cash_before + sum((s.gross_amount for s in plan.sells), ZERO)
+        available = plan.cash_before + sum((s.gross_amount for s in plan.sells), ZERO) - floor
         needed = sum((b.gross_amount for b in plan.buys), ZERO)
     if needed <= available:
         return
@@ -658,8 +784,8 @@ def _cap(plan: _Plan, places: Decimal) -> None:
     by_symbol = {i.symbol: i for i in plan.instruments.values()}
 
     def resized(buy: Trade, quantity: Decimal) -> Trade:
-        gross = _gross(by_symbol[buy.symbol], quantity, buy.price)
-        return replace(buy, quantity=quantity, gross_amount=gross)
+        amount = gross(by_symbol[buy.symbol], quantity, buy.price)
+        return replace(buy, quantity=quantity, gross_amount=amount)
 
     if available <= 0:
         plan.buys = []
@@ -673,14 +799,14 @@ def _cap(plan: _Plan, places: Decimal) -> None:
             largest = max(
                 range(len(buys)), key=lambda i: (buys[i].gross_amount, buys[i].symbol)
             )
-            buys[largest] = resized(buys[largest], _tidy(buys[largest].quantity - places))
+            buys[largest] = resized(buys[largest], tidy(buys[largest].quantity - places))
     plan.buys = [b for b in buys if b.quantity > 0]
 
 
 # ── the estimate ─────────────────────────────────────────────────────────────
 
 
-def estimate(plan: _Plan) -> Estimate:
+def estimate(plan: Plan) -> Estimate:
     """The account after its trades, from quantities and prices, before any replay."""
     by_symbol = {i.symbol: i for i in plan.instruments.values()}
     with money_context():
@@ -700,7 +826,7 @@ def estimate(plan: _Plan) -> Estimate:
             if quantity == 0 or plan.instruments[key].symbol in held:
                 continue
             instrument = plan.instruments[key]
-            values[instrument.symbol] = _gross(instrument, quantity, plan.prices[key].price)
+            values[instrument.symbol] = gross(instrument, quantity, plan.prices[key].price)
         # What the trades do not touch, as the holdings value it: what --hold
         # keeps, accrued interest beside its bond, and receivables beside cash.
         for line in plan.lines:
@@ -745,6 +871,8 @@ def _rolled_back(repos: Repositories) -> Iterator[Repositories]:
 @dataclass(frozen=True, slots=True)
 class _Replayed:
     cash: dict[int, Decimal]
+    values: dict[int, dict[str, Decimal]]
+    totals: dict[int, Decimal]
     weights: dict[int, dict[str, Decimal]]
     realized: dict[int, list[Realized]]
     washes: tuple[WashNotice, ...]
@@ -753,7 +881,7 @@ class _Replayed:
 
 def _apply(
     trading: TradingService,
-    plan: _Plan,
+    plan: Plan,
     trade: Trade,
     on: date,
     washes: list[WashNotice],
@@ -781,7 +909,7 @@ def _apply(
 
 
 def _replay(
-    repos: Repositories, plans: Sequence[_Plan], on: date, staleness_tolerance_days: int
+    repos: Repositories, plans: Sequence[Plan], on: date, staleness_tolerance_days: int
 ) -> _Replayed:
     """Every trade through `pt`'s engines, read back, and rolled back."""
     trading = TradingService(repos)
@@ -812,6 +940,8 @@ def _replay(
                 unvalued=[f"{u.account}:{u.symbol} ({u.code})" for u in view.unvalued],
             )
         weights: dict[int, dict[str, Decimal]] = {}
+        values_by: dict[int, dict[str, Decimal]] = {}
+        totals: dict[int, Decimal] = {}
         cash: dict[int, Decimal] = {}
         realized: dict[int, list[Realized]] = {}
         for account in accounts:
@@ -819,11 +949,12 @@ def _replay(
             values, total = _shares(
                 line for line in view.lines if line.account.account_id == key
             )
+            values_by[key], totals[key] = values, total
             weights[key] = _weights(values, total)
             balance, margin = repos.valuations.cash(key, currency=account.currency)
             cash[key] = balance - margin
             realized[key] = _realized(repos, account, mine, on)
-    return _Replayed(cash, weights, realized, tuple(washes), tuple(warnings))
+    return _Replayed(cash, values_by, totals, weights, realized, tuple(washes), tuple(warnings))
 
 
 def _realized(
@@ -878,12 +1009,23 @@ class Disagreement:
             return _clean(self.replayed - self.estimated)
 
 
-def check(accounts: Sequence[AccountProposal], tolerance: Decimal) -> None:
+def check(
+    accounts: Sequence[AccountProposal],
+    tolerance: Decimal,
+    *,
+    tax_aware: bool = False,
+    washes: Sequence[WashNotice] = (),
+) -> None:
     """Refuse a proposal whose replay and estimate part. ADR 0061 §6.
 
     Cash must agree to the cent and every weight within *tolerance*. A
     difference means the proposal's arithmetic and the ledger's disagree, so
     neither number is shown.
+
+    A tax-aware proposal is held to its tax too (issue #16): the replay's must
+    equal the sale path's estimate to the cent, and the model's own may differ
+    from it by no more than a cent for each lot sold. The model excluded every
+    wash sale it could see, so a wash the replay finds is a disagreement too.
     """
     found: list[Disagreement] = []
     for a in accounts:
@@ -895,6 +1037,25 @@ def check(accounts: Sequence[AccountProposal], tolerance: Decimal) -> None:
             Disagreement(a.account.name, f"weight of {w.asset}", w.estimated, w.replayed)
             for w in a.weights
             if abs(w.difference) > tolerance
+        )
+        if not tax_aware or a.estimated_tax is None:
+            continue
+        replayed = a.replayed_tax if a.replayed_tax is not None else ZERO
+        if replayed != a.estimated_tax:
+            found.append(Disagreement(a.account.name, "tax", a.estimated_tax, replayed))
+        assert a.model_tax is not None
+        with money_context():
+            allowed = TAX_CENT * a.lots_sold
+            if abs(a.model_tax - a.estimated_tax) > allowed:
+                found.append(
+                    Disagreement(
+                        a.account.name, "tax (the model's)", a.model_tax, a.estimated_tax
+                    )
+                )
+    if tax_aware:
+        found.extend(
+            Disagreement(w.account, f"wash sale on {w.symbol}: {w.message}", ZERO, ZERO)
+            for w in washes
         )
     if found:
         raise ReconciliationBreakError(
@@ -975,7 +1136,7 @@ def propose(
             remedy="Price them (`pt price`), or ask for a date they are priced on.",
             unvalued=[f"{u.account}:{u.symbol} ({u.code})" for u in view.unvalued],
         )
-    plans: list[_Plan] = []
+    plans: list[Plan] = []
     skipped: list[tuple[str, str]] = []
     for account in accounts:
         if account.cash_treatment is not CashTreatment.INVESTED:
@@ -990,18 +1151,37 @@ def propose(
         if total <= 0:
             skipped.append((account.name, f"worth {quantize_money(total)}: nothing to invest"))
             continue
-        plan = _plan(repos, account, lines, targets, request, engine, as_of)
-        _trades(plan, targets, request)
-        plans.append(plan)
+        plans.append(_plan(repos, account, lines, targets, request, engine, as_of))
     if not plans:
         raise _refuse(
             "no account has anything to invest",
             remedy="A proposal moves the value an account holds toward the target.",
         )
+    report: TaxModelReport | None = None
+    taxes: dict[int, Decimal | None] = {}
+    if request.tax_aware is None:
+        for plan in plans:
+            _trades(plan, targets, request)
+    else:
+        # The one import of a module that builds on this one, made where it is
+        # used so neither imports the other at load.
+        from portable_core.services import proposal_tax
+
+        report = proposal_tax.make_trades(repos, plans, targets, request, as_of)
+        taxes = {
+            p.account.account_id: proposal_tax.estimated_tax(repos, p, as_of) for p in plans
+        }
     estimates = {p.account.account_id: estimate(p) for p in plans}
     replayed = _replay(repos, plans, as_of, staleness_tolerance_days)
-    proposed = tuple(_proposal(p, estimates[p.account.account_id], replayed) for p in plans)
-    check(proposed, request.tolerance)
+    proposed = tuple(
+        _proposal(p, estimates[p.account.account_id], replayed, report, taxes) for p in plans
+    )
+    check(
+        proposed,
+        request.tolerance,
+        tax_aware=report is not None,
+        washes=replayed.washes,
+    )
     return Proposal(
         as_of=as_of,
         target=target,
@@ -1011,12 +1191,47 @@ def propose(
         skipped=tuple(skipped),
         washes=replayed.washes,
         warnings=(*warned, *replayed.warnings),
+        tax_model=report,
     )
 
 
-def _proposal(plan: _Plan, estimated: Estimate, replayed: _Replayed) -> AccountProposal:
+def distance(
+    values: dict[str, Decimal], targets: dict[str, Decimal], total: Decimal
+) -> Decimal:
+    """Dollars off target: half the sum of each asset's distance from its target value.
+
+    *targets* are weights of *total*. Moving a dollar from an overweight asset
+    to an underweight one brings it down by one. Cash is an asset like any
+    other: what a proposal leaves uninvested is off target.
+    """
+    with money_context():
+        off = sum(
+            (
+                abs(values.get(asset, ZERO) - targets.get(asset, ZERO) * total)
+                for asset in set(values) | set(targets)
+            ),
+            ZERO,
+        )
+        return quantize_money(off / 2)
+
+
+def _proposal(
+    plan: Plan,
+    estimated: Estimate,
+    replayed: _Replayed,
+    report: TaxModelReport | None,
+    taxes: dict[int, Decimal | None],
+) -> AccountProposal:
     key = plan.account.account_id
     after = replayed.weights[key]
+    before, total = _shares(plan.lines)
+    realized = replayed.realized[key]
+    replayed_tax: Decimal | None = None
+    if plan.account.is_taxable:
+        with money_context():
+            replayed_tax = sum(
+                (r.estimated_tax for r in realized if r.estimated_tax is not None), ZERO
+            )
     assets = sorted(
         set(plan.targets) | set(estimated.weights) | set(after),
         key=lambda a: (a == CASH, a),
@@ -1040,7 +1255,13 @@ def _proposal(plan: _Plan, estimated: Estimate, replayed: _Replayed) -> AccountP
             )
             for a in assets
         ),
-        realized=tuple(replayed.realized[key]),
+        realized=tuple(realized),
         capped=plan.capped,
         held=plan.held,
+        distance_before=distance(before, plan.targets, total),
+        distance_after=distance(replayed.values[key], plan.targets, replayed.totals[key]),
+        replayed_tax=replayed_tax,
+        estimated_tax=taxes.get(key),
+        model_tax=None if report is None else report.account_model_tax.get(key, ZERO),
+        lots_sold=0 if report is None else report.lots_sold.get(key, 0),
     )
