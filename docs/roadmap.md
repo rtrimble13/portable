@@ -345,9 +345,18 @@ checklist, not a dependency.
      purchase of anything substantially identical are never both made, and
      neither is a sale or a purchase the ledger's last 30 days would wash.
      The replay's tax must agree with the estimate to the cent.
-4. **Many accounts**: asset location, rebalancing to a policy or a `.bmk`,
-   cash-flow-driven rebalancing, and whole shares, minimum trade size and
-   cardinality (#36).
+4. **Many accounts** (#36), in three parts:
+   - rebalancing to a policy or a `.bmk`, band-based and cash-flow-driven.
+     *Done*: `po rebalance --to policy|MODEL.bmk` solves every account
+     together, each with its own cash, so a sale is made where it costs
+     least. A class inside its band is never sold and is bought only up to
+     its target; `--vehicle` names what a class is bought through;
+     `--no-sales` invests a contribution and `--raise` leaves cash for a
+     withdrawal;
+   - asset location, by each holding's tax drag from its trailing
+     distributions;
+   - minimum trade size, minimum position size and cardinality (whole shares
+     already hold).
 
 **Theoretical results are never linked to the actual track record**
 (`PORT-GIPS-J04`), and are labelled theoretical supplemental information.

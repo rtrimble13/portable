@@ -453,6 +453,36 @@ moves, against the 5¢ a dollar is worth, so nothing is traded and
 `distance_after` stays 10000.00. Bought a year and a half ago, the same lot
 is long-term, 3¢ a dollar at 15%, and is sold.
 
+`po rebalance` (`po-rebalance-1.0`, ADR 0061, issue #36) is the trades that
+move the whole portfolio to a portfolio-level target, by one tax-aware solve
+across every account that trades, each keeping its own cash.
+
+- **`target`** is `kind` `policy`, the allocation policy in force on
+  `--as-of` (its `policy_id` and `effective_from`), or `index`, a custom
+  `.bmk`'s membership, each member a class of its own.
+- **`classes`** give each class's `target` and `band`, its `value_before`,
+  `weight_before` and `status_before` (`inside`, `above` or `below`, as
+  `pt allocation drift` judges it), and `inside_band_before`. Such a class is
+  never sold, and `most_bought` is how far its value could rise: to its
+  target, never past it. `vehicles` are what it could be bought through, as
+  `ACCOUNT:SYMBOL`. Then `estimated_weight`, and the replay's `value_after`,
+  `weight_after` and `status_after`. A class may end outside its band where
+  moving it would cost more tax than λ allows, and says so.
+- **`portfolio`** gives `total_before` and `total_after`, both less what
+  `--raise` leaves in cash (`raised`), and `distance_before` and
+  `distance_after`: half the sum of each class's gap to its target, in dollars.
+- **`accounts`** give each trading account's cash before and after, what it
+  `raised`, its trades, its weights estimated and replayed, the lots sold, and
+  the replayed, estimated and model tax. `counted` names the accounts counted
+  toward the target and not traded, with why.
+- **`tax_model`** is `po propose --tax-aware`'s, and `excluded_lots` may carry
+  `in_band`. `parameters` record λ, the long-term window, the cost, the
+  vehicles, `band`, `cash_weight`, `no_sales`, `raises` and the tolerance.
+- **The check** is `po propose`'s, by account, and each class's replayed
+  weight against its estimate too. A disagreement is
+  `PT-E-PROPOSAL-DISAGREES` (exit 6), with no output here. Nothing is
+  written.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

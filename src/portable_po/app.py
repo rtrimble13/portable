@@ -18,7 +18,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_po import state
-from portable_po.commands import frontier, optimize, propose
+from portable_po.commands import frontier, optimize, propose, rebalance
 
 app = typer.Typer(
     name="po",
@@ -32,7 +32,9 @@ app = typer.Typer(
         "the book placed beside it, both theoretical: shown beside a track record, "
         "never linked onto it (PORT-GIPS-J04). And `po propose`, the trades that move "
         "each account of a .port to a custom .bmk's weights, replayed through pt's "
-        "engines and rolled back: po never writes the ledger.\n\n"
+        "engines and rolled back, and `po rebalance`, one tax-aware solve across every "
+        "account to the allocation policy or a .bmk, within its bands: po never writes "
+        "the ledger.\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
     ),
@@ -105,3 +107,4 @@ def main(
 app.command("optimize")(optimize.optimize_command)
 app.command("frontier")(frontier.frontier_command)
 app.command("propose")(propose.propose_command)
+app.command("rebalance")(rebalance.rebalance_command)

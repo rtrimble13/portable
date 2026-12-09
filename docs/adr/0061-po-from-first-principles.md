@@ -797,6 +797,78 @@ first.
   losses were harvested and those deferred for a purchase, and every excluded lot and buy with its reason; `check.tax`.
   The relief method may now be `spec`.
 
+## As built: #36, part 1, `po rebalance` (2026-12-09)
+
+Issue #36 is built in three parts (the owner): this one, the portfolio-level
+solve with its bands and cash flows; then asset location by tax drag; then
+minimum trade size, minimum position size and cardinality.
+
+- **`po rebalance --to policy|MODEL.bmk`, a command of its own** (the owner).
+  `po propose` moves each account to a target alone. A rebalance moves the
+  portfolio. Its target is the allocation policy in force on `--as-of`
+  (ADR 0048), with its classes, targets and bands, or a custom `.bmk`'s
+  membership, each member a class of its own. Every open account counts
+  toward it. The accounts `--account` names, all by default, trade.
+- **One solve across the accounts, each with its own cash** (the owner). #16's
+  model gains groups. A class's value is its share of every account's
+  holdings, weighted by the classification, plus every account's cash for the
+  cash class, plus what no trade can change:
+  - the accounts not traded;
+  - what `--hold` keeps;
+  - accrued interest.
+
+  Distance is half the sum of each class's gap to its target, in dollars.
+  Each account's cash still has its own floor, and nothing is transferred. So
+  a sale is made where it costs least, a sheltered account's before a taxable
+  one's, and a short-term gain is left where an IRA can do the same work.
+- **Bands** (the owner). A class inside its band before the trades is never
+  sold, and is bought only up to its target. Its holdings are listed as
+  excluded, `in_band`, and its rise in value is bounded at its target less its
+  value. A class outside its band is moved toward its target as far as λ says
+  the tax is worth. It may end still outside, and is shown so. Cash is the
+  residual and is never frozen.
+  - The owner rejected a strict freeze. Proceeds from an overweight class
+    could not then go to an underweight class still inside its band, and a
+    contribution could not be invested in one either.
+  - A `.bmk` has no bands. `--band` gives every class one, 0 by default.
+- **Vehicles** (the owner). For the policy, what a class may be bought
+  through is named by `--vehicle CLASS=SYMBOL`, in every account, or by
+  `--vehicle ACCOUNT:CLASS=SYMBOL`, in one. A vehicle must be classified into
+  its class on the date. A blend counts toward each of its classes by its
+  weights. A class under its target that no trading account may buy is
+  refused, never guessed. For a `.bmk`, its members are the vehicles.
+- **Cash flows.**
+  - A contribution is cash the ledger already records. `--no-sales` sells
+    nothing, so it goes to what is underweight.
+  - `--raise ACCOUNT=AMOUNT` leaves that much more cash in the account for a
+    withdrawal. The account's floor rises by it, the target is the portfolio
+    less it, and a raise the account cannot reach is refused.
+- **Refused, not guessed:**
+  - a holding no classification covers on the date;
+  - a class held that the policy has no target for;
+  - `--band` or `--cash-weight` with the policy;
+  - `--vehicle` with a `.bmk`;
+  - #16's own refusals.
+- **The check grows by class.** Each account is held to #16's check:
+  - cash to the cent;
+  - weights within `--tolerance`;
+  - tax against the sale path, with no wash sale.
+
+  In addition, each class's replayed weight must agree with the proposal's own
+  estimate within `--tolerance`. Otherwise the result is
+  `PT-E-PROPOSAL-DISAGREES` (exit 6).
+- **`po-rebalance-1.0`**, to stdout. It carries:
+  - the trades;
+  - each class's target, band, value and weight before, its status, whether it
+    was inside its band and how far it could rise, its vehicles, and its
+    estimated and replayed weight after;
+  - the portfolio's value and dollars off target before and after;
+  - each account's cash and lots sold;
+  - the accounts counted but not traded;
+  - #16's tax model.
+
+  `po` writes nothing.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
