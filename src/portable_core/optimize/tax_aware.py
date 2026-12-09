@@ -47,6 +47,23 @@ outright -- a lot near the long-term threshold, a loss the ledger's last 30
 days would wash, a buy that would wash a loss the ledger already realized --
 is decided in `Decimal` before the solve, and given here as a bound of zero.
 
+**Integer constraints** (issue #36, part 3), each given or absent:
+
+* *A minimum trade*: each account's sale of an asset, all its lots
+  together, and each buy, is nothing or at least :attr:`TaxModel.min_trade`
+  dollars. An account never both buys and sells one asset.
+* *A minimum position*: a holding the trades touch ends at nothing or at
+  least :attr:`TaxModel.min_position`. One they leave alone is left alone,
+  however small.
+* *Cardinality*: each account ends holding at most
+  :attr:`TaxModel.max_holdings` assets, cash not counted, what the model
+  cannot trade (:attr:`AccountTerms.fixed_holdings`) included.
+
+Each is a binary per account and asset: whether it is sold, bought, held.
+Where an account holds fractions, a minimum carries a margin of one
+:data:`FRACTION` of a unit, so that rounding a quantity to the ledger's
+places never takes a trade or a holding under it.
+
 Every constraint is named and re-evaluated on the returned point
 (:func:`.program.check_feasibility`). The solve is HiGHS, on one thread, with
 no time limit (§7). The quantities come back as `Decimal`, whole where the
@@ -137,6 +154,9 @@ class AccountTerms:
     targets: Mapping[str, Decimal]
     #: Each asset it may buy, and the most units it could: zero excludes it.
     buyable: Mapping[str, Decimal]
+    #: Assets it holds that the model cannot trade (held out): counted
+    #: toward :attr:`TaxModel.max_holdings`.
+    fixed_holdings: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +210,12 @@ class TaxModel:
     #: is expected to owe on its distributions, over the horizon asked for:
     #: asset location. Absent, nothing is drawn by where an asset is held.
     drag: Mapping[tuple[int, str], Decimal] = field(default_factory=dict)
+    #: The least dollars a trade may be, by account and asset; None for none.
+    min_trade: Decimal | None = None
+    #: The least dollars a holding the trades touch may end at, unless nothing.
+    min_position: Decimal | None = None
+    #: The most assets each account may end holding, cash not counted.
+    max_holdings: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,6 +445,9 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         receivable = _scalar(account.receivable, f"{account.name}'s receivables")
         cash_after.append(cash + receivable + proceeds - spent)
 
+    _integer_constraints(model, lots, buys_index, unit, constraints, held, sold_value,
+                         bought_value, asset_value)  # fmt: skip
+
     distance_terms: list[Any] = []
     if model.groups:
         # One solve across the accounts: each class against its target.
@@ -546,6 +575,109 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         solved=solved,
         drag=_read(drag.value),
     )
+
+
+def _integer_constraints(
+    model: TaxModel,
+    lots: Sequence[LotTerm],
+    buys_index: Sequence[tuple[int, str]],
+    unit: Mapping[str, float],  # no-float: allow -- the solver's unit values
+    constraints: dict[str, Any],
+    held: Any,
+    sold_value: Any,
+    bought_value: Any,
+    asset_value: Any,
+) -> None:
+    """Minimum trade, minimum position and cardinality, as binaries. Issue #36."""
+    if model.min_trade is None and model.min_position is None and model.max_holdings is None:
+        return
+    for name, value in (
+        ("--min-trade", model.min_trade),
+        ("--min-position", model.min_position),
+    ):
+        if value is not None and value <= 0:
+            raise _refuse(f"{name} must be more than 0, got {value}", "It is in dollars.")
+    if model.max_holdings is not None and model.max_holdings < 1:
+        raise _refuse(
+            f"--max-holdings must be at least 1, got {model.max_holdings}",
+            "It is the most instruments an account may hold.",
+        )
+    accounts = model.accounts
+    pairs = sorted({(t.account, t.asset) for t in lots} | set(buys_index))
+    count: dict[int, Any] = {}
+    for i, asset in pairs:
+        account = accounts[i]
+        label = f"{account.name}: {asset}"
+        margin = (
+            0.0  # no-float: allow -- whole shares round nothing away
+            if account.whole
+            else unit[asset] * _scalar(FRACTION, "a fraction")
+        )
+        sold_most = sum(
+            (
+                _scalar(t.sellable, "a lot's sellable units") * unit[asset]
+                for t in lots
+                if t.account == i and t.asset == asset
+            ),
+            start=0.0,  # no-float: allow -- the solver's arithmetic
+        )
+        buy_most = (
+            _scalar(account.buyable[asset], "a buy's most units") * unit[asset]
+            if asset in account.buyable
+            else 0.0  # no-float: allow -- the solver's arithmetic
+        )
+        now = held(i, asset) * unit[asset]
+        flags: list[Any] = []
+        if model.min_trade is not None or model.min_position is not None:
+            least = (
+                _scalar(model.min_trade, "--min-trade") + margin
+                if model.min_trade is not None
+                else 0.0  # no-float: allow -- no minimum
+            )
+            for side, most, value in (
+                ("sold", sold_most, sold_value(i, asset)),
+                ("bought", buy_most, bought_value(i, asset)),
+            ):
+                if most <= 0:
+                    continue
+                flag = cp.Variable(boolean=True, name=f"{side}_{i}_{asset}")
+                constraints[f"{label} {side} only if chosen"] = value <= most * flag
+                if least > 0:
+                    constraints[f"{label} {side}, if at all, at least the minimum"] = (
+                        value >= least * flag
+                    )
+                flags.append(flag)
+            if len(flags) == 2:
+                constraints[f"{label} bought or sold, not both"] = flags[0] + flags[1] <= 1
+        if model.min_position is None and model.max_holdings is None:
+            continue
+        cap = now + buy_most
+        if cap <= 0:
+            continue
+        holds = cp.Variable(boolean=True, name=f"holds_{i}_{asset}")
+        after = asset_value(i, asset)
+        constraints[f"{label} held only if counted"] = after <= cap * holds
+        if model.min_position is not None and flags:
+            least = _scalar(model.min_position, "--min-position") + margin
+            touched = sum(flags[1:], flags[0])
+            # Traded, it ends at nothing or at least the minimum; untouched,
+            # the bound falls away.
+            constraints[f"{label}, traded, ends at nothing or at least the minimum"] = (
+                after >= least * holds - least * (1 - touched)
+            )
+        count[i] = holds if i not in count else count[i] + holds
+    if model.max_holdings is not None:
+        for i, account in enumerate(accounts):
+            if account.fixed_holdings > model.max_holdings:
+                raise _refuse(
+                    f"{account.name} holds {account.fixed_holdings} instruments the model "
+                    f"cannot trade, more than --max-holdings {model.max_holdings}",
+                    "Allow more holdings, or trade what is held out.",
+                )
+            if i in count:
+                constraints[f"{account.name}: at most {model.max_holdings} holdings"] = (
+                    count[i] + account.fixed_holdings <= model.max_holdings
+                )
 
 
 def _figures(value: Decimal) -> Decimal:
