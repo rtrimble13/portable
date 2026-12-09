@@ -18,6 +18,32 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-09
+
+### Added
+
+- **`po rebalance --location-years N`: asset location by tax drag** (issue
+  #36, part 2, [ADR 0061](docs/adr/0061-po-from-first-principles.md)). Each
+  holding's drag is the tax a dollar of it is expected to owe on its
+  distributions in a year where it is held. It is the trailing twelve months'
+  distributions per share over today's price, each kind (qualified or
+  ordinary dividend, long- or short-term gain distribution, interest) at the
+  account's rate in force, and zero in a sheltered account. N years of it are
+  weighed in the solve against the tax of moving, so what is taxed heavily is
+  bought, and kept, in a sheltered account. No default: without the flag
+  nothing changes.
+  - **The trailing year** comes from the ledger, where some account held the
+    instrument every day of it, else from a `.bmk`'s stored dividends (the
+    target, or `--distributions FILE.bmk`), each at its declared character
+    (ADR 0055). With neither, it is refused, named; so is a year across a
+    split or merger, and a bond held directly.
+  - **`--relocate`**: a class inside its band may be sold in one account and
+    bought in another, its weight never reduced and raised no further than
+    its target, where the drag saved beats the tax. Without it, bands hold.
+  - Output schema `po-rebalance-1.1` adds `location`: each yield with its
+    distributions, each taxable account's drag by kind, and each holding's
+    drag a year before and, replayed, after. Drag is labelled an estimate.
+
 ## [0.22.0] - 2026-12-09
 
 ### Added

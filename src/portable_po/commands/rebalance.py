@@ -40,7 +40,7 @@ from portable_po.commands.propose import (
 
 __all__ = ["SCHEMA", "rebalance_command"]
 
-SCHEMA = "po-rebalance-1.0.json"
+SCHEMA = "po-rebalance-1.1.json"
 
 #: Stated on every rebalance: what the bands and the cash mean.
 BANDS = (
@@ -48,6 +48,15 @@ BANDS = (
     "its target. A class outside it is moved toward its target as far as the tax is "
     "worth, and may end still outside. Cash is what is left: each account keeps its own, "
     "and nothing is transferred between accounts."
+)
+
+#: Stated wherever asset location is weighed: what its drag is, and is not.
+LOCATION = (
+    "Drag is the tax a dollar held is expected to owe on its distributions in a year: "
+    "its trailing twelve months' distributions per share over its price today, each kind "
+    "at the rate the account's schedule in force sets for it, zero in a sheltered "
+    "account. It is an estimate: next year's distributions are not last year's. Cash's "
+    "interest is not counted."
 )
 
 
@@ -155,6 +164,38 @@ def rebalance_command(
             help="Keep this instrument as it is: counted, never traded. Repeatable.",
         ),
     ] = None,
+    location_years: Annotated[
+        str | None,
+        typer.Option(
+            "--location-years",
+            help=(
+                "Asset location: weigh this many years of each holding's drag, the tax "
+                "its trailing distributions would owe where it is held, against the tax "
+                "of moving it. No default: without it, where a holding sits is not weighed."
+            ),
+        ),
+    ] = None,
+    relocate: Annotated[
+        bool,
+        typer.Option(
+            "--relocate",
+            help=(
+                "With --location-years: a class inside its band may be sold in one "
+                "account and bought in another, its weight held, where the drag saved "
+                "beats the tax."
+            ),
+        ),
+    ] = False,
+    distributions: Annotated[
+        Path | None,
+        typer.Option(
+            "--distributions",
+            help=(
+                "With --location-years: a .bmk whose stored dividends give a holding's "
+                "trailing year where the ledger cannot. Default: a .bmk target itself."
+            ),
+        ),
+    ] = None,
     account: Annotated[
         list[str] | None,
         typer.Option(
@@ -178,6 +219,12 @@ def rebalance_command(
     only up to its target. A class outside it is moved toward its target as
     far as the tax is worth, and may end still outside. --no-sales invests a
     contribution without selling; --raise leaves cash for a withdrawal.
+
+    --location-years N weighs N years of each holding's drag where it is
+    held: its trailing twelve months' distributions, by character, at each
+    taxable account's rate, zero in a sheltered one. A holding with no
+    complete trailing year, in the ledger or a .bmk, is refused. --relocate
+    lets a class inside its band move between accounts for its drag.
 
     #16's exclusions hold: a gain lot within --long-term-window days of
     long-term is kept, a loss sale and a purchase of anything substantially
@@ -216,10 +263,22 @@ def rebalance_command(
             no_sales=no_sales,
             raises=tuple(_raise(r) for r in raise_ or ()),
             tolerance=number(tolerance, "--tolerance"),
+            location_years=(
+                None if location_years is None else number(location_years, "--location-years")
+            ),
+            relocate=relocate,
         )
+        if distributions is not None and location_years is None:
+            raise UsageError(
+                "--distributions gives trailing distributions for asset location, and no "
+                "--location-years asks for it",
+                remedy="Give --location-years N, or drop --distributions.",
+            )
         on = state.as_of()
         path = None if to == service.POLICY else Path(to)
-        model = None if path is None else book_from_index(state.open_index_file(path), on)
+        index = None if path is None else state.open_index_file(path)
+        model = None if index is None else book_from_index(index, on)
+        source = index if distributions is None else state.open_index_file(distributions)
         ctx = state.open_portfolio()
         repos = ctx.require_portfolio()
         found = service.rebalance(
@@ -228,6 +287,7 @@ def rebalance_command(
             request,
             as_of=on,
             staleness_tolerance_days=int(ctx.config.get("staleness_tolerance_days", 5)),
+            distributions=source if location_years is not None else None,
         )
         return _render(found, path, ctx.portfolio_name() or "portfolio")
 
@@ -367,6 +427,8 @@ def _data(found: service.Rebalance, path: Path | None) -> dict[str, Any]:
             "no_sales": request.no_sales,
             "raises": [{"account": r.account, "amount": r.amount} for r in request.raises],
             "tolerance": request.tolerance,
+            "location_years": request.location_years,
+            "relocate": request.relocate,
         },
         "bands": BANDS,
         "portfolio": {
@@ -377,10 +439,11 @@ def _data(found: service.Rebalance, path: Path | None) -> dict[str, Any]:
             "distance_after": found.distance_after,
         },
         "classes": [_class(c) for c in found.classes],
+        "location": _location(found.location),
         "tax_model": {
             "statement": TAX_MODEL,
-            "objective": "tax_per_dollar_moved x dollars off target + tax + cost x dollars "
-            "traded",
+            "objective": "tax_per_dollar_moved x dollars off target + tax + location_years x "
+            "drag + cost x dollars traded",
             "tie_break_per_dollar_traded": TIE_BREAK,
             "loss_treatment": "a negative tax at the lot's own rate; not netted, limited or "
             "carried forward",
@@ -412,6 +475,66 @@ def _data(found: service.Rebalance, path: Path | None) -> dict[str, Any]:
         },
         "tax_disclaimer": TAX_DISCLAIMER,
         "wash_sales_not_detected": list(WASH_SALES_NOT_DETECTED),
+    }
+
+
+def _location(found: service.Location | None) -> dict[str, Any] | None:
+    if found is None:
+        return None
+    return {
+        "statement": LOCATION,
+        "years": found.years,
+        "relocate": found.relocate,
+        "yields": [
+            {
+                "symbol": y.instrument.symbol,
+                "source": y.source,
+                "account": y.account,
+                "after": y.after.isoformat(),
+                "through": y.through.isoformat(),
+                "price": y.price,
+                "yield": y.total,
+                "by_kind": {str(kind): part for kind, part in y.by_kind().items()},
+                "distributions": [
+                    {
+                        "ex_date": d.ex_date.isoformat(),
+                        "kind": str(d.kind),
+                        "per_share": d.per_share,
+                        "source": d.source,
+                    }
+                    for d in y.distributions
+                ],
+            }
+            for y in found.yields
+        ],
+        "drags": [
+            {
+                "account": d.account,
+                "symbol": d.symbol,
+                "per_year": d.per_year,
+                "parts": [
+                    {"kind": str(kind), "yield": part, "rate": rate_}
+                    for kind, part, rate_ in d.parts
+                ],
+            }
+            for d in found.drags
+        ],
+        "holdings": [_location_line(line) for line in found.lines],
+        "drag_before": found.drag_before,
+        "drag_after": found.drag_after,
+        "model_drag": found.model_drag,
+    }
+
+
+def _location_line(line: service.LocationLine) -> dict[str, Any]:
+    return {
+        "account": line.account,
+        "symbol": line.symbol,
+        "per_year": line.per_year,
+        "value_before": line.value_before,
+        "value_after": line.value_after,
+        "drag_before": line.drag_before,
+        "drag_after": line.drag_after,
     }
 
 
@@ -447,6 +570,26 @@ def _notes(found: service.Rebalance) -> list[str]:
     )
     if request.no_sales:
         notes.append("--no-sales: nothing is sold; only cash is invested.")
+    if found.location is not None:
+        where = found.location
+        notes.append(LOCATION)
+        notes.append(
+            f"Asset location: {where.years} years of drag weighed; drag "
+            f"{where.drag_before} a year before, {where.drag_after} after, in the taxable "
+            "accounts. "
+            + (
+                "--relocate: a class inside its band may move between accounts, its weight "
+                "held."
+                if where.relocate
+                else "Bands hold: location steers only the trades the rebalance makes."
+            )
+        )
+        notes.extend(
+            f"Trailing year of {y.instrument.symbol}: {rate(y.total)}, from "
+            + (f"the ledger ({y.account})" if y.account else y.source)
+            + f", {y.after.isoformat()} to {y.through.isoformat()}."
+            for y in where.yields
+        )
     notes.append(
         "Replayed through pt's engines and rolled back: cash agrees with the proposal's "
         "own estimate to the cent in every account, and the largest weight difference, by "
@@ -551,10 +694,30 @@ def _render(found: service.Rebalance, path: Path | None, portfolio: str) -> Comm
         ),
         rows=tuple(realized_json(r) for a in found.accounts for r in a.realized),
     )
+    sections: tuple[Table, ...] = (classes, cash, realized)
+    if found.location is not None:
+        sections = (
+            classes,
+            Table(
+                title="Drag by taxable holding, a year (replayed)",
+                columns=(
+                    Column("account", "Account"),
+                    Column("symbol", "Symbol"),
+                    Column("per_year", "Drag", ColumnKind.RATE),
+                    Column("value_before", "Before", ColumnKind.MONEY),
+                    Column("drag_before", "Drag before", ColumnKind.MONEY),
+                    Column("value_after", "After", ColumnKind.MONEY),
+                    Column("drag_after", "Drag after", ColumnKind.MONEY),
+                ),
+                rows=tuple(_location_line(line) for line in found.location.lines),
+            ),
+            cash,
+            realized,
+        )
     return CommandResult(
         command="rebalance",
         table=trades,
-        sections=(classes, cash, realized),
+        sections=sections,
         data=_data(found, path),
         warnings=found.warnings,
         as_of=found.as_of,

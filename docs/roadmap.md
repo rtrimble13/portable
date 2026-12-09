@@ -354,7 +354,10 @@ checklist, not a dependency.
      `--no-sales` invests a contribution and `--raise` leaves cash for a
      withdrawal;
    - asset location, by each holding's tax drag from its trailing
-     distributions;
+     distributions. *Done*: `po rebalance --location-years N` weighs N years
+     of each holding's drag where it is held, its trailing year read from the
+     ledger or a `.bmk`, and `--relocate` moves a class inside its band
+     between accounts where the drag saved beats the tax;
    - minimum trade size, minimum position size and cardinality (whole shares
      already hold).
 

@@ -311,3 +311,56 @@ def test_accounts_and_groups_are_not_both_targets() -> None:
     )
     with pytest.raises(PortableError, match=r"each account.s targets and a portfolio.s groups"):
         solve_tax_model(mixed)
+
+
+def _located(*, bond_tax: str = "0", ira_buys_bonds: bool = True) -> TaxModel:
+    """A, taxable, holds 100 BND; IRA holds 100 XYZ. Both classes sit at target.
+
+    A dollar of BND in A is to owe 5 cents of tax over the horizon, a dollar
+    of XYZ there half a cent; nothing in the IRA owes any. Each class is
+    inside its band: never reduced, and raised by nothing.
+    """
+    units = {"XYZ": D(100), "BND": D(100)}
+    groups = (
+        GroupTerm("bonds", D(10000), {(0, "BND"): D(1), (1, "BND"): D(1)}, most_bought=D(0)),
+        GroupTerm("equity", D(10000), {(0, "XYZ"): D(1), (1, "XYZ"): D(1)}, most_bought=D(0)),
+        GroupTerm(CASH, D(0), {}, holds_cash=True),
+    )
+    return TaxModel(
+        accounts=(
+            account("A", targets={}, buyable={"XYZ": "200"}),
+            account("IRA", targets={}, buyable={"BND": "200"} if ira_buys_bonds else {}),
+        ),
+        lots=(lot("A/BND", "BND", "100", bond_tax), lot("IRA/XYZ", "XYZ", "100", "0", at=1)),
+        unit_values=units,
+        conflicts={},
+        tax_per_dollar_moved=LAMBDA,
+        cost_per_dollar=D(0),
+        scale=D(20000),
+        groups=groups,
+        drag={(0, "BND"): D("0.05"), (0, "XYZ"): D("0.005")},
+    )
+
+
+def test_drag_draws_a_heavily_taxed_asset_to_the_sheltered_account() -> None:
+    # Swapping saves $450 of drag, costs no tax, and leaves both classes where
+    # they were: the bonds go to the IRA and the equity to A.
+    solution = solve_tax_model(_located())
+    assert solution.sold == {"A/BND": D(100), "IRA/XYZ": D(100)}
+    assert solution.bought == {(0, "XYZ"): D(100), (1, "BND"): D(100)}
+    assert solution.distance == pytest.approx(0)
+    assert solution.drag == pytest.approx(50)
+
+
+def test_drag_saved_does_not_outweigh_the_tax_of_moving() -> None:
+    # $1,000 of tax to save $450 of drag: nothing moves.
+    solution = solve_tax_model(_located(bond_tax="10"))
+    assert solution.sold == {}
+    assert solution.bought == {}
+    assert solution.drag == pytest.approx(500)
+
+
+def test_a_class_inside_its_band_is_never_reduced() -> None:
+    # Nothing can buy the bonds back, so A may not sell them, whatever the drag.
+    solution = solve_tax_model(_located(ira_buys_bonds=False))
+    assert "A/BND" not in solution.sold

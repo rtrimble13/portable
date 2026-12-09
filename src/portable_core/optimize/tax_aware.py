@@ -14,7 +14,7 @@ wash are bought; never both.
 **The objective**, every term in dollars and the whole divided by the
 portfolio's value (§5's "over the value of the portfolio")::
 
-    λ * (dollars off target) + Σ tax + (cost + tie-break) * (dollars traded)
+    λ * (dollars off target) + Σ tax + Σ drag + (cost + tie-break) * (dollars traded)
 
 * *Dollars off target*, in each account: half the sum, over its assets and
   its cash, of how far each one's value after the trades is from its target
@@ -30,6 +30,11 @@ portfolio's value (§5's "over the value of the portfolio")::
   on the proposal's date. A sheltered account's rate is zero. A loss is a
   negative tax, so harvesting is part of the objective, not a feature beside
   it.
+* *Drag*, given :attr:`TaxModel.drag` (asset location, issue #36): each
+  holding's value after the trades in each account times the tax a dollar of
+  it is expected to owe on its distributions over the stated horizon. Zero in
+  a sheltered account, so an asset whose income is taxed heavily is drawn
+  there, and one taxed lightly to a taxable account.
 * *Cost* is a stated penalty per dollar traded, in the solve only. The
   tie-break, :data:`TIE_BREAK`, is a millionth of a dollar per dollar traded,
   so that among trades that cost the same, fewer are proposed: without it a
@@ -51,7 +56,7 @@ account holds whole shares; every figure the proposal reports is the replay's.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from typing import Any, Final
 
@@ -154,7 +159,11 @@ class GroupTerm:
     #: What the trades cannot change: accounts not traded, what is held out,
     #: accrued interest beside its bond, and less any cash to be raised.
     fixed: Decimal = Decimal(0)
-    #: The most its value may rise through buys, in dollars; None for no bound.
+    #: How far its value may rise through the trades, net of what they sell
+    #: of it, in dollars: between nothing and this. None for no bound. A class
+    #: inside its band is bounded so: it is never reduced, and is raised only
+    #: to its target. Where its holdings may be sold (to relocate them, issue
+    #: #36), what is sold in one account is bought back in another.
     most_bought: Decimal | None = None
 
 
@@ -177,6 +186,10 @@ class TaxModel:
     #: A portfolio-level target's classes. Given, they replace each account's
     #: own targets, which are then empty.
     groups: tuple[GroupTerm, ...] = ()
+    #: (account index, asset) to the tax a dollar of it held after the trades
+    #: is expected to owe on its distributions, over the horizon asked for:
+    #: asset location. Absent, nothing is drawn by where an asset is held.
+    drag: Mapping[tuple[int, str], Decimal] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +211,9 @@ class TaxSolution:
     #: The solve's own dollars off target, from its returned point.
     distance: Decimal
     solved: Solved
+    #: The solve's own drag over the horizon, from its returned point: zero
+    #: without :attr:`TaxModel.drag`.
+    drag: Decimal = Decimal(0)
 
 
 def _vector(values: Sequence[Decimal], what: str) -> Array:
@@ -367,21 +383,25 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
                     found = found + buy_values[k] * buys.x[k]
         return found
 
-    def asset_value(i: int, asset: str) -> Any:
-        """The value of *asset* in account *i* after the trades: now - sold + bought."""
-        value: Any = cp.Constant(held(i, asset) * unit[asset])
+    def sold_value(i: int, asset: str) -> Any:
+        found: Any = _NOTHING
         if sells is not None:
             for k, t in enumerate(lots):
                 if t.account == i and t.asset == asset:
-                    value = value - sell_values[k] * sells.x[k]
-        return value + bought_value(i, asset)
+                    found = found + sell_values[k] * sells.x[k]
+        return found
+
+    def asset_value(i: int, asset: str) -> Any:
+        """The value of *asset* in account *i* after the trades: now - sold + bought."""
+        value: Any = cp.Constant(held(i, asset) * unit[asset])
+        return value - sold_value(i, asset) + bought_value(i, asset)
 
     # Each account's cash after its trades, never below its floor.
     cash_after: list[Any] = []
     for i, account in enumerate(accounts):
         mine = [k for k, t in enumerate(lots) if t.account == i]
         mine_buys = [k for k, (j, _) in enumerate(buys_index) if j == i]
-        sold_value = (
+        proceeds = (
             sum((sell_values[k] * sells.x[k] for k in mine), start=_NOTHING)
             if sells is not None and mine
             else _NOTHING
@@ -394,10 +414,10 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         cash = _scalar(account.cash, f"{account.name}'s cash")
         floor = _scalar(account.cash_floor, f"{account.name}'s cash floor")
         constraints[f"{account.name}: cash after its trades at least its floor"] = (
-            cash + sold_value - spent >= floor
+            cash + proceeds - spent >= floor
         )
         receivable = _scalar(account.receivable, f"{account.name}'s receivables")
-        cash_after.append(cash + receivable + sold_value - spent)
+        cash_after.append(cash + receivable + proceeds - spent)
 
     distance_terms: list[Any] = []
     if model.groups:
@@ -409,7 +429,7 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
             for (i, asset), share in sorted(group.members.items()):
                 weight = _scalar(share, f"{group.name}'s share of {asset}")
                 value = value + weight * asset_value(i, asset)
-                rise = rise + weight * bought_value(i, asset)
+                rise = rise + weight * (bought_value(i, asset) - sold_value(i, asset))
             if group.holds_cash:
                 for after in cash_after:
                     value = value + after
@@ -418,6 +438,7 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
                 constraints[f"{group.name}: bought only to its target"] = rise <= _scalar(
                     group.most_bought, f"{group.name}'s most bought"
                 )
+                constraints[f"{group.name}: never reduced"] = rise >= 0
         gap = cp.Variable(len(lines), nonneg=True, name="off")
         stacked = hstack(lines)
         constraints["off target, above"] = gap >= stacked
@@ -477,7 +498,15 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         traded = traded + sell_values @ sells.x
     if buys is not None:
         traded = traded + buy_values @ buys.x
-    objective = (lam * distance + tax + per_dollar * traded) / scale
+    drag: Any = _NOTHING
+    for (i, asset), per_dollar_held in sorted(model.drag.items()):
+        if asset not in unit:
+            raise _refuse(
+                f"a drag is given for {asset}, which the model holds no value for",
+                "Drag is given only for what the model trades.",
+            )
+        drag = drag + _scalar(per_dollar_held, f"the drag on {asset}") * asset_value(i, asset)
+    objective = (lam * distance + tax + drag + per_dollar * traded) / scale
     program = Program(objective=cp.Minimize(objective), constraints=constraints)
     solved = solve(program, solver=SolverName.HIGHS)
 
@@ -515,6 +544,7 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         tax=_read(tax.value),
         distance=_read(distance.value),
         solved=solved,
+        drag=_read(drag.value),
     )
 
 

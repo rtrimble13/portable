@@ -90,6 +90,7 @@ __all__ = [
     "month_groups",
     "month_parts",
     "ordinary_income_rate",
+    "rate_of",
     "taxes",
 ]
 
@@ -389,7 +390,7 @@ def _income(
             ]
     found: list[TaxEvent] = []
     for part_kind, part in parts:
-        rate = _rate(part_kind, schedule, character)
+        rate = rate_of(part_kind, schedule, character)
         with money_context():
             tax = quantize_money(part * rate)
         found.append(
@@ -492,7 +493,7 @@ def _bond_interest(
                 problems.append(TaxProblem(day, day, refusal))
                 day += _DAY
                 continue
-            rate = _rate(TaxKind.INSTRUMENT_INTEREST, schedule, character)
+            rate = rate_of(TaxKind.INSTRUMENT_INTEREST, schedule, character)
             with decimal.localcontext(RETURN_CONTEXT):
                 tax = income * rate
             events.append(
@@ -516,7 +517,9 @@ def _gap(repos: Repositories, instrument_id: int, first: date, last: date | None
     return TaxProblem(first, last, _undeclared_interest(repos, instrument_id, first))
 
 
-def _rate(kind: TaxKind, schedule: TaxRateSchedule, character: TaxCharacter | None) -> Decimal:
+def rate_of(
+    kind: TaxKind, schedule: TaxRateSchedule, character: TaxCharacter | None
+) -> Decimal:
     """The rate on *kind*, as `pt tax` combines rates, less any declared exemption.
 
     ``(1 - federal exempt) x (federal + NIIT) + (1 - state exempt) x state``:
