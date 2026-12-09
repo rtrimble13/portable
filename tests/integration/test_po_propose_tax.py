@@ -52,7 +52,7 @@ import pytest
 from portable_core.domain.enums import ReliefMethod
 from portable_core.errors import ReconciliationBreakError, ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
-from portable_core.optimize.tax_aware import TaxModel, TaxSolution
+from portable_core.optimize.tax_aware import TaxModel, TaxSolution, solve_tax_model
 from portable_core.persistence.connection import open_index, open_portfolio
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
@@ -523,7 +523,7 @@ def test_a_trade_under_the_minimum_is_a_disagreement_on_the_replay(
 ) -> None:
     # A solve that ignored --min-trade sells three XYZ, $300, under $400: the
     # replay's Decimal check refuses it.
-    real = proposal_tax.solve_tax_model
+    real = solve_tax_model
 
     def careless(model: TaxModel) -> TaxSolution:
         return real(dataclasses.replace(model, min_trade=None))
