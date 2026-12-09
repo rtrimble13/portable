@@ -869,6 +869,77 @@ minimum trade size, minimum position size and cardinality.
 
   `po` writes nothing.
 
+## As built: #36, part 2, asset location (2026-12-09)
+
+- **Opt-in, over a stated horizon** (the owner). `po rebalance
+  --location-years N` adds N years of each holding's **drag** to the
+  objective, undiscounted. Drag is the tax a dollar of the holding is expected
+  to owe on its distributions in a year, in the account that holds it. The
+  objective's other terms are one-off dollars, and a yearly figure has no
+  natural weight against them without a horizon. N has no default. Without
+  it, where a holding sits is not weighed, and `po rebalance` answers as
+  0.22.0 did.
+- **The drag** is the trailing twelve months' distributions per share over
+  the price today, split by kind. Each kind is taxed at the rate the account's
+  schedule in force on `--as-of` sets for it, by the after-tax return's own
+  rate function (ADR 0053):
+  - a qualified dividend;
+  - an ordinary dividend;
+  - a fund's long-term or short-term gain distribution;
+  - interest.
+
+  A declared federal or state exemption applies to dividends and interest.
+  A sheltered account's drag is zero. The model's term is linear: drag × N ×
+  each holding's value after the trades, in each taxable account.
+- **Where the trailing year comes from** (the owner):
+  1. **The ledger**, where some account held the instrument on every day of
+     the year. The year is read from that account. The ledger is replayed once
+     across the year (`replay.over_dates`) for the shares held at the close
+     before each ex-date. Each distribution is divided by those shares. A
+     dividend's character is the row's own, else the declaration in force on
+     its ex-date (ADR 0055).
+  2. **Otherwise a `.bmk`**: the target itself, or `--distributions
+     FILE.bmk` under the policy. It gives its stored cash dividends per share
+     over the year, at the character the `.port` declares, over its own close
+     on `--as-of`. A `.bmk` refused here:
+     - has closes that do not reach back a year;
+     - has no close within the staleness tolerance;
+     - shows a split in the year.
+  3. **Otherwise it is refused**, every instrument named with why. A part year
+     is never scaled up to a whole one, and no yield is assumed.
+- **What needs a year:** every instrument a taxable account may sell or buy
+  in the solve. A sheltered account's holdings need none. Nor does anything no
+  trade can move (`--hold`, an untraded account), since its drag is the same
+  whatever is proposed.
+- **Refused:**
+  - a split, merger or other change of shares inside the year, from either
+    source, since a distribution per share before it is not one after it;
+  - a bond held directly, whose interest accrues by its coupon, which
+    location does not model yet.
+
+  Cash's interest is not counted, and the report says so.
+- **Bands hold; `--relocate` lifts them for location only** (the owner). By
+  default, location steers only the trades the rebalance makes anyway: which
+  account sells, which buys, and where new cash goes. `--relocate` lets a
+  class inside its band be sold in one account and bought in another. The
+  class's cap becomes net: what its trades add, less what they sell, lies
+  between nothing and its target less its value. So the class is never
+  reduced and is raised no further than its target. In part 1, nothing inside
+  a band was sold, so the net cap reproduces part 1 exactly. `--relocate`
+  requires `--location-years` and refuses `--no-sales`.
+- **Reported, as an estimate.** `po-rebalance-1.1` adds `location`, null
+  without the flag. It carries:
+  - each holding's trailing year: its source, the account or `.bmk` it was
+    read from, each distribution with its kind and its row, and the yield by
+    kind;
+  - each taxable account's drag per dollar, with its rate by kind;
+  - each taxable holding's drag in dollars a year, before and replayed after;
+  - the solve's own drag over the horizon.
+
+  The figures are the replay's values times the drag. No ledger event checks
+  the drag itself, so it is labelled an estimate: next year's distributions
+  are not last year's.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

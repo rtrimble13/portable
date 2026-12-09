@@ -27,6 +27,14 @@ an underweight class no account may buy is refused, never guessed. For a
 ``--raise ACCOUNT=AMOUNT`` leaves that much more cash in the account, for a
 withdrawal, and the target is the portfolio less it.
 
+**Asset location** (part 2, :mod:`.location`): ``--location-years N`` adds N
+years of each holding's drag -- the tax its distributions are expected to
+owe where it is held -- to the solve, so what is taxed heavily is bought, and
+kept, in a sheltered account. Bands still hold: location steers the trades
+the rebalance makes. ``--relocate`` lets a class inside its band be sold in
+one account and bought back in another, its weight never reduced and raised
+no further than its target, where the drag saved beats the tax.
+
 Every figure reported is the replay's (ADR 0061 §6), as in `po propose`: each
 account's cash and weights, and each class's weight, must agree with the
 proposal's own estimate, and the tax with the sale path's. `po` writes
@@ -48,9 +56,16 @@ from portable_core.domain.models import Account, Instrument
 from portable_core.errors import DataUnavailableError, ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
 from portable_core.optimize.tax_aware import GroupTerm, TaxModel, solve_tax_model
+from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import allocation
 from portable_core.services.holdings import HoldingLine, LineKind, holdings_on
+from portable_core.services.location import (
+    AccountDrag,
+    TrailingYield,
+    drag_rates,
+    trailing_yields,
+)
 from portable_core.services.proposal import (
     DEFAULT_TOLERANCE,
     AccountProposal,
@@ -91,6 +106,8 @@ __all__ = [
     "INSIDE",
     "POLICY",
     "ClassLine",
+    "Location",
+    "LocationLine",
     "Raise",
     "Rebalance",
     "RebalanceRequest",
@@ -149,8 +166,29 @@ class RebalanceRequest:
     no_sales: bool = False
     raises: tuple[Raise, ...] = ()
     tolerance: Decimal = DEFAULT_TOLERANCE
+    #: Asset location: the years of drag weighed against the tax of moving;
+    #: None for none.
+    location_years: Decimal | None = None
+    #: A class inside its band may be moved between accounts for its drag.
+    relocate: bool = False
 
     def __post_init__(self) -> None:
+        if self.location_years is not None and self.location_years <= 0:
+            raise _refuse(
+                f"--location-years must be more than 0, got {self.location_years}",
+                remedy="It is how many years of each holding's drag the solve weighs.",
+            )
+        if self.relocate and self.location_years is None:
+            raise _refuse(
+                "--relocate moves holdings between accounts for their drag, and no "
+                "--location-years says how much drag is worth",
+                remedy="Give --location-years N, or drop --relocate.",
+            )
+        if self.relocate and self.no_sales:
+            raise _refuse(
+                "--relocate sells to move holdings, and --no-sales sells nothing",
+                remedy="Drop one of them.",
+            )
         if self.band is not None and self.band < 0:
             raise _refuse(
                 f"--band must not be negative, got {self.band}",
@@ -221,6 +259,44 @@ class ClassLine:
 
 
 @dataclass(frozen=True, slots=True)
+class LocationLine:
+    """One holding in one taxable account: its drag before and after the trades."""
+
+    account: str
+    symbol: str
+    #: Tax per dollar held, a year.
+    per_year: Decimal
+    value_before: Decimal
+    value_after: Decimal
+    #: Dollars of tax a year, at the value before and the replay's after.
+    drag_before: Decimal
+    drag_after: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Location:
+    """What asset location weighed: each yield, each account's drag, and the totals."""
+
+    years: Decimal
+    relocate: bool
+    yields: tuple[TrailingYield, ...]
+    drags: tuple[AccountDrag, ...]
+    lines: tuple[LocationLine, ...]
+    #: The solve's own drag over the horizon, from its returned point.
+    model_drag: Decimal
+
+    @property
+    def drag_before(self) -> Decimal:
+        with money_context():
+            return sum((line.drag_before for line in self.lines), ZERO)
+
+    @property
+    def drag_after(self) -> Decimal:
+        with money_context():
+            return sum((line.drag_after for line in self.lines), ZERO)
+
+
+@dataclass(frozen=True, slots=True)
 class Rebalance:
     """A portfolio's trades to a portfolio-level target, replayed."""
 
@@ -244,6 +320,7 @@ class Rebalance:
     washes: tuple[WashNotice, ...]
     tax_model: TaxModelReport
     warnings: tuple[str, ...] = ()
+    location: Location | None = None
 
     @property
     def trades(self) -> tuple[Trade, ...]:
@@ -466,8 +543,12 @@ def rebalance(
     *,
     as_of: date,
     staleness_tolerance_days: int,
+    distributions: IndexRepositories | None = None,
 ) -> Rebalance:
     """The trades that move the portfolio to *target*, or to its policy when None.
+
+    *distributions* is the `.bmk` a trailing year is read from where the
+    ledger has none, for asset location.
 
     Raises:
         ValidationError: what cannot be weighed or bought, named; the solve's
@@ -575,10 +656,23 @@ def rebalance(
             cash_floor=floor,
             on=as_of,
         )
-    _exclude_sales(book, goal, frozen, no_sales=request.no_sales)
+    _exclude_sales(book, goal, frozen, no_sales=request.no_sales, relocate=request.relocate)
     _require_raisable(book, plans, raises)
     find_conflicts(repos, book, [i for p in plans for i in _vehicles_for(goal, p.account)])
     groups = _groups(book, plans, goal, lines, target_value, most, raised)
+    drags: dict[tuple[int, int], AccountDrag] = {}
+    yields: dict[int, TrailingYield] = {}
+    model_drag: dict[tuple[int, str], Decimal] = {}
+    if request.location_years is not None:
+        yields, drags, model_drag = _location(
+            repos,
+            book,
+            plans,
+            request.location_years,
+            as_of=as_of,
+            distributions=distributions,
+            staleness_tolerance_days=staleness_tolerance_days,
+        )
     model = TaxModel(
         accounts=tuple(book.accounts),
         lots=tuple(entry.term for entry in book.lots),
@@ -588,6 +682,7 @@ def rebalance(
         cost_per_dollar=request.tax.cost_bps * _BPS,
         scale=total,
         groups=groups,
+        drag=model_drag,
     )
     solution = solve_tax_model(model)
     fill_sales(repos, book, solution)
@@ -661,6 +756,23 @@ def rebalance(
     with money_context():
         total_after = sum(after_values.values(), ZERO) - raised
     after = _by_class(_less_raised(after_values, raised), goal.of_asset)
+    location = (
+        None
+        if request.location_years is None
+        else Location(
+            years=request.location_years,
+            relocate=request.relocate,
+            yields=tuple(
+                yields[k] for k in sorted(yields, key=lambda k: yields[k].instrument.symbol)
+            ),
+            drags=tuple(
+                drags[k]
+                for k in sorted(drags, key=lambda k: (drags[k].account, drags[k].symbol))
+            ),
+            lines=_location_lines(plans, drags, replayed.values),
+            model_drag=quantize_money(solution.drag),
+        )
+    )
     return Rebalance(
         as_of=as_of,
         target=target,
@@ -680,6 +792,7 @@ def rebalance(
         washes=replayed.washes,
         tax_model=report,
         warnings=(*warned, *replayed.warnings),
+        location=location,
     )
 
 
@@ -717,14 +830,22 @@ def _require_vehicles(
         )
 
 
-def _exclude_sales(book: TaxBook, goal: _Targets, frozen: set[str], *, no_sales: bool) -> None:
-    """A holding in a class inside its band is never sold; nothing is, with --no-sales."""
+def _exclude_sales(
+    book: TaxBook, goal: _Targets, frozen: set[str], *, no_sales: bool, relocate: bool
+) -> None:
+    """A holding in a class inside its band is never sold; nothing is, with --no-sales.
+
+    With ``--relocate`` it may be sold, and the model holds its class: never
+    reduced, raised no further than its target.
+    """
     for index, entry in enumerate(book.lots):
         term = entry.term
         if term.sellable <= 0:
             continue
         if no_sales:
             book.lots[index] = replace(entry, term=replace(term, sellable=ZERO))
+            continue
+        if relocate:
             continue
         inside = sorted(c for c, _ in goal.of_asset[term.asset] if c in frozen)
         if not inside:
@@ -827,6 +948,95 @@ def _groups(
             )
         )
     return tuple(groups)
+
+
+def _location(
+    repos: Repositories,
+    book: TaxBook,
+    plans: Sequence[Plan],
+    years: Decimal,
+    *,
+    as_of: date,
+    distributions: IndexRepositories | None,
+    staleness_tolerance_days: int,
+) -> tuple[
+    dict[int, TrailingYield],
+    dict[tuple[int, int], AccountDrag],
+    dict[tuple[int, str], Decimal],
+]:
+    """Each taxable account's drag on what it may hold after the trades, over *years*.
+
+    Every instrument a taxable account may sell or buy needs a trailing year;
+    a sheltered account's need not, since its drag is zero, and nor does what
+    no trade can move.
+    """
+    instruments: dict[str, Instrument] = {}
+    for plan in plans:
+        for instrument in plan.instruments.values():
+            instruments.setdefault(instrument.symbol, instrument)
+    # What the trades can change: a lot that may be sold, or a buy that may be
+    # made. What neither can move drags the same whatever is proposed.
+    in_model: dict[int, set[str]] = {
+        i: {asset for asset, most in terms.buyable.items() if most > 0}
+        for i, terms in enumerate(book.accounts)
+    }
+    for entry in book.lots:
+        if entry.term.sellable > 0:
+            in_model[entry.term.account].add(entry.term.asset)
+    taxable = [i for i, plan in enumerate(plans) if plan.account.is_taxable]
+    needed = sorted({a for i in taxable for a in in_model[i] if a != CASH})
+    chosen = [instruments[a] for a in needed]
+    prices = {instruments[a].instrument_id: book.unit_values[a] for a in needed}
+    yields = trailing_yields(
+        repos,
+        chosen,
+        prices,
+        as_of=as_of,
+        index=distributions,
+        staleness_tolerance_days=staleness_tolerance_days,
+    )
+    drags = drag_rates(repos, [plans[i].account for i in taxable], yields, as_of=as_of)
+    model: dict[tuple[int, str], Decimal] = {}
+    for i in taxable:
+        for asset in sorted(in_model[i] - {CASH}):
+            drag = drags[(plans[i].account.account_id, instruments[asset].instrument_id)]
+            with money_context():
+                model[(i, asset)] = drag.per_year * years
+    return yields, drags, model
+
+
+def _location_lines(
+    plans: Sequence[Plan],
+    drags: Mapping[tuple[int, int], AccountDrag],
+    replayed: Mapping[int, Mapping[str, Decimal]],
+) -> tuple[LocationLine, ...]:
+    """Each taxable holding's drag a year, before and as replayed after."""
+    found: list[LocationLine] = []
+    for plan in plans:
+        if not plan.account.is_taxable:
+            continue
+        before = asset_values(plan.lines)[0]
+        after = replayed[plan.account.account_id]
+        for (account_id, _), drag in sorted(drags.items(), key=lambda kv: kv[1].symbol):
+            if account_id != plan.account.account_id:
+                continue
+            value_before = before.get(drag.symbol, ZERO)
+            value_after = after.get(drag.symbol, ZERO)
+            if value_before == 0 and value_after == 0:
+                continue
+            with money_context():
+                found.append(
+                    LocationLine(
+                        account=plan.account.name,
+                        symbol=drag.symbol,
+                        per_year=drag.per_year,
+                        value_before=quantize_money(value_before),
+                        value_after=quantize_money(value_after),
+                        drag_before=quantize_money(value_before * drag.per_year),
+                        drag_after=quantize_money(value_after * drag.per_year),
+                    )
+                )
+    return tuple(found)
 
 
 def _estimated_values(

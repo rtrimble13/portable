@@ -453,7 +453,7 @@ moves, against the 5¢ a dollar is worth, so nothing is traded and
 `distance_after` stays 10000.00. Bought a year and a half ago, the same lot
 is long-term, 3¢ a dollar at 15%, and is sold.
 
-`po rebalance` (`po-rebalance-1.0`, ADR 0061, issue #36) is the trades that
+`po rebalance` (`po-rebalance-1.1`, ADR 0061, issue #36) is the trades that
 move the whole portfolio to a portfolio-level target, by one tax-aware solve
 across every account that trades, each keeping its own cash.
 
@@ -463,8 +463,9 @@ across every account that trades, each keeping its own cash.
 - **`classes`** give each class's `target` and `band`, its `value_before`,
   `weight_before` and `status_before` (`inside`, `above` or `below`, as
   `pt allocation drift` judges it), and `inside_band_before`. Such a class is
-  never sold, and `most_bought` is how far its value could rise: to its
-  target, never past it. `vehicles` are what it could be bought through, as
+  never reduced, and `most_bought` is how far its value could rise: to its
+  target, never past it. It is never sold either, unless `--relocate` moves
+  it between accounts, its weight held. `vehicles` are what it could be bought through, as
   `ACCOUNT:SYMBOL`. Then `estimated_weight`, and the replay's `value_after`,
   `weight_after` and `status_after`. A class may end outside its band where
   moving it would cost more tax than λ allows, and says so.
@@ -475,9 +476,33 @@ across every account that trades, each keeping its own cash.
   `raised`, its trades, its weights estimated and replayed, the lots sold, and
   the replayed, estimated and model tax. `counted` names the accounts counted
   toward the target and not traded, with why.
-- **`tax_model`** is `po propose --tax-aware`'s, and `excluded_lots` may carry
-  `in_band`. `parameters` record λ, the long-term window, the cost, the
-  vehicles, `band`, `cash_weight`, `no_sales`, `raises` and the tolerance.
+- **`location`** is null unless `--location-years` is given (1.1). It
+  carries:
+  - `years` and `relocate`;
+  - `yields`: each instrument a taxable account may trade, with its trailing
+    year. That is `source` (`ledger`, or the `.bmk`'s name), the `account` it
+    was read from, `after` and `through`, the `price` it is over, the `yield`
+    and its `by_kind` parts (`qualified_dividend`, `ordinary_dividend`,
+    `long_term_distribution`, `short_term_distribution`,
+    `instrument_interest`), and each of its `distributions` per share, with
+    the row or `.bmk` dividend it came from;
+  - `drags`: each taxable account's tax `per_year` on a dollar of each
+    instrument, with the yield and rate of each part;
+  - `holdings`: each taxable holding's value and drag in dollars a year,
+    before and replayed after;
+  - `drag_before`, `drag_after` and the solve's own `model_drag` over the
+    horizon.
+
+  Drag is an estimate, from last year's distributions, and the `statement`
+  says so.
+- **`tax_model`** is `po propose --tax-aware`'s, its objective with
+  `location_years x drag` added, and `excluded_lots` may carry `in_band`.
+  `parameters` record:
+  - λ, the long-term window and the cost;
+  - the vehicles, `band` and `cash_weight`;
+  - `no_sales` and `raises`;
+  - the tolerance;
+  - `location_years` and `relocate`.
 - **The check** is `po propose`'s, by account, and each class's replayed
   weight against its estimate too. A disagreement is
   `PT-E-PROPOSAL-DISAGREES` (exit 6), with no output here. Nothing is

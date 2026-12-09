@@ -27,7 +27,7 @@ from tests.unit.test_json_schemas import _validator
 pytestmark = pytest.mark.integration
 
 ON = "2025-12-01"
-SCHEMA = "po-rebalance-1.0.json"
+SCHEMA = "po-rebalance-1.1.json"
 LAMBDA = "0.05"
 BONDS = ("--vehicle", "bonds=BND")
 
@@ -308,3 +308,260 @@ def test_the_table_lists_trades_and_classes(run_po: CliRunner, household: Path) 
                     *BONDS)  # fmt: skip
     assert "Classes (replayed)" in result.stdout
     assert "Off target: 10000.00 before, 0.00 after" in result.stdout
+
+
+# ── asset location (part 2) ──────────────────────────────────────────────────
+#
+# BND pays $1 a share a quarter, $4 a year on a price of 100: a 4% yield, all
+# ordinary dividends, so 1.48 cents of tax a year on each dollar of it T
+# holds at 37%, and nothing in the IRA. XYZ pays nothing.
+
+QUARTERS = ("2025-01-02", "2025-04-01", "2025-07-01", "2025-10-01")
+LOCATED = ("--vehicle", "bonds=BND", "--vehicle", "equity=XYZ")
+
+
+def _household_with_classes(pt: Any) -> None:
+    pt("allocation", "class", "add", "equity", "--description", "Stocks")
+    pt("allocation", "class", "add", "bonds", "--description", "Bonds")
+    for symbol in ("XYZ", "BND"):
+        pt("instrument", "add", symbol, "--type", "etf")
+    pt("--as-of", "2024-01-02", "allocation", "classify", "XYZ", "equity")
+    pt("--as-of", "2024-01-02", "allocation", "classify", "BND", "bonds")
+    pt("account", "add", "--name", "T", "--type", "taxable", "--opened", "2024-01-02",
+       "--relief-method", "fifo")  # fmt: skip
+    pt("account", "tax-rates", "set", "-a", "T", "--short", "0.37", "--long", "0.15",
+       "--effective-from", "2024-01-01")  # fmt: skip
+    pt("account", "add", "--name", "IRA", "--type", "tax_deferred", "--opened", "2024-01-02",
+       "--relief-method", "fifo")  # fmt: skip
+
+
+def _finish(pt: Any) -> None:
+    for symbol in ("XYZ", "BND"):
+        pt("price", "set", symbol, "--price", "100", "--date", ON)
+    pt("allocation", "target", "set", "equity=0.5:0.05", "bonds=0.5:0.05", "cash=0:0.02",
+       "--effective-from", "2024-01-02")  # fmt: skip
+
+
+def _build_located(run_pt: CliRunner, portfolio: Path) -> None:
+    """T: 100 XYZ and $10,100 of cash. IRA: 90 XYZ, 10 BND paying $40, $40 of cash.
+
+    $31,040 in all: equity $19,000, bonds $1,000, cash $11,040.
+    """
+    run_pt("init", str(portfolio), "--name", "Located", "--inception", "2024-01-02")
+
+    def pt(*args: str) -> None:
+        run_pt("--port", str(portfolio), *args)
+
+    _household_with_classes(pt)
+    pt("cash", "deposit", "-a", "T", "--amount", "20000", "--date", "2024-01-02")
+    pt("buy", "XYZ", "--qty", "100", "--price", "99", "--date", "2024-06-03", "-a", "T")
+    pt("cash", "deposit", "-a", "IRA", "--amount", "10000", "--date", "2024-01-02")
+    pt("buy", "XYZ", "--qty", "90", "--price", "90", "--date", "2024-06-03", "-a", "IRA")
+    pt("buy", "BND", "--qty", "10", "--price", "100", "--date", "2024-06-03", "-a", "IRA")
+    for on in QUARTERS:
+        pt("income", "dividend", "BND", "--non-qualified", "-a", "IRA", "--amount", "10",
+           "--ex-date", on, "--pay-date", on)  # fmt: skip
+    _finish(pt)
+
+
+def _build_misplaced(run_pt: CliRunner, portfolio: Path) -> None:
+    """T: 100 BND bought at 99, paying $400 a year. IRA: 100 XYZ. Both at target."""
+    run_pt("init", str(portfolio), "--name", "Misplaced", "--inception", "2024-01-02")
+
+    def pt(*args: str) -> None:
+        run_pt("--port", str(portfolio), *args)
+
+    _household_with_classes(pt)
+    pt("cash", "deposit", "-a", "T", "--amount", "9900", "--date", "2024-01-02")
+    pt("buy", "BND", "--qty", "100", "--price", "99", "--date", "2024-06-03", "-a", "T")
+    for on in QUARTERS:
+        pt("income", "dividend", "BND", "--non-qualified", "-a", "T", "--amount", "100",
+           "--ex-date", on, "--pay-date", on)  # fmt: skip
+    pt("cash", "withdraw", "-a", "T", "--amount", "400", "--date", "2025-10-02")
+    pt("cash", "deposit", "-a", "IRA", "--amount", "9000", "--date", "2024-01-02")
+    pt("buy", "XYZ", "--qty", "100", "--price", "90", "--date", "2024-06-03", "-a", "IRA")
+    _finish(pt)
+
+
+@pytest.fixture(scope="module")
+def located_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return build_template(tmp_path_factory, _build_located)
+
+
+@pytest.fixture
+def located(located_template: Path, tmp_path: Path) -> Path:
+    return copy_template(located_template, tmp_path / "located.port")
+
+
+@pytest.fixture(scope="module")
+def misplaced_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return build_template(tmp_path_factory, _build_misplaced)
+
+
+@pytest.fixture
+def misplaced(misplaced_template: Path, tmp_path: Path) -> Path:
+    return copy_template(misplaced_template, tmp_path / "misplaced.port")
+
+
+def _holdings(payload: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    return {(h["account"], h["symbol"]): h for h in payload["data"]["location"]["holdings"]}
+
+
+def test_asset_location_moves_tax_inefficient_assets_to_sheltered_accounts(
+    run_po: CliRunner, located: Path
+) -> None:
+    # Without location, T's own cash buys the bonds: it is the cheapest trade.
+    plain = _rebalance(run_po, located, "--to", "policy", *LOCATED)
+    assert _trades(plain) == [
+        ("IRA", "sell", "XYZ", "35"),
+        ("IRA", "buy", "BND", "44"),
+        ("T", "buy", "BND", "101"),
+    ]
+    assert plain["data"]["location"] is None
+    # Three years of drag at 1.48 cents a dollar is 4.44 cents: the IRA holds
+    # every bond it can, and T buys equity and only the bonds left over.
+    payload = _rebalance(run_po, located, "--to", "policy", *LOCATED, "--location-years", "3")
+    assert _trades(payload) == [
+        ("IRA", "sell", "XYZ", "90"),
+        ("IRA", "buy", "BND", "99"),
+        ("T", "buy", "BND", "45"),
+        ("T", "buy", "XYZ", "56"),
+    ]
+    location = payload["data"]["location"]
+    yields = {y["symbol"]: y for y in location["yields"]}
+    assert (yields["BND"]["source"], yields["BND"]["account"]) == ("ledger", "IRA")
+    assert yields["BND"]["by_kind"] == {"ordinary_dividend": "0.04"}
+    assert [d["per_share"] for d in yields["BND"]["distributions"]] == ["1.00"] * 4
+    assert yields["XYZ"]["yield"] == "0"
+    drags = {(d["account"], d["symbol"]): d["per_year"] for d in location["drags"]}
+    assert drags == {("T", "BND"): "0.0148", ("T", "XYZ"): "0"}
+    assert _holdings(payload)[("T", "BND")]["drag_after"] == "66.60"
+    assert location["drag_after"] == "66.60"
+    assert all(c["status_after"] == "inside" for c in payload["data"]["classes"])
+
+
+def test_bands_hold_without_relocate(run_po: CliRunner, misplaced: Path) -> None:
+    # Both classes sit at target, so neither is sold, however T's bonds drag.
+    payload = _rebalance(run_po, misplaced, "--to", "policy", *LOCATED, "--location-years", "3")
+    assert _trades(payload) == []
+    assert payload["data"]["location"]["drag_after"] == "148.00"
+
+
+def test_relocate_swaps_a_class_inside_its_band_between_accounts(
+    run_po: CliRunner, misplaced: Path
+) -> None:
+    # $444 of drag saved over three years for $15 of long-term tax on T's BND:
+    # the bonds go to the IRA and the equity to T, and neither class moves.
+    payload = _rebalance(
+        run_po, misplaced, "--to", "policy", *LOCATED, "--location-years", "3", "--relocate"
+    )
+    assert _trades(payload) == [
+        ("IRA", "sell", "XYZ", "100"),
+        ("T", "sell", "BND", "100"),
+        ("IRA", "buy", "BND", "100"),
+        ("T", "buy", "XYZ", "100"),
+    ]
+    data = payload["data"]
+    assert data["location"]["drag_after"] == "0.00"
+    assert _accounts(payload)["T"]["replayed_tax"] == "15.00"
+    assert data["portfolio"]["distance_after"] == "0.00"
+
+
+def test_relocation_is_declined_where_the_tax_outweighs_the_drag(
+    run_po: CliRunner, misplaced: Path
+) -> None:
+    # A twentieth of a year saves $7.40 of drag; the move would cost $15.
+    payload = _rebalance(
+        run_po, misplaced, "--to", "policy", *LOCATED, "--location-years", "0.05", "--relocate"
+    )
+    assert _trades(payload) == []
+
+
+def test_a_holding_with_no_trailing_year_is_refused(run_po: CliRunner, household: Path) -> None:
+    # Nothing in the household has held BND, and no .bmk is given.
+    result = _rebalance(
+        run_po, household, "--to", "policy", *BONDS, "--location-years", "3", expect=4
+    )
+    error = result.json()["error"]
+    assert "no trailing year of distributions is known for BND" in error["message"]
+    assert "no account held it on every day" in error["message"]
+
+
+def test_a_year_across_a_split_is_refused(
+    run_pt: CliRunner, run_po: CliRunner, located: Path
+) -> None:
+    # A dividend per share before the split is not one after it.
+    _pt(run_pt, located, "ca", "split", "XYZ", "--ratio", "2:1", "--ex-date", "2025-08-01")
+    _pt(run_pt, located, "price", "set", "XYZ", "--price", "50", "--date", ON)
+    result = _rebalance(
+        run_po, located, "--to", "policy", *LOCATED, "--location-years", "3", expect=4
+    )
+    message = result.json()["error"]["message"]
+    assert "XYZ: its shares changed inside the year (split" in message
+
+
+def _distributions(tmp_path: Path) -> Path:
+    """A .bmk holding BND's closes and its four $1 dividends over the year."""
+    days = ("2024-11-29", *QUARTERS, ON)
+    (tmp_path / "cal.csv").write_text(
+        "exchange,date\n" + "".join(f"XNYS,{d}\n" for d in days), encoding="utf-8"
+    )
+    (tmp_path / "px.csv").write_text(
+        "symbol,date,price\n" + "".join(f"BND,{d},100\n" for d in days), encoding="utf-8"
+    )
+    (tmp_path / "ca.csv").write_text(
+        "symbol,action_type,ex_date,cash_amount\n"
+        + "".join(f"BND,cash_dividend,{d},1.00\n" for d in QUARTERS),
+        encoding="utf-8",
+    )
+    env = {
+        "PORTABLE_SOURCE": "file",
+        "PORTABLE_PRICE_FILE": str(tmp_path / "px.csv"),
+        "PORTABLE_ACTION_FILE": str(tmp_path / "ca.csv"),
+        "PORTABLE_CALENDAR_FILE": str(tmp_path / "cal.csv"),
+    }
+    path = tmp_path / "bonds.bmk"
+    bmk = _module_runner("portable_bmk", tmp_path)
+    bmk("init", str(path), "--name", "Bond fund", "--description", "test",
+        "--base-date", "2024-11-29")  # fmt: skip
+    bmk("--bmk", str(path), "security", "add", "BND", "--type", "etf")
+    bmk("--bmk", str(path), "methodology", "set", "--weighting", "equal",
+        "--rebalance", "never", "--effective-from", "2024-11-29")  # fmt: skip
+    bmk("--bmk", str(path), "reconstitute", "BND", "--effective-date", "2024-11-29")
+    bmk("--bmk", str(path), "refresh", "--through", ON, extra_env=env)
+    return path
+
+
+def test_a_trailing_year_may_come_from_a_bmk(
+    run_pt: CliRunner, run_po: CliRunner, household: Path, tmp_path: Path
+) -> None:
+    # The ledger has no year of BND; the .bmk does, of the character declared.
+    _pt(run_pt, household, "instrument", "dividend-character", "set", "BND",
+        "--qualified-share", "0", "--effective-from", "2024-01-01",
+        "--reference", "Owner: treated as non-qualified")  # fmt: skip
+    payload = _rebalance(
+        run_po, household, "--to", "policy", *BONDS, "--location-years", "3",
+        "--distributions", str(_distributions(tmp_path)),
+    )  # fmt: skip
+    yields = {y["symbol"]: y for y in payload["data"]["location"]["yields"]}
+    assert (yields["BND"]["source"], yields["BND"]["account"]) == ("Bond fund", None)
+    assert yields["BND"]["by_kind"] == {"ordinary_dividend": "0.04"}
+    assert [d["ex_date"] for d in yields["BND"]["distributions"]] == list(QUARTERS)
+    # The IRA's sale is free and its bonds drag nothing: the trades are part 1's.
+    assert _trades(payload) == [("IRA", "sell", "XYZ", "100"), ("IRA", "buy", "BND", "100")]
+
+
+@pytest.mark.parametrize(
+    ("args", "code", "message"),
+    [
+        (("--relocate",), 4, "--relocate moves holdings between accounts"),
+        (("--location-years", "0"), 4, "--location-years must be more than 0"),
+        (("--location-years", "3", "--relocate", "--no-sales"), 4, "--no-sales sells"),
+        (("--distributions", "x.bmk"), 2, "no --location-years asks for it"),
+    ],
+)
+def test_location_flags_that_do_not_fit_are_refused(
+    run_po: CliRunner, household: Path, args: tuple[str, ...], code: int, message: str
+) -> None:
+    result = _rebalance(run_po, household, "--to", "policy", *BONDS, *args, expect=code)
+    assert message in result.stdout
