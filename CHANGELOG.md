@@ -18,6 +18,8 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-09
+
 ### Added
 
 - **`--min-trade`, `--min-position` and `--max-holdings` on `po rebalance`
