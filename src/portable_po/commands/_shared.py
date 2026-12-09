@@ -1,9 +1,10 @@
-"""What `po optimize` and `po frontier` share: the estimation flags, the book, the record.
+"""What `po`'s commands share: the estimation flags, the book, the record.
 
-Both commands estimate the same way from the same flags, read the book the
-same way, and report what produced their answer in the same shape, so a
-consumer reads a frontier's covariance or a point's diagnostics exactly as it
-reads a target's.
+`po optimize` and `po frontier` estimate the same way from the same flags,
+read the book the same way, and report what produced their answer in the same
+shape, so a consumer reads a frontier's covariance or a point's diagnostics
+exactly as it reads a target's. `po propose --tax-aware` and `po rebalance`
+share the tax-aware solve, and so its integer limits (issue #36).
 """
 
 from __future__ import annotations
@@ -12,13 +13,13 @@ from collections.abc import Sequence
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Final
 
 import typer
 
 from portable_core.domain.book import Book
 from portable_core.errors import UsageError
-from portable_core.formatters import scientific
+from portable_core.formatters import Column, ColumnKind, Table, scientific
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
     CovarianceMethod,
@@ -37,6 +38,7 @@ from portable_core.services.optimization_inputs import (
     book_from_index,
     book_from_portfolio,
 )
+from portable_core.services.proposal import Limits
 from portable_po import state
 
 #: The owner's choice (ADR 0061, as built for #14): stated on every output.
@@ -103,6 +105,45 @@ HistoryOption = Annotated[
         ),
     ),
 ]
+
+
+MinTradeOption = Annotated[
+    str | None,
+    typer.Option(
+        "--min-trade",
+        help=(
+            "Each account's buy or sale of an instrument, all its lots together, is "
+            "nothing or at least this many dollars. No default."
+        ),
+    ),
+]
+MinPositionOption = Annotated[
+    str | None,
+    typer.Option(
+        "--min-position",
+        help=(
+            "A holding the trades buy or sell ends at nothing or at least this many "
+            "dollars. One they leave alone is left alone, and listed. No default."
+        ),
+    ),
+]
+MaxHoldingsOption = Annotated[
+    int | None,
+    typer.Option(
+        "--max-holdings",
+        help=(
+            "Each account ends holding at most this many instruments, cash not counted, "
+            "what --hold keeps included. No default."
+        ),
+    ),
+]
+
+#: Stated wherever an integer limit is asked for: how it is held.
+LIMITS: Final = (
+    "Each limit is a constraint of the solve, a binary per account and instrument, and "
+    "is checked again in Decimal on the replayed trades; where an account holds "
+    "fractions, a minimum carries a margin of one millionth of a unit for rounding."
+)
 
 
 def choice[E: StrEnum](kind: type[E], text: str | None, flag: str) -> E | None:
@@ -387,4 +428,67 @@ def conditioning_note(shape: Conditioning, what: str) -> str:
         f", condition number {shape.condition.quantize(Decimal('1'))}."
         if shape.condition is not None
         else f", singular: {what} may not be the only optimum."
+    )
+
+
+# ── the integer limits (issue #36) ───────────────────────────────────────────
+
+
+def limits_json(found: Limits | None) -> dict[str, Any] | None:
+    if found is None:
+        return None
+    return {
+        "statement": LIMITS,
+        "min_trade": found.min_trade,
+        "min_position": found.min_position,
+        "max_holdings": found.max_holdings,
+        "holdings": [
+            {"account": h.account, "before": h.before, "after": h.after} for h in found.holdings
+        ],
+        "untouched_below_min_position": [
+            {"account": s.account, "symbol": s.symbol, "value": s.value}
+            for s in found.untouched
+        ],
+    }
+
+
+def limits_notes(found: Limits | None) -> list[str]:
+    if found is None:
+        return []
+    asked = []
+    if found.min_trade is not None:
+        asked.append(
+            f"each account's trade in an instrument nothing or at least {found.min_trade}"
+        )
+    if found.min_position is not None:
+        asked.append(
+            f"every holding a trade touches ending at nothing or at least {found.min_position}"
+        )
+    if found.max_holdings is not None:
+        asked.append(f"at most {found.max_holdings} holdings an account, cash not counted")
+    notes = [f"Integer limits: {'; '.join(asked)}. {LIMITS}"]
+    notes.extend(
+        f"Left as it is: {s.account} {s.symbol}, worth {s.value}, under --min-position, "
+        "and no trade touches it."
+        for s in found.untouched
+    )
+    return notes
+
+
+def limits_table(found: Limits | None) -> tuple[Table, ...]:
+    if found is None:
+        return ()
+    return (
+        Table(
+            title="Holdings by account, cash not counted",
+            columns=(
+                Column("account", "Account"),
+                Column("before", "Before", ColumnKind.INTEGER),
+                Column("after", "After", ColumnKind.INTEGER),
+            ),
+            rows=tuple(
+                {"account": h.account, "before": h.before, "after": h.after}
+                for h in found.holdings
+            ),
+        ),
     )

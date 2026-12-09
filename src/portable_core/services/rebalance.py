@@ -72,6 +72,7 @@ from portable_core.services.proposal import (
     Disagreement,
     Exclusion,
     ExclusionReason,
+    Limits,
     Plan,
     Request,
     TargetLine,
@@ -98,6 +99,7 @@ from portable_core.services.proposal_tax import (
     fill_buys,
     fill_sales,
     find_conflicts,
+    limits,
     lot_terms,
 )
 from portable_core.services.valuation import ValuationEngine
@@ -321,6 +323,8 @@ class Rebalance:
     tax_model: TaxModelReport
     warnings: tuple[str, ...] = ()
     location: Location | None = None
+    #: The integer limits and what the trades hold to; None where none is asked.
+    limits: Limits | None = None
 
     @property
     def trades(self) -> tuple[Trade, ...]:
@@ -683,6 +687,9 @@ def rebalance(
         scale=total,
         groups=groups,
         drag=model_drag,
+        min_trade=request.tax.min_trade,
+        min_position=request.tax.min_position,
+        max_holdings=request.tax.max_holdings,
     )
     solution = solve_tax_model(model)
     fill_sales(repos, book, solution)
@@ -740,17 +747,26 @@ def rebalance(
         statuses,
         plans,
     )
+    limited, broken = (
+        limits(plans, replayed, request.tax) if request.tax.limited else (None, [])
+    )
     check(
         proposed,
         request.tolerance,
         tax_aware=True,
         washes=replayed.washes,
         extra=[
-            Disagreement(
-                "portfolio", f"weight of {c.asset_class}", c.estimated_weight, c.weight_after
-            )
-            for c in classes
-            if abs(c.difference) > request.tolerance
+            *(
+                Disagreement(
+                    "portfolio",
+                    f"weight of {c.asset_class}",
+                    c.estimated_weight,
+                    c.weight_after,
+                )
+                for c in classes
+                if abs(c.difference) > request.tolerance
+            ),
+            *broken,
         ],
     )
     with money_context():
@@ -793,6 +809,7 @@ def rebalance(
         tax_model=report,
         warnings=(*warned, *replayed.warnings),
         location=location,
+        limits=limited,
     )
 
 

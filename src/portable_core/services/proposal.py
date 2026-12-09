@@ -162,6 +162,21 @@ class TaxAware:
     long_term_window: int = DEFAULT_LONG_TERM_WINDOW
     #: A penalty per dollar traded, in basis points, in the solve only.
     cost_bps: Decimal = ZERO
+    #: Issue #36: each account's buy or sale of a symbol, all its lots
+    #: together, is nothing or at least this many dollars. None for none.
+    min_trade: Decimal | None = None
+    #: Issue #36: a holding the trades touch ends at nothing or at least this.
+    min_position: Decimal | None = None
+    #: Issue #36: the most instruments each account may end holding, cash not
+    #: counted.
+    max_holdings: int | None = None
+
+    @property
+    def limited(self) -> bool:
+        """Whether any of the integer limits is asked for."""
+        return not (
+            self.min_trade is None and self.min_position is None and self.max_holdings is None
+        )
 
     def __post_init__(self) -> None:
         if self.tax_per_dollar_moved <= 0:
@@ -181,6 +196,20 @@ class TaxAware:
             raise _refuse(
                 f"--cost-bps must not be negative, got {self.cost_bps}",
                 remedy="It is a penalty per dollar traded, in basis points.",
+            )
+        for flag, dollars in (
+            ("--min-trade", self.min_trade),
+            ("--min-position", self.min_position),
+        ):
+            if dollars is not None and dollars <= 0:
+                raise _refuse(
+                    f"{flag} must be more than 0, got {dollars}",
+                    remedy="It is in dollars; leave it out for no minimum.",
+                )
+        if self.max_holdings is not None and self.max_holdings < 1:
+            raise _refuse(
+                f"--max-holdings must be at least 1, got {self.max_holdings}",
+                remedy="It is the most instruments an account may hold, cash not counted.",
             )
 
 
@@ -397,6 +426,43 @@ class TaxModelReport:
 
 
 @dataclass(frozen=True, slots=True)
+class HoldingCount:
+    """How many instruments an account holds, before and after. Issue #36."""
+
+    account: str
+    before: int
+    after: int
+
+
+@dataclass(frozen=True, slots=True)
+class SmallHolding:
+    """A holding under ``--min-position`` that no trade touched, left as it is."""
+
+    account: str
+    symbol: str
+    value: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """The integer limits asked for, and what the replayed trades hold to. Issue #36.
+
+    Every limit was a constraint of the solve and is checked again in
+    `Decimal` on the replay: a trade under ``--min-trade``, a touched holding
+    under ``--min-position`` or an account over ``--max-holdings`` there is a
+    disagreement, and nothing is shown.
+    """
+
+    min_trade: Decimal | None
+    min_position: Decimal | None
+    max_holdings: int | None
+    #: Every account the solve traded, in its order.
+    holdings: tuple[HoldingCount, ...]
+    #: With ``--min-position``: holdings under it that nothing traded.
+    untouched: tuple[SmallHolding, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Proposal:
     """Every account's trades, replayed, and what the replay found."""
 
@@ -411,6 +477,8 @@ class Proposal:
     warnings: tuple[str, ...] = ()
     #: How the tax-aware solve chose the trades; None for the pro-rata proposal.
     tax_model: TaxModelReport | None = None
+    #: The integer limits and what the trades hold to; None where none is asked.
+    limits: Limits | None = None
 
     @property
     def trades(self) -> tuple[Trade, ...]:
@@ -1181,6 +1249,8 @@ def propose(
         )
     report: TaxModelReport | None = None
     taxes: dict[int, Decimal | None] = {}
+    limits: Limits | None = None
+    broken: list[Disagreement] = []
     if request.tax_aware is None:
         for plan in plans:
             _trades(plan, targets, request)
@@ -1199,11 +1269,16 @@ def propose(
         account_proposal(p, estimates[p.account.account_id], replayed, report, taxes)
         for p in plans
     )
+    if request.tax_aware is not None and request.tax_aware.limited:
+        from portable_core.services import proposal_tax
+
+        limits, broken = proposal_tax.limits(plans, replayed, request.tax_aware)
     check(
         proposed,
         request.tolerance,
         tax_aware=report is not None,
         washes=replayed.washes,
+        extra=broken,
     )
     return Proposal(
         as_of=as_of,
@@ -1215,6 +1290,7 @@ def propose(
         washes=replayed.washes,
         warnings=(*warned, *replayed.warnings),
         tax_model=report,
+        limits=limits,
     )
 
 

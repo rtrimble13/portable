@@ -417,6 +417,19 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
                     found = found + sell_values[k] * sells.x[k]
         return found
 
+    def units_after(i: int, asset: str) -> Any:
+        """The units of *asset* account *i* holds after the trades."""
+        found: Any = cp.Constant(held(i, asset))
+        if sells is not None:
+            for k, t in enumerate(lots):
+                if t.account == i and t.asset == asset:
+                    found = found - sells.x[k]
+        if buys is not None:
+            for k, (j, a) in enumerate(buys_index):
+                if j == i and a == asset:
+                    found = found + buys.x[k]
+        return found
+
     def asset_value(i: int, asset: str) -> Any:
         """The value of *asset* in account *i* after the trades: now - sold + bought."""
         value: Any = cp.Constant(held(i, asset) * unit[asset])
@@ -445,8 +458,18 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         receivable = _scalar(account.receivable, f"{account.name}'s receivables")
         cash_after.append(cash + receivable + proceeds - spent)
 
-    _integer_constraints(model, lots, buys_index, unit, constraints, held, sold_value,
-                         bought_value, asset_value)  # fmt: skip
+    _integer_constraints(
+        model,
+        lots,
+        buys_index,
+        unit,
+        constraints,
+        held,
+        sold_value,
+        bought_value,
+        asset_value,
+        units_after,
+    )
 
     distance_terms: list[Any] = []
     if model.groups:
@@ -587,6 +610,7 @@ def _integer_constraints(
     sold_value: Any,
     bought_value: Any,
     asset_value: Any,
+    units_after: Any,
 ) -> None:
     """Minimum trade, minimum position and cardinality, as binaries. Issue #36."""
     if model.min_trade is None and model.min_position is None and model.max_holdings is None:
@@ -626,7 +650,7 @@ def _integer_constraints(
             if asset in account.buyable
             else 0.0  # no-float: allow -- the solver's arithmetic
         )
-        now = held(i, asset) * unit[asset]
+        now = held(i, asset)
         flags: list[Any] = []
         if model.min_trade is not None or model.min_position is not None:
             least = (
@@ -651,12 +675,17 @@ def _integer_constraints(
                 constraints[f"{label} bought or sold, not both"] = flags[0] + flags[1] <= 1
         if model.min_position is None and model.max_holdings is None:
             continue
-        cap = now + buy_most
+        # Counted by units, not value: a holding valued at nothing is held.
+        cap = now + (
+            _scalar(account.buyable[asset], "a buy's most units")
+            if asset in account.buyable
+            else 0.0  # no-float: allow -- the solver's arithmetic
+        )
         if cap <= 0:
             continue
         holds = cp.Variable(boolean=True, name=f"holds_{i}_{asset}")
+        constraints[f"{label} held only if counted"] = units_after(i, asset) <= cap * holds
         after = asset_value(i, asset)
-        constraints[f"{label} held only if counted"] = after <= cap * holds
         if model.min_position is not None and flags:
             least = _scalar(model.min_position, "--min-position") + margin
             touched = sum(flags[1:], flags[0])
