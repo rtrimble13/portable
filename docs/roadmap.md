@@ -358,8 +358,10 @@ checklist, not a dependency.
      of each holding's drag where it is held, its trailing year read from the
      ledger or a `.bmk`, and `--relocate` moves a class inside its band
      between accounts where the drag saved beats the tax;
-   - minimum trade size, minimum position size and cardinality (whole shares
-     already hold).
+   - minimum trade size, minimum position size and cardinality. *Done*:
+     `--min-trade`, `--min-position` and `--max-holdings`, on `po rebalance`
+     and `po propose --tax-aware`, are binaries in the same solve, and each
+     is checked again in `Decimal` on the replay; whole shares already held.
 
 **Theoretical results are never linked to the actual track record**
 (`PORT-GIPS-J04`), and are labelled theoretical supplemental information.

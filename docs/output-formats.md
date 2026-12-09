@@ -394,7 +394,7 @@ frontier for the book's assets, with the book beside it.
   and `disclaimer` is null. The covariance, expected returns, constraints
   (once, without rows), conditioning and hashes have `po optimize`'s shapes.
 
-`po propose` (`po-propose-1.1`, ADR 0061, issues #15 and #16) is the trades that move
+`po propose` (`po-propose-1.2`, ADR 0061, issues #15, #16 and #36) is the trades that move
 each account of a `.port` to a target, a custom `.bmk`'s membership on
 `--as-of`.
 
@@ -442,6 +442,13 @@ each account of a `.port` to a target, a custom `.bmk`'s membership on
   `check.tax` states that replayed tax agreed with the estimate to the
   cent, and the model's within a cent per lot sold. Without `--tax-aware`
   these are null.
+- **`limits`** (1.2, issue #36) is null unless `--min-trade`,
+  `--min-position` or `--max-holdings` is given, each with `--tax-aware`. It
+  records the three limits, null where not given; `holdings`, each traded
+  account's instruments `before` and `after`, cash not counted; and
+  `untouched_below_min_position`, each holding under `--min-position` that no
+  trade touched, with its `value`. Every limit is checked again on the
+  replay, and a breach is `PT-E-PROPOSAL-DISAGREES` (exit 6).
 
 A worked example (`tests/integration/test_po_propose_tax.py`). An account
 holds one lot, 100 shares bought at 80 six months ago and worth 100 now, and
@@ -453,7 +460,7 @@ moves, against the 5¢ a dollar is worth, so nothing is traded and
 `distance_after` stays 10000.00. Bought a year and a half ago, the same lot
 is long-term, 3¢ a dollar at 15%, and is sold.
 
-`po rebalance` (`po-rebalance-1.1`, ADR 0061, issue #36) is the trades that
+`po rebalance` (`po-rebalance-1.2`, ADR 0061, issue #36) is the trades that
 move the whole portfolio to a portfolio-level target, by one tax-aware solve
 across every account that trades, each keeping its own cash.
 
@@ -495,6 +502,9 @@ across every account that trades, each keeping its own cash.
 
   Drag is an estimate, from last year's distributions, and the `statement`
   says so.
+- **`limits`** (1.2) is `po propose`'s: `--min-trade`, `--min-position` and
+  `--max-holdings`, each account's holdings before and after, and the small
+  holdings no trade touched. Null where none is given.
 - **`tax_model`** is `po propose --tax-aware`'s, its objective with
   `location_years x drag` added, and `excluded_lots` may carry `in_band`.
   `parameters` record:
