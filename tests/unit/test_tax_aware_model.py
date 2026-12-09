@@ -14,6 +14,7 @@ from portable_core.errors import PortableError
 from portable_core.optimize.tax_aware import (
     CASH,
     AccountTerms,
+    GroupTerm,
     LotTerm,
     TaxModel,
     solve_tax_model,
@@ -243,3 +244,70 @@ def test_the_model_marks_cash_as_the_book_does() -> None:
     from portable_core.domain.book import CASH as BOOK_CASH
 
     assert CASH == BOOK_CASH
+
+
+# ── a portfolio-level target: the accounts solved together (issue #36) ───────
+
+
+def _household(*, most_bought: str | None = None) -> TaxModel:
+    """A, taxable, and IRA each hold 100 XYZ; the target is half XYZ, half ABC.
+
+    A's XYZ is a short-term gain, $7.40 of tax a unit; IRA's is untaxed.
+    """
+    groups = (
+        GroupTerm("equity", D(10000), {(0, "XYZ"): D(1), (1, "XYZ"): D(1)}),
+        GroupTerm(
+            "other",
+            D(10000),
+            {(0, "ABC"): D(1), (1, "ABC"): D(1)},
+            most_bought=None if most_bought is None else D(most_bought),
+        ),
+        GroupTerm(CASH, D(0), {}, holds_cash=True),
+    )
+    return TaxModel(
+        accounts=(
+            account("A", targets={}, buyable={"ABC": "200"}),
+            account("IRA", targets={}, buyable={"ABC": "200"}),
+        ),
+        lots=(lot("A/XYZ/1", "XYZ", "100", "7.40"), lot("IRA/XYZ", "XYZ", "100", "0", at=1)),
+        unit_values=UNITS,
+        conflicts={},
+        tax_per_dollar_moved=LAMBDA,
+        cost_per_dollar=D(0),
+        scale=D(20000),
+        groups=groups,
+    )
+
+
+def test_a_portfolio_target_sells_where_it_costs_no_tax() -> None:
+    # Either account's XYZ moves the portfolio to its target; only IRA's is free.
+    solution = solve_tax_model(_household())
+    assert solution.sold == {"IRA/XYZ": D(100)}
+    assert solution.bought == {(1, "ABC"): D(100)}
+    assert solution.tax == 0
+    assert solution.distance == 0
+
+
+def test_a_class_is_bought_no_further_than_it_may_be() -> None:
+    # ABC may rise by $5,000 at most, so $5,000 of the target is out of reach.
+    # Selling 50 XYZ or 100 leaves the same $5,000 off target, in XYZ or in
+    # cash, so only the bound is the solve's to keep.
+    solution = solve_tax_model(_household(most_bought="5000"))
+    assert solution.bought == {(1, "ABC"): D(50)}
+    assert solution.distance == pytest.approx(5000)
+
+
+def test_accounts_and_groups_are_not_both_targets() -> None:
+    both = _household()
+    mixed = TaxModel(
+        accounts=(account("A", targets={"ABC": "1"}, buyable={}), *both.accounts[1:]),
+        lots=both.lots,
+        unit_values=UNITS,
+        conflicts={},
+        tax_per_dollar_moved=LAMBDA,
+        cost_per_dollar=D(0),
+        scale=D(20000),
+        groups=both.groups,
+    )
+    with pytest.raises(PortableError, match=r"each account.s targets and a portfolio.s groups"):
+        solve_tax_model(mixed)

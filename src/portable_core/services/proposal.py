@@ -95,6 +95,7 @@ __all__ = [
     "Plan",
     "Proposal",
     "Realized",
+    "Replayed",
     "Request",
     "TargetLine",
     "TaxAware",
@@ -102,12 +103,19 @@ __all__ = [
     "Trade",
     "WashNotice",
     "WeightLine",
+    "account_proposal",
+    "asset_of",
+    "asset_values",
     "cap",
     "check",
     "distance",
     "estimate",
     "gross",
+    "make_plan",
+    "named_accounts",
     "propose",
+    "replay",
+    "require_current",
     "tidy",
 ]
 
@@ -350,6 +358,9 @@ class ExclusionReason(enum.StrEnum):
     WASHED_BY_LEDGER = "washed_by_ledger"
     #: A purchase that would wash a loss the ledger realized in the last 30 days.
     WOULD_WASH_LEDGER_LOSS = "would_wash_ledger_loss"
+    #: `po rebalance` (issue #36): a holding in a class inside its band, which
+    #: is never sold.
+    IN_BAND = "in_band"
 
 
 @dataclass(frozen=True, slots=True)
@@ -567,7 +578,7 @@ def _price(
     return price
 
 
-def _asset(line: HoldingLine) -> str:
+def asset_of(line: HoldingLine) -> str:
     """The asset a line of holdings counts toward: its instrument's symbol, or cash."""
     if line.kind in (LineKind.LEG, LineKind.ACCRUED_INTEREST):
         assert line.instrument is not None
@@ -575,7 +586,7 @@ def _asset(line: HoldingLine) -> str:
     return CASH
 
 
-def _shares(lines: Iterable[HoldingLine]) -> tuple[dict[str, Decimal], Decimal]:
+def asset_values(lines: Iterable[HoldingLine]) -> tuple[dict[str, Decimal], Decimal]:
     """Each asset's value in *lines*, and their total."""
     values: dict[str, Decimal] = {}
     with money_context():
@@ -583,7 +594,7 @@ def _shares(lines: Iterable[HoldingLine]) -> tuple[dict[str, Decimal], Decimal]:
             if not line.in_total:
                 continue
             assert line.market_value is not None
-            values[_asset(line)] = values.get(_asset(line), ZERO) + line.market_value
+            values[asset_of(line)] = values.get(asset_of(line), ZERO) + line.market_value
         return values, sum(values.values(), ZERO)
 
 
@@ -599,7 +610,7 @@ def _weights(values: dict[str, Decimal], total: Decimal) -> dict[str, Decimal]:
         return {asset: value / total for asset, value in values.items()}
 
 
-def _plan(
+def make_plan(
     repos: Repositories,
     account: Account,
     lines: list[HoldingLine],
@@ -650,7 +661,7 @@ def _plan(
             f"{', '.join(clash)} is in the target and held out with --hold",
             remedy="An instrument is traded to the target or kept as it is, not both.",
         )
-    values, total = _shares(lines)
+    values, total = asset_values(lines)
     with money_context():
         held_value = sum((values.get(symbol, ZERO) for symbol in held), ZERO)
         investable = (total - held_value) * (1 - request.cash_weight)
@@ -830,10 +841,10 @@ def estimate(plan: Plan) -> Estimate:
         # What the trades do not touch, as the holdings value it: what --hold
         # keeps, accrued interest beside its bond, and receivables beside cash.
         for line in plan.lines:
-            kept = line.kind is LineKind.LEG and _asset(line) in held
+            kept = line.kind is LineKind.LEG and asset_of(line) in held
             if line.in_total and (kept or line.kind is LineKind.ACCRUED_INTEREST):
                 assert line.market_value is not None
-                values[_asset(line)] = values.get(_asset(line), ZERO) + line.market_value
+                values[asset_of(line)] = values.get(asset_of(line), ZERO) + line.market_value
         receivable = sum(
             (
                 line.market_value
@@ -869,7 +880,7 @@ def _rolled_back(repos: Repositories) -> Iterator[Repositories]:
 
 
 @dataclass(frozen=True, slots=True)
-class _Replayed:
+class Replayed:
     cash: dict[int, Decimal]
     values: dict[int, dict[str, Decimal]]
     totals: dict[int, Decimal]
@@ -908,9 +919,9 @@ def _apply(
     return {done.transaction.txn_id: trade.symbol}
 
 
-def _replay(
+def replay(
     repos: Repositories, plans: Sequence[Plan], on: date, staleness_tolerance_days: int
-) -> _Replayed:
+) -> Replayed:
     """Every trade through `pt`'s engines, read back, and rolled back."""
     trading = TradingService(repos)
     washes: list[WashNotice] = []
@@ -946,7 +957,7 @@ def _replay(
         realized: dict[int, list[Realized]] = {}
         for account in accounts:
             key = account.account_id
-            values, total = _shares(
+            values, total = asset_values(
                 line for line in view.lines if line.account.account_id == key
             )
             values_by[key], totals[key] = values, total
@@ -954,7 +965,7 @@ def _replay(
             balance, margin = repos.valuations.cash(key, currency=account.currency)
             cash[key] = balance - margin
             realized[key] = _realized(repos, account, mine, on)
-    return _Replayed(cash, values_by, totals, weights, realized, tuple(washes), tuple(warnings))
+    return Replayed(cash, values_by, totals, weights, realized, tuple(washes), tuple(warnings))
 
 
 def _realized(
@@ -1015,6 +1026,7 @@ def check(
     *,
     tax_aware: bool = False,
     washes: Sequence[WashNotice] = (),
+    extra: Sequence[Disagreement] = (),
 ) -> None:
     """Refuse a proposal whose replay and estimate part. ADR 0061 §6.
 
@@ -1026,8 +1038,11 @@ def check(
     equal the sale path's estimate to the cent, and the model's own may differ
     from it by no more than a cent for each lot sold. The model excluded every
     wash sale it could see, so a wash the replay finds is a disagreement too.
+
+    *extra* are differences a caller found in figures of its own: `po
+    rebalance`'s class weights (issue #36).
     """
-    found: list[Disagreement] = []
+    found: list[Disagreement] = list(extra)
     for a in accounts:
         if a.cash_after != a.estimated.cash_after:
             found.append(
@@ -1088,7 +1103,7 @@ def check(
 # ── the whole ────────────────────────────────────────────────────────────────
 
 
-def _accounts(repos: Repositories, names: Sequence[str]) -> list[Account]:
+def named_accounts(repos: Repositories, names: Sequence[str]) -> list[Account]:
     every = repos.accounts.all(include_closed=False)
     if not names:
         return sorted(every, key=lambda a: (a.name, a.account_id))
@@ -1106,6 +1121,17 @@ def _accounts(repos: Repositories, names: Sequence[str]) -> list[Account]:
     )
 
 
+def require_current(repos: Repositories, as_of: date) -> None:
+    """Refuse a proposal on a past date: it is made on the book as it now stands."""
+    if repos.transactions.any_after(as_of):
+        raise _refuse(
+            f"the ledger has rows after {as_of.isoformat()}: a proposal is made on the "
+            "book as it now stands",
+            remedy="Ask for a date on or after the ledger's last row.",
+            as_of=as_of.isoformat(),
+        )
+
+
 def propose(
     repos: Repositories,
     target: Book,
@@ -1115,16 +1141,12 @@ def propose(
     staleness_tolerance_days: int,
 ) -> Proposal:
     """The trades that move each account to *target* on *as_of*, replayed and checked."""
-    if repos.transactions.any_after(as_of):
-        raise _refuse(
-            f"the ledger has rows after {as_of.isoformat()}: a proposal is made on the "
-            "book as it now stands",
-            remedy="Ask for a date on or after the ledger's last row.",
-            as_of=as_of.isoformat(),
-        )
+    require_current(repos, as_of)
     targets = match_target(repos, target, as_of)
     engine = ValuationEngine(staleness_tolerance_days=staleness_tolerance_days)
-    accounts = [a for a in _accounts(repos, request.accounts) if a.status is AccountStatus.OPEN]
+    accounts = [
+        a for a in named_accounts(repos, request.accounts) if a.status is AccountStatus.OPEN
+    ]
     view, warned = holdings_on(
         repos, accounts, as_of, staleness_tolerance_days=staleness_tolerance_days
     )
@@ -1147,11 +1169,11 @@ def propose(
                 account=account.name,
             )
         lines = [line for line in view.lines if line.account.account_id == account.account_id]
-        _, total = _shares(lines)
+        _, total = asset_values(lines)
         if total <= 0:
             skipped.append((account.name, f"worth {quantize_money(total)}: nothing to invest"))
             continue
-        plans.append(_plan(repos, account, lines, targets, request, engine, as_of))
+        plans.append(make_plan(repos, account, lines, targets, request, engine, as_of))
     if not plans:
         raise _refuse(
             "no account has anything to invest",
@@ -1172,9 +1194,10 @@ def propose(
             p.account.account_id: proposal_tax.estimated_tax(repos, p, as_of) for p in plans
         }
     estimates = {p.account.account_id: estimate(p) for p in plans}
-    replayed = _replay(repos, plans, as_of, staleness_tolerance_days)
+    replayed = replay(repos, plans, as_of, staleness_tolerance_days)
     proposed = tuple(
-        _proposal(p, estimates[p.account.account_id], replayed, report, taxes) for p in plans
+        account_proposal(p, estimates[p.account.account_id], replayed, report, taxes)
+        for p in plans
     )
     check(
         proposed,
@@ -1215,16 +1238,16 @@ def distance(
         return quantize_money(off / 2)
 
 
-def _proposal(
+def account_proposal(
     plan: Plan,
     estimated: Estimate,
-    replayed: _Replayed,
+    replayed: Replayed,
     report: TaxModelReport | None,
     taxes: dict[int, Decimal | None],
 ) -> AccountProposal:
     key = plan.account.account_id
     after = replayed.weights[key]
-    before, total = _shares(plan.lines)
+    before, total = asset_values(plan.lines)
     realized = replayed.realized[key]
     replayed_tax: Decimal | None = None
     if plan.account.is_taxable:

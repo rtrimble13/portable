@@ -19,7 +19,10 @@ portfolio's value (§5's "over the value of the portfolio")::
 * *Dollars off target*, in each account: half the sum, over its assets and
   its cash, of how far each one's value after the trades is from its target
   value. Moving a dollar from an overweight asset to an underweight one
-  brings it down by one.
+  brings it down by one. Given :attr:`TaxModel.groups` instead -- the
+  classes of a portfolio-level target, issue #36 -- the sum is over the
+  groups, each counting its share of every account's holdings, and the
+  accounts are solved together, each still with its own cash.
 * *λ* is the tax worth paying to move one dollar to the target: a lot is sold
   only where its tax per dollar sold is less (the owner; no default).
 * *Tax* is linear in the sales: each lot's units sold times its tax per unit,
@@ -67,6 +70,7 @@ __all__ = [
     "FRACTION",
     "TIE_BREAK",
     "AccountTerms",
+    "GroupTerm",
     "LotTerm",
     "TaxModel",
     "TaxSolution",
@@ -131,6 +135,30 @@ class AccountTerms:
 
 
 @dataclass(frozen=True, slots=True)
+class GroupTerm:
+    """One class of a portfolio-level target: what counts toward it. Issue #36.
+
+    Its value after the trades is its share of each account's holdings, plus
+    every account's cash where it is the cash class, plus what no trade can
+    change; its distance is how far that is from :attr:`target`.
+    """
+
+    name: str
+    #: Its target value, in dollars.
+    target: Decimal
+    #: (account index, asset) to the share of that asset's value counted
+    #: here: 1 for an asset wholly in the class, a stated weight for a blend.
+    members: Mapping[tuple[int, str], Decimal]
+    #: Every account's cash, receivables included, counts here: the cash class.
+    holds_cash: bool = False
+    #: What the trades cannot change: accounts not traded, what is held out,
+    #: accrued interest beside its bond, and less any cash to be raised.
+    fixed: Decimal = Decimal(0)
+    #: The most its value may rise through buys, in dollars; None for no bound.
+    most_bought: Decimal | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class TaxModel:
     """Everything the solve is given, in `Decimal`."""
 
@@ -146,6 +174,9 @@ class TaxModel:
     cost_per_dollar: Decimal
     #: The portfolio's value: the objective is divided by it.
     scale: Decimal
+    #: A portfolio-level target's classes. Given, they replace each account's
+    #: own targets, which are then empty.
+    groups: tuple[GroupTerm, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,8 +343,41 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         constraints["no buy below zero"] = buys.x >= 0
         constraints["no buy beyond its bound"] = buys.x <= most_buy
 
-    # Each account's lines: value after = now - sold + bought, against target.
-    distance_terms: list[Any] = []
+    if model.groups and any(a.targets for a in accounts):
+        raise _refuse(
+            "a model is given each account's targets and a portfolio's groups",
+            "The distance is measured one way: by account, or by group.",
+        )
+
+    def held(i: int, asset: str) -> float:  # no-float: allow -- the solver's arithmetic
+        return sum(
+            (
+                _scalar(t.quantity, "a lot's units")
+                for t in lots
+                if t.account == i and t.asset == asset
+            ),
+            start=0.0,  # no-float: allow -- the solver's arithmetic
+        )
+
+    def bought_value(i: int, asset: str) -> Any:
+        found: Any = _NOTHING
+        if buys is not None:
+            for k, (j, a) in enumerate(buys_index):
+                if j == i and a == asset:
+                    found = found + buy_values[k] * buys.x[k]
+        return found
+
+    def asset_value(i: int, asset: str) -> Any:
+        """The value of *asset* in account *i* after the trades: now - sold + bought."""
+        value: Any = cp.Constant(held(i, asset) * unit[asset])
+        if sells is not None:
+            for k, t in enumerate(lots):
+                if t.account == i and t.asset == asset:
+                    value = value - sell_values[k] * sells.x[k]
+        return value + bought_value(i, asset)
+
+    # Each account's cash after its trades, never below its floor.
+    cash_after: list[Any] = []
     for i, account in enumerate(accounts):
         mine = [k for k, t in enumerate(lots) if t.account == i]
         mine_buys = [k for k, (j, _) in enumerate(buys_index) if j == i]
@@ -332,35 +396,47 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         constraints[f"{account.name}: cash after its trades at least its floor"] = (
             cash + sold_value - spent >= floor
         )
+        receivable = _scalar(account.receivable, f"{account.name}'s receivables")
+        cash_after.append(cash + receivable + sold_value - spent)
+
+    distance_terms: list[Any] = []
+    if model.groups:
+        # One solve across the accounts: each class against its target.
+        lines: list[Any] = []
+        for group in model.groups:
+            value: Any = cp.Constant(_scalar(group.fixed, f"{group.name}'s fixed value"))
+            rise: Any = _NOTHING
+            for (i, asset), share in sorted(group.members.items()):
+                weight = _scalar(share, f"{group.name}'s share of {asset}")
+                value = value + weight * asset_value(i, asset)
+                rise = rise + weight * bought_value(i, asset)
+            if group.holds_cash:
+                for after in cash_after:
+                    value = value + after
+            lines.append(value - _scalar(group.target, f"{group.name}'s target"))
+            if group.most_bought is not None:
+                constraints[f"{group.name}: bought only to its target"] = rise <= _scalar(
+                    group.most_bought, f"{group.name}'s most bought"
+                )
+        gap = cp.Variable(len(lines), nonneg=True, name="off")
+        stacked = hstack(lines)
+        constraints["off target, above"] = gap >= stacked
+        constraints["off target, below"] = gap >= -stacked
+        distance_terms.append(0.5 * total_of(gap))  # no-float: allow -- half the gross
+    for i, account in enumerate(accounts):
+        if model.groups:
+            break
+        # Each account's lines: value after = now - sold + bought, against target.
         assets = sorted(
             (set(account.targets) | {t.asset for t in lots if t.account == i}) - {CASH}
         )
-        lines: list[Any] = []
-        for asset in assets:
-            if asset == CASH:
-                continue
-            held = sum(
-                (
-                    _scalar(t.quantity, "a lot's units")
-                    for t in lots
-                    if t.account == i and t.asset == asset
-                ),
-                start=0.0,  # no-float: allow -- the solver's arithmetic
-            )
-            value: Any = cp.Constant(held * unit[asset])
-            if sells is not None:
-                for k in mine:
-                    if lots[k].asset == asset:
-                        value = value - sell_values[k] * sells.x[k]
-            if buys is not None:
-                for k in mine_buys:
-                    if buys_index[k][1] == asset:
-                        value = value + buy_values[k] * buys.x[k]
-            target = _scalar(account.targets.get(asset, Decimal(0)), f"{account.name} {asset}")
-            lines.append(value - target)
-        receivable = _scalar(account.receivable, f"{account.name}'s receivables")
+        lines = [
+            asset_value(i, asset)
+            - _scalar(account.targets.get(asset, Decimal(0)), f"{account.name} {asset}")
+            for asset in assets
+        ]
         cash_target = _scalar(account.targets.get(CASH, Decimal(0)), f"{account.name} cash")
-        lines.append(cash + receivable + sold_value - spent - cash_target)
+        lines.append(cash_after[i] - cash_target)
         gap = cp.Variable(len(lines), nonneg=True, name=f"off_{i}")
         stacked = hstack(lines)
         constraints[f"{account.name}: off target, above"] = gap >= stacked

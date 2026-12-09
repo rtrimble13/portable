@@ -18,6 +18,33 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-09
+
+### Added
+
+- **`po rebalance`: the whole portfolio to its policy or a `.bmk`, by one
+  tax-aware solve across every account** (issue #36, part 1,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). `--to policy` moves
+  each declared asset class toward the allocation policy in force on
+  `--as-of`; `--to MODEL.bmk` treats each member of a custom index as a class,
+  with `--band` and `--cash-weight`. The solve is `po propose --tax-aware`'s,
+  with the distance measured on the portfolio's classes rather than each
+  account's weights, so a sale is made where it costs least: a gain in an IRA
+  before a gain in a taxable account. Each account keeps its own cash; nothing
+  moves between accounts.
+  - **Bands:** a class inside its band is never sold and is bought only up to
+    its target. A class outside it is moved as far as λ says, and may end
+    outside it, listed with its status before and after.
+  - **Vehicles:** `--vehicle CLASS=SYMBOL`, or `ACCOUNT:CLASS=SYMBOL` for one
+    account, names what a class is bought through. Any holding in a class may
+    be sold. An underweight class with no vehicle is refused.
+  - **Cash flows:** `--no-sales` invests a contribution without selling;
+    `--raise ACCOUNT=AMOUNT` leaves that much cash in an account for a
+    withdrawal, refused if what it may sell cannot cover it.
+  - **Checked:** every account replayed through `pt`'s engines and rolled back,
+    as `po propose` is, and each class's replayed weight against its estimate.
+    Nothing is written. Output schema `po-rebalance-1.0`.
+
 ## [0.21.0] - 2026-12-08
 
 ### Added

@@ -24,7 +24,17 @@ from portable_core.services.optimization_inputs import book_from_index
 from portable_po import state
 from portable_po.commands import _shared as shared
 
-__all__ = ["SCHEMA", "propose_command"]
+__all__ = [
+    "NOT_MODELLED",
+    "NOT_WRITTEN",
+    "SCHEMA",
+    "TAX_MODEL",
+    "exclusion_json",
+    "number",
+    "propose_command",
+    "realized_json",
+    "trade_json",
+]
 
 SCHEMA = "po-propose-1.1.json"
 
@@ -180,8 +190,8 @@ def propose_command(
                 remedy="po --port BOOK.port propose --target MODEL.bmk",
             )
         request = service.Request(
-            cash_weight=_number(cash_weight, "--cash-weight"),
-            tolerance=_number(tolerance, "--tolerance"),
+            cash_weight=number(cash_weight, "--cash-weight"),
+            tolerance=number(tolerance, "--tolerance"),
             relief=shared.choice(ReliefMethod, relief, "--relief"),
             hold=frozenset(s.strip().upper() for s in hold or ()),
             accounts=tuple(account or ()),
@@ -231,13 +241,13 @@ def _tax_aware(
             "a dollar sold.",
         )
     return service.TaxAware(
-        tax_per_dollar_moved=_number(per_dollar, "--tax-per-dollar-moved"),
+        tax_per_dollar_moved=number(per_dollar, "--tax-per-dollar-moved"),
         long_term_window=service.DEFAULT_LONG_TERM_WINDOW if window is None else window,
-        cost_bps=_number(cost or "0", "--cost-bps"),
+        cost_bps=number(cost or "0", "--cost-bps"),
     )
 
 
-def _number(text: str, flag: str) -> Any:
+def number(text: str, flag: str) -> Any:
     found = shared.number(text, flag)
     assert found is not None
     return found
@@ -246,7 +256,7 @@ def _number(text: str, flag: str) -> Any:
 # ── JSON ─────────────────────────────────────────────────────────────────────
 
 
-def _trade(t: service.Trade) -> dict[str, Any]:
+def trade_json(t: service.Trade) -> dict[str, Any]:
     return {
         "account": t.account,
         "side": str(t.side),
@@ -260,7 +270,7 @@ def _trade(t: service.Trade) -> dict[str, Any]:
     }
 
 
-def _realized(r: service.Realized) -> dict[str, Any]:
+def realized_json(r: service.Realized) -> dict[str, Any]:
     return {
         "account": r.account,
         "symbol": r.symbol,
@@ -292,7 +302,7 @@ def _account(a: service.AccountProposal) -> dict[str, Any]:
         "cash_after": a.cash_after,
         "estimated_cash_after": a.estimated.cash_after,
         "buys_capped_to_cash": a.capped,
-        "trades": [_trade(t) for t in a.trades],
+        "trades": [trade_json(t) for t in a.trades],
         "weights": [
             {
                 "asset": w.asset,
@@ -304,7 +314,7 @@ def _account(a: service.AccountProposal) -> dict[str, Any]:
             }
             for w in a.weights
         ],
-        "realized": [_realized(r) for r in a.realized],
+        "realized": [realized_json(r) for r in a.realized],
         "distance_before": a.distance_before,
         "distance_after": a.distance_after,
         "replayed_tax": a.replayed_tax,
@@ -313,7 +323,7 @@ def _account(a: service.AccountProposal) -> dict[str, Any]:
     }
 
 
-def _exclusion(e: service.Exclusion) -> dict[str, Any]:
+def exclusion_json(e: service.Exclusion) -> dict[str, Any]:
     return {
         "reason": str(e.reason),
         "account": e.account,
@@ -338,8 +348,8 @@ def _tax_model(found: service.Proposal) -> dict[str, Any] | None:
         "model_distance": report.model_distance,
         "harvested": list(report.harvested),
         "deferred": list(report.deferred),
-        "excluded_lots": [_exclusion(e) for e in report.excluded_lots],
-        "excluded_buys": [_exclusion(e) for e in report.excluded_buys],
+        "excluded_lots": [exclusion_json(e) for e in report.excluded_lots],
+        "excluded_buys": [exclusion_json(e) for e in report.excluded_buys],
         **shared.solve_json(report.solved),
     }
 
@@ -478,7 +488,7 @@ def _render(found: service.Proposal, path: Path, portfolio: str) -> CommandResul
             Column("lots", "Lots"),
         ),
         rows=tuple(
-            {**_trade(t), "lots": t.lots or ("average cost" if t.relief_method else None)}
+            {**trade_json(t), "lots": t.lots or ("average cost" if t.relief_method else None)}
             for t in found.trades
         ),
     )
@@ -545,7 +555,7 @@ def _render(found: service.Proposal, path: Path, portfolio: str) -> CommandResul
             Column("wash_sale_disallowed", "Wash disallowed", ColumnKind.MONEY),
             Column("estimated_tax", "Est. tax", ColumnKind.MONEY),
         ),
-        rows=tuple(_realized(r) for r in found.realized),
+        rows=tuple(realized_json(r) for r in found.realized),
     )
     return CommandResult(
         command="propose",

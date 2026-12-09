@@ -37,7 +37,7 @@ quantity is chosen per holding and its lots are named oldest first.
 from __future__ import annotations
 
 import decimal
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -80,7 +80,16 @@ from portable_core.services.proposal import (
 from portable_core.services.tax import TaxEngine
 from portable_core.services.wash_sales import losses_a_purchase_would_wash, plan_matches
 
-__all__ = ["estimated_tax", "make_trades"]
+__all__ = [
+    "TaxBook",
+    "account_terms",
+    "estimated_tax",
+    "fill_buys",
+    "fill_sales",
+    "find_conflicts",
+    "lot_terms",
+    "make_trades",
+]
 
 _WHOLE = Decimal(1)
 _BPS = Decimal("0.0001")
@@ -91,7 +100,7 @@ def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
 
 
 @dataclass(slots=True)
-class _Lot:
+class BookLot:
     """One lot as the solve sees it, and what it was made from."""
 
     plan: Plan
@@ -102,10 +111,10 @@ class _Lot:
 
 
 @dataclass(slots=True)
-class _Book:
+class TaxBook:
     """Everything the model is built from, kept to turn its answer into trades."""
 
-    lots: list[_Lot] = field(default_factory=list)
+    lots: list[BookLot] = field(default_factory=list)
     accounts: list[AccountTerms] = field(default_factory=list)
     excluded_lots: list[Exclusion] = field(default_factory=list)
     excluded_buys: list[Exclusion] = field(default_factory=list)
@@ -166,7 +175,7 @@ def _gain(
 
 def _taxable_lots(
     repos: Repositories,
-    book: _Book,
+    book: TaxBook,
     plan: Plan,
     instrument: Instrument,
     lots: list[Lot],
@@ -240,7 +249,7 @@ def _taxable_lots(
                     )
                 )
         book.lots.append(
-            _Lot(
+            BookLot(
                 plan,
                 instrument,
                 lot,
@@ -258,11 +267,11 @@ def _taxable_lots(
 
 
 def _sheltered_holding(
-    book: _Book, plan: Plan, instrument: Instrument, lots: list[Lot]
+    book: TaxBook, plan: Plan, instrument: Instrument, lots: list[Lot]
 ) -> None:
     held = sum((lot.remaining_quantity for lot in lots), ZERO)
     book.lots.append(
-        _Lot(
+        BookLot(
             plan,
             instrument,
             None,
@@ -279,14 +288,11 @@ def _sheltered_holding(
     )
 
 
-def _account(
-    repos: Repositories,
-    book: _Book,
-    plan: Plan,
-    targets: Sequence[TargetLine],
-    tax: TaxAware,
-    on: date,
-) -> None:
+def lot_terms(repos: Repositories, book: TaxBook, plan: Plan, tax: TaxAware, on: date) -> None:
+    """What may be sold of each holding of *plan*'s account, lot by lot where taxed.
+
+    Its terms are indexed as the next account :func:`account_terms` adds.
+    """
     account = plan.account
     held = set(plan.held)
     for key in sorted(plan.quantities, key=lambda k: (plan.instruments[k].symbol, k)):
@@ -313,6 +319,25 @@ def _account(
             _taxable_lots(repos, book, plan, instrument, lots, tax, on)
         else:
             _sheltered_holding(book, plan, instrument, lots)
+
+
+def account_terms(
+    repos: Repositories,
+    book: TaxBook,
+    plan: Plan,
+    buyable: Sequence[Instrument],
+    targets: Mapping[str, Decimal],
+    *,
+    cash_floor: Decimal,
+    on: date,
+) -> None:
+    """*plan*'s account as the model sees it: its cash, what it may buy, its targets.
+
+    *targets* are in dollars, empty where a portfolio's groups are the target;
+    *cash_floor* is the least its cash may be left at. A buy that would wash a
+    loss the ledger realized in the last 30 days is bounded at zero, and listed.
+    """
+    account = plan.account
     with money_context():
         total = plan.market_value
         receivable = sum(
@@ -325,13 +350,9 @@ def _account(
             ),
             ZERO,
         )
-        targets_in_dollars = {
-            asset: weight * total for asset, weight in plan.targets.items() if asset not in held
-        }
         reach = total + abs(plan.cash_before)
-    buyable: dict[str, Decimal] = {}
-    for t in targets:
-        instrument = t.instrument
+    bounds: dict[str, Decimal] = {}
+    for instrument in buyable:
         unit = instrument.value_of(_WHOLE, plan.prices[instrument.instrument_id].price)
         book.unit_values[instrument.symbol] = unit
         with money_context():
@@ -355,23 +376,51 @@ def _account(
                         ),
                     )
                 )
-        buyable[instrument.symbol] = most
+        bounds[instrument.symbol] = most
     book.accounts.append(
         AccountTerms(
             name=account.name,
             whole=not account.allows_fractional,
             cash=plan.cash_before,
             receivable=receivable,
-            cash_floor=min(plan.cash_before, ZERO),
-            targets=targets_in_dollars,
-            buyable=buyable,
+            cash_floor=cash_floor,
+            targets=targets,
+            buyable=bounds,
         )
     )
 
 
-def _conflicts(repos: Repositories, book: _Book, targets: Sequence[TargetLine]) -> None:
-    """Each loss asset, and the target assets a loss sale of it would be washed by."""
-    by_id = {t.instrument.instrument_id: t.instrument.symbol for t in targets}
+def _account(
+    repos: Repositories,
+    book: TaxBook,
+    plan: Plan,
+    targets: Sequence[TargetLine],
+    tax: TaxAware,
+    on: date,
+) -> None:
+    """One account moved to the target on its own, as `po propose --tax-aware` does."""
+    lot_terms(repos, book, plan, tax, on)
+    held = set(plan.held)
+    with money_context():
+        dollars = {
+            asset: weight * plan.market_value
+            for asset, weight in plan.targets.items()
+            if asset not in held
+        }
+    account_terms(
+        repos,
+        book,
+        plan,
+        [t.instrument for t in targets],
+        dollars,
+        cash_floor=min(plan.cash_before, ZERO),
+        on=on,
+    )
+
+
+def find_conflicts(repos: Repositories, book: TaxBook, buyable: Sequence[Instrument]) -> None:
+    """Each loss asset, and the assets to be bought that a loss sale of it would wash."""
+    by_id = {i.instrument_id: i.symbol for i in buyable}
     for entry in book.lots:
         term = entry.term
         if not term.is_loss or term.sellable <= 0 or term.asset in book.conflicts:
@@ -384,7 +433,7 @@ def _conflicts(repos: Repositories, book: _Book, targets: Sequence[TargetLine]) 
             book.conflicts[term.asset] = washers
 
 
-def _sales(repos: Repositories, book: _Book, solution: TaxSolution) -> None:
+def fill_sales(repos: Repositories, book: TaxBook, solution: TaxSolution) -> None:
     """Each account's sales, one per instrument, its lots designated by lineage."""
     chosen: dict[tuple[int, int], dict[str, Decimal]] = {}
     plans: dict[tuple[int, int], tuple[Plan, Instrument]] = {}
@@ -431,7 +480,7 @@ def _sales(repos: Repositories, book: _Book, solution: TaxSolution) -> None:
         plan.relief_method = ReliefMethod.SPEC
 
 
-def _buys(book: _Book, plans: Sequence[Plan], solution: TaxSolution) -> None:
+def fill_buys(book: TaxBook, plans: Sequence[Plan], solution: TaxSolution) -> None:
     for (index, symbol), quantity in sorted(
         solution.bought.items(), key=lambda kv: (book.accounts[kv[0][0]].name, kv[0][1])
     ):
@@ -503,10 +552,10 @@ def make_trades(
     """Fill each plan's sales and buys from the tax-aware solve, and say how."""
     tax = request.tax_aware
     assert tax is not None
-    book = _Book()
+    book = TaxBook()
     for plan in plans:
         _account(repos, book, plan, targets, tax, on)
-    _conflicts(repos, book, targets)
+    find_conflicts(repos, book, [t.instrument for t in targets])
     with money_context():
         scale = sum((p.market_value for p in plans), ZERO)
     model = TaxModel(
@@ -519,8 +568,8 @@ def make_trades(
         scale=scale,
     )
     solution = solve_tax_model(model)
-    _sales(repos, book, solution)
-    _buys(book, plans, solution)
+    fill_sales(repos, book, solution)
+    fill_buys(book, plans, solution)
     model_tax: dict[int, Decimal] = {}
     lots_sold: dict[int, int] = {}
     for entry in book.lots:
