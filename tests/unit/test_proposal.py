@@ -1,4 +1,4 @@
-"""`po propose`'s arithmetic, without a file. Issue #15, ADR 0061 §6.
+"""`po propose`'s arithmetic, without a file. Issues #15 and #16, ADR 0061 §6.
 
 The cap on buys and the check against the replay, each on figures worked by
 hand. The proposal through a real ledger is
@@ -7,6 +7,7 @@ hand. The proposal through a real ledger is
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal as D
 
@@ -23,6 +24,7 @@ from portable_core.services.proposal import (
     Estimate,
     Request,
     Trade,
+    WashNotice,
     WeightLine,
 )
 
@@ -56,8 +58,8 @@ def _buy(instrument: Instrument, quantity: str, price: str) -> Trade:
     )
 
 
-def _plan(cash: str, *buys: tuple[Instrument, str, str]) -> proposal._Plan:
-    plan = proposal._Plan(
+def _plan(cash: str, *buys: tuple[Instrument, str, str]) -> proposal.Plan:
+    plan = proposal.Plan(
         account=ACCOUNT,
         lines=[],
         market_value=D(cash),
@@ -79,7 +81,7 @@ def _plan(cash: str, *buys: tuple[Instrument, str, str]) -> proposal._Plan:
 
 def test_buys_within_the_cash_are_left_alone() -> None:
     plan = _plan("1000.00", (ABC, "10", "50"), (XYZ, "6", "80"))
-    proposal._cap(plan, D(1))
+    proposal.cap(plan, D(1))
     assert not plan.capped
     assert [b.quantity for b in plan.buys] == [D(10), D(6)]
 
@@ -87,7 +89,7 @@ def test_buys_within_the_cash_are_left_alone() -> None:
 def test_buys_past_the_cash_are_scaled_to_it_in_whole_shares() -> None:
     """980.00 of buys on 490.00: half of each, floored, is 5 ABC and 3 XYZ for 490.00."""
     plan = _plan("490.00", (ABC, "10", "50"), (XYZ, "6", "80"))
-    proposal._cap(plan, D(1))
+    proposal.cap(plan, D(1))
     assert plan.capped
     assert [(b.symbol, b.quantity, b.gross_amount) for b in plan.buys] == [
         ("ABC", D(5), D("250.00")),
@@ -99,13 +101,13 @@ def test_a_scaled_buy_rounded_up_to_the_cent_gives_a_share_back() -> None:
     """3 at 33.335 costs 100.01 to the cent: over 100.00, so the buy is 2."""
     plan = _plan("100.00", (ABC, "4", "33.335"))
     plan.cash_before = D("100.00")
-    proposal._cap(plan, D(1))
+    proposal.cap(plan, D(1))
     assert [(b.quantity, b.gross_amount) for b in plan.buys] == [(D(2), D("66.67"))]
 
 
 def test_no_cash_buys_nothing() -> None:
     plan = _plan("-5.00", (ABC, "1", "50"))
-    proposal._cap(plan, D(1))
+    proposal.cap(plan, D(1))
     assert plan.capped
     assert plan.buys == []
 
@@ -174,3 +176,46 @@ def test_a_request_out_of_range_is_refused() -> None:
         Request(cash_weight=D("-0.01"))
     with pytest.raises(ValidationError, match="--tolerance"):
         Request(tolerance=D("-0.1"))
+
+
+# ── the tax check (issue #16) ────────────────────────────────────────────────
+
+
+def _taxed(replayed: str, estimated: str, model: str, lots: int) -> AccountProposal:
+    return replace(
+        _account("10.00", "10.00"),
+        replayed_tax=D(replayed),
+        estimated_tax=D(estimated),
+        model_tax=D(model),
+        lots_sold=lots,
+    )
+
+
+def test_a_tax_aware_proposal_is_held_to_its_tax() -> None:
+    # The model may part from the sale path by a cent a lot; the replay may not.
+    proposal.check([_taxed("300.00", "300.00", "300.02", 2)], D("0.0001"), tax_aware=True)
+    with pytest.raises(ReconciliationBreakError, match=r"A tax: estimated 300\.00"):
+        proposal.check([_taxed("300.01", "300.00", "300.00", 1)], D("0.0001"), tax_aware=True)
+    with pytest.raises(ReconciliationBreakError, match="the model's"):
+        proposal.check([_taxed("300.00", "300.00", "300.03", 2)], D("0.0001"), tax_aware=True)
+
+
+def test_tax_is_not_checked_without_the_flag() -> None:
+    proposal.check([_taxed("300.01", "300.00", "999.00", 1)], D("0.0001"))
+
+
+def test_a_wash_sale_in_a_tax_aware_replay_is_a_disagreement() -> None:
+    notice = WashNotice("A", "XYZ", "a loss of 100.00 is washed")
+    proposal.check([_account("10.00", "10.00")], D("0.0001"), washes=[notice])
+    with pytest.raises(ReconciliationBreakError, match="wash sale on XYZ"):
+        proposal.check(
+            [_account("10.00", "10.00")], D("0.0001"), tax_aware=True, washes=[notice]
+        )
+
+
+def test_distance_is_half_the_sum_off_target() -> None:
+    # 600 of ABC and 400 of cash against 50/50: 100 too much, 100 too little.
+    assert proposal.distance({"ABC": D(600), CASH: D(400)}, {"ABC": D("0.5"), CASH: D("0.5")},
+                             D(1000)) == D("100.00")  # fmt: skip
+    # An asset held and not in the target counts in full.
+    assert proposal.distance({"XYZ": D(1000)}, {"ABC": D(1)}, D(1000)) == D("1000.00")

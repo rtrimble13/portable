@@ -18,6 +18,7 @@ from portable_core.disclaimer import TAX_DISCLAIMER, WASH_SALES_NOT_DETECTED
 from portable_core.domain.enums import ReliefMethod
 from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate
+from portable_core.optimize.tax_aware import TIE_BREAK
 from portable_core.services import proposal as service
 from portable_core.services.optimization_inputs import book_from_index
 from portable_po import state
@@ -25,7 +26,7 @@ from portable_po.commands import _shared as shared
 
 __all__ = ["SCHEMA", "propose_command"]
 
-SCHEMA = "po-propose-1.0.json"
+SCHEMA = "po-propose-1.1.json"
 
 #: Stated on every proposal, in every format.
 NOT_WRITTEN = (
@@ -36,6 +37,15 @@ NOT_WRITTEN = (
 NOT_MODELLED = (
     "No commission or fee is modelled. Each trade is priced at the price its instrument "
     "is valued at on --as-of; a fill at another price moves every figure."
+)
+#: Stated on every tax-aware proposal: what the solve weighed, and what it could not.
+TAX_MODEL = (
+    "Tax-aware: the trades are the solve's, a mixed-integer linear program through HiGHS "
+    "that weighs dollars off target, priced at --tax-per-dollar-moved, against each lot's "
+    "tax: its gain times the rate in force for its holding period on --as-of, zero in a "
+    "sheltered account. A loss counts as a negative tax at the lot's own rate; nothing "
+    "nets it against gains, limits it, or carries it forward (ADR 0011). Risk and "
+    "expected return enter only through the target."
 )
 
 
@@ -86,6 +96,48 @@ def propose_command(
         list[str] | None,
         typer.Option("--account", help="Propose for this account only. Repeatable."),
     ] = None,
+    tax_aware: Annotated[
+        bool,
+        typer.Option(
+            "--tax-aware",
+            help=(
+                "Choose the trades and the lots by a solve that weighs dollars off "
+                "target against the tax each lot's sale costs, harvests losses, and "
+                "excludes wash sales (issue #16). Needs --tax-per-dollar-moved."
+            ),
+        ),
+    ] = False,
+    tax_per_dollar_moved: Annotated[
+        str | None,
+        typer.Option(
+            "--tax-per-dollar-moved",
+            help=(
+                "With --tax-aware, required: the tax worth paying to move one dollar to "
+                "the target. 0.05 sells a lot only where its tax is under 5 cents a "
+                "dollar sold."
+            ),
+        ),
+    ] = None,
+    long_term_window: Annotated[
+        int | None,
+        typer.Option(
+            "--long-term-window",
+            help=(
+                "With --tax-aware: a gain lot that turns long-term within this many days "
+                f"is not sold. Default {service.DEFAULT_LONG_TERM_WINDOW}; 0 turns it off."
+            ),
+        ),
+    ] = None,
+    cost_bps: Annotated[
+        str | None,
+        typer.Option(
+            "--cost-bps",
+            help=(
+                "With --tax-aware: a cost per dollar traded, in basis points, weighed in "
+                "the solve only. Default 0."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """The trades that move each account of a .port to a target.
 
@@ -100,6 +152,17 @@ def propose_command(
     Sales designate their lots by lineage, as `pt sell --lots` takes them,
     chosen by --relief or the account's own rule; an account that relieves
     by specific identification is refused a sale unless --relief names one.
+
+    With --tax-aware, a solve chooses the trades and the lots instead: it
+    weighs dollars off target, at --tax-per-dollar-moved, against each lot's
+    tax at the rate in force for its holding period, so a loss is harvested
+    where it is worth more than the distance it leaves. A loss sale and a
+    purchase of anything declared substantially identical, in any account,
+    are never both proposed; a loss the ledger's last 30 days would wash is
+    not sold, a buy that would wash a loss realized in them is not made, and a
+    gain lot within --long-term-window days of long-term is kept. Each is
+    listed. The tax the replay records must equal the sale path's estimate to
+    the cent.
 
     Every trade is then applied to the ledger through pt's engines and rolled
     back. The cash, weights, realized gains, tax and wash sales reported are
@@ -122,6 +185,7 @@ def propose_command(
             relief=shared.choice(ReliefMethod, relief, "--relief"),
             hold=frozenset(s.strip().upper() for s in hold or ()),
             accounts=tuple(account or ()),
+            tax_aware=_tax_aware(tax_aware, tax_per_dollar_moved, long_term_window, cost_bps),
         )
         on = state.as_of()
         model = book_from_index(state.open_index_file(target), on)
@@ -137,6 +201,40 @@ def propose_command(
         return _render(found, target, ctx.portfolio_name() or "portfolio")
 
     state.dispatch(action)
+
+
+def _tax_aware(
+    wanted: bool, per_dollar: str | None, window: int | None, cost: str | None
+) -> service.TaxAware | None:
+    """``--tax-aware``'s parameters, refused where one is given without it."""
+    if not wanted:
+        given = [
+            flag
+            for flag, value in (
+                ("--tax-per-dollar-moved", per_dollar),
+                ("--long-term-window", window),
+                ("--cost-bps", cost),
+            )
+            if value is not None
+        ]
+        if given:
+            raise UsageError(
+                f"{', '.join(given)} weigh(s) a tax-aware solve, and --tax-aware was not given",
+                remedy="Add --tax-aware, or drop them.",
+            )
+        return None
+    if per_dollar is None:
+        raise UsageError(
+            "--tax-aware needs --tax-per-dollar-moved: the tax worth paying to move one "
+            "dollar to the target. It has no default.",
+            remedy="For example --tax-per-dollar-moved 0.05: sell where tax is under 5 cents "
+            "a dollar sold.",
+        )
+    return service.TaxAware(
+        tax_per_dollar_moved=_number(per_dollar, "--tax-per-dollar-moved"),
+        long_term_window=service.DEFAULT_LONG_TERM_WINDOW if window is None else window,
+        cost_bps=_number(cost or "0", "--cost-bps"),
+    )
 
 
 def _number(text: str, flag: str) -> Any:
@@ -207,6 +305,42 @@ def _account(a: service.AccountProposal) -> dict[str, Any]:
             for w in a.weights
         ],
         "realized": [_realized(r) for r in a.realized],
+        "distance_before": a.distance_before,
+        "distance_after": a.distance_after,
+        "replayed_tax": a.replayed_tax,
+        "estimated_tax": a.estimated_tax,
+        "model_tax": a.model_tax,
+    }
+
+
+def _exclusion(e: service.Exclusion) -> dict[str, Any]:
+    return {
+        "reason": str(e.reason),
+        "account": e.account,
+        "symbol": e.symbol,
+        "lot_key": e.lot_key,
+        "detail": e.detail,
+    }
+
+
+def _tax_model(found: service.Proposal) -> dict[str, Any] | None:
+    report, tax = found.tax_model, found.request.tax_aware
+    if report is None or tax is None:
+        return None
+    return {
+        "statement": TAX_MODEL,
+        "objective": "tax_per_dollar_moved x dollars off target + tax + cost x dollars traded",
+        "tie_break_per_dollar_traded": TIE_BREAK,
+        "loss_treatment": "a negative tax at the lot's own rate; not netted, limited or "
+        "carried forward",
+        "objective_value": report.objective,
+        "model_tax": report.model_tax,
+        "model_distance": report.model_distance,
+        "harvested": list(report.harvested),
+        "deferred": list(report.deferred),
+        "excluded_lots": [_exclusion(e) for e in report.excluded_lots],
+        "excluded_buys": [_exclusion(e) for e in report.excluded_buys],
+        **shared.solve_json(report.solved),
     }
 
 
@@ -235,7 +369,16 @@ def _data(found: service.Proposal, path: Path) -> dict[str, Any]:
             "relief": None if request.relief is None else str(request.relief),
             "hold": sorted(request.hold),
             "accounts": list(request.accounts),
+            "tax_aware": None
+            if request.tax_aware is None
+            else {
+                "tax_per_dollar_moved": request.tax_aware.tax_per_dollar_moved,
+                "long_term_window_days": request.tax_aware.long_term_window,
+                "cost_bps": request.tax_aware.cost_bps,
+            },
         },
+        "lot_choice": "rule" if request.tax_aware is None else "solve",
+        "tax_model": _tax_model(found),
         "commissions_modelled": False,
         "accounts": [_account(a) for a in found.accounts],
         "skipped": [{"account": name, "reason": why} for name, why in found.skipped],
@@ -247,6 +390,13 @@ def _data(found: service.Proposal, path: Path) -> dict[str, Any]:
             "cash": "agrees to the cent in every account",
             "tolerance": request.tolerance,
             "largest_weight_difference": found.largest_difference,
+            "tax": None
+            if found.tax_model is None
+            else (
+                "the replay's equals the sale path's estimate to the cent in every taxable "
+                "account, and the model's is within a cent of it for each lot sold; no "
+                "wash sale was found"
+            ),
         },
         "tax_disclaimer": TAX_DISCLAIMER,
         "wash_sales_not_detected": list(WASH_SALES_NOT_DETECTED),
@@ -271,9 +421,34 @@ def _notes(found: service.Proposal) -> list[str]:
         f"{found.largest_difference} (tolerance {request.tolerance}). The figures shown "
         "are the replay's."
     )
+    report, tax = found.tax_model, request.tax_aware
+    if report is not None and tax is not None:
+        notes.append(TAX_MODEL)
+        notes.append(
+            f"Weighed at {tax.tax_per_dollar_moved} of tax per dollar moved to the target, "
+            f"{tax.cost_bps} bp a dollar traded, and a {tax.long_term_window}-day "
+            "long-term window. " + shared.solver_note(report.solved)
+        )
+        if report.harvested:
+            notes.append(
+                f"Harvested: {', '.join(report.harvested)}; nothing substantially identical "
+                "is bought in any account."
+            )
+        if report.deferred:
+            notes.append(
+                "Not harvested, so that a purchase could be made: "
+                f"{', '.join(report.deferred)}."
+            )
+        notes.extend(
+            f"Not sold: {e.account} {e.symbol} @{e.lot_key}, {e.detail}."
+            for e in report.excluded_lots
+        )
+        notes.extend(f"Not bought: {e.symbol}, {e.detail}." for e in report.excluded_buys)
     for a in found.accounts:
         parts = []
-        if a.relief_method is not None:
+        if a.relief_method is not None and report is not None:
+            parts.append("sales designate the lots the solve chose")
+        elif a.relief_method is not None:
             parts.append(f"sales choose lots by {a.relief_method}")
         if a.held:
             parts.append(f"{', '.join(a.held)} held as it is")
@@ -316,6 +491,9 @@ def _render(found: service.Proposal, path: Path, portfolio: str) -> CommandResul
             Column("investable", "Invested", ColumnKind.MONEY),
             Column("cash_before", "Cash before", ColumnKind.MONEY),
             Column("cash_after", "Cash after", ColumnKind.MONEY),
+            Column("distance_before", "Off target before", ColumnKind.MONEY),
+            Column("distance_after", "Off target after", ColumnKind.MONEY),
+            Column("replayed_tax", "Est. tax", ColumnKind.MONEY),
         ),
         rows=tuple(
             {
@@ -325,6 +503,9 @@ def _render(found: service.Proposal, path: Path, portfolio: str) -> CommandResul
                 "investable": a.investable,
                 "cash_before": a.cash_before,
                 "cash_after": a.cash_after,
+                "distance_before": a.distance_before,
+                "distance_after": a.distance_after,
+                "replayed_tax": a.replayed_tax,
             }
             for a in found.accounts
         ),

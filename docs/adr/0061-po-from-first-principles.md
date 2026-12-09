@@ -717,6 +717,86 @@ first.
   fills are imported. `Book.require` no longer refuses a `.port`'s lots,
   accounts, tax and trades as not yet read.
 
+## As built: #16, the tax-aware proposal (2026-12-08)
+
+- **`po propose --tax-aware`** (the owner). The same command, the same
+  `--target` `.bmk`, the same replay and check; only the choice of trades
+  and lots changes. Without the flag a proposal is #15's, pro rata under a
+  named rule, and its output is unchanged but for the fields below.
+- **The objective is distance to the target, not §5's mean-variance**
+  (the owner). It is λ × the dollars each account is off its target, plus
+  each lot's tax, plus cost, all over the portfolio's value. An account's
+  distance is half the sum, over its assets and its cash, of the absolute
+  difference between value and target: the dollars that would have to move.
+  Risk and expected return enter only through the target, which `po
+  optimize` can write. This is §5's rebalancing case brought forward from
+  #36, and it is a departure from §5's objective: wash sales need binaries
+  and whole shares need integers, and HiGHS, the only mixed-integer solver
+  CVXPY reaches here, refuses a quadratic objective with either. So the
+  problem is a mixed-integer linear program, and a risk term waits on a
+  solver that can carry it.
+- **λ is `--tax-per-dollar-moved`, required, with no default** (the owner).
+  It is what a dollar closer to the target is worth in tax: at 0.05, a sale
+  is made only where it costs less than 5¢ of tax per dollar it moves. A
+  default would be a preference the owner never stated. `--cost-bps`
+  (default 0) adds a cost per dollar traded to the solve only; nothing
+  replayed is charged it, and no commission is modelled. A tie-break of
+  1e-6 per dollar traded makes the solve prefer not trading where two
+  answers are otherwise equal.
+- **The variables are §5's.** In a taxable account, the quantity sold from
+  each open lot; in every account, the quantity bought of each target asset.
+  A lot's tax per unit is `pt lot candidates`' arithmetic (ADR 0047): the
+  lot sold alone and in full by `LotEngine.realize` at the as-of price, its
+  holding period on the as-of date, the federal rate for that period plus
+  state plus NIIT from `TaxEngine.rate_in_force`. A loss is a negative tax,
+  so harvesting is the same objective. In a sheltered account no lot changes
+  the tax, so there is one variable per holding, and its lots are named
+  oldest first. Where an account holds whole shares the quantities are
+  integers.
+- **Lots near long-term are forbidden, not penalised** (the owner, a
+  departure from §5's "stated penalty"). A gain lot that turns long-term
+  within `--long-term-window` days (default 30; 0 turns it off) is not
+  sold, and is listed. A penalty would be a second λ with no natural unit;
+  a window is a date the owner can read. A loss lot in the window may be
+  sold: harvesting it short-term is the better result.
+- **Wash sales are excluded three ways.**
+  - Within the proposal, by a binary per loss asset: either its loss lots
+    are sold, or nothing declared substantially identical to it is bought,
+    in any account. Never both.
+  - Against the ledger's last 30 days, before the solve: a loss lot whose
+    sale `wash_sales.plan_matches` would wash against an earlier purchase
+    is not sold, and is listed (`washed_by_ledger`).
+  - **A gap in §5, found and closed:** a purchase washes a loss the ledger
+    realized in the 30 days before it, too. §5 named only a sale against
+    the ledger's purchases. A buy of anything substantially identical to
+    such a loss is excluded, and listed (`would_wash_ledger_loss`), by
+    `wash_sales.losses_a_purchase_would_wash`.
+
+  Any wash the replay still records in a tax-aware proposal is a
+  disagreement, and the proposal is refused. The limits of detection
+  (ADR 0037) are stated, as on every proposal.
+- **Every sale designates its lots** by lineage (ADR 0036), as specific
+  identification: the solve chose them. `--relief` with `--tax-aware` is a
+  usage error.
+- **Refused, not guessed:** an account or instrument relieved at average
+  cost, whose lots cannot be designated; a taxable lot whose basis is
+  unavailable; a taxable account with no rate schedule. `--hold` or
+  `--account` keeps each out.
+- **The check grows by tax.** As in #15, the replay's cash must agree with
+  the estimate to the cent and each weight within `--tolerance`. In
+  addition, each account's replayed tax must equal, to the cent, the tax
+  the sale path estimates from the same lots, and the solve's own tax,
+  computed in floating point, must be within a cent per lot sold of it.
+  Otherwise `PT-E-PROPOSAL-DISAGREES` (exit 6).
+- **Distance before and after** is reported for every account, in both
+  modes, so a pro rata proposal and a tax-aware one can be set side by side:
+  what each moved, and what tax each cost.
+- **`po-propose-1.1`**, additive over 1.0: each account's distance, replayed,
+  estimated and model tax; `parameters.tax_aware`; `lot_choice`, `rule` or
+  `solve`; `tax_model`, the solve's diagnostics, the instruments whose
+  losses were harvested and those deferred for a purchase, and every excluded lot and buy with its reason; `check.tax`.
+  The relief method may now be `spec`.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

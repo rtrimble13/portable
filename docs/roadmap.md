@@ -337,7 +337,14 @@ checklist, not a dependency.
      the replay's, and a replay that differs from the proposal's own estimate
      by a cent or a basis point is refused. `po` never writes the ledger;
    - the lot-level tax objective, loss harvesting and wash-sale exclusion
-     (#16). **This is the differentiator.**
+     (#16). *Done*: `po propose --tax-aware --tax-per-dollar-moved λ`
+     chooses each lot sold and each buy by a mixed-integer solve that
+     weighs λ × the dollars an account is off its target against each
+     lot's tax, a loss counting as negative tax. A gain lot within
+     `--long-term-window` days of long-term is kept; a loss sale and a
+     purchase of anything substantially identical are never both made, and
+     neither is a sale or a purchase the ledger's last 30 days would wash.
+     The replay's tax must agree with the estimate to the cent.
 4. **Many accounts**: asset location, rebalancing to a policy or a `.bmk`,
    cash-flow-driven rebalancing, and whole shares, minimum trade size and
    cardinality (#36).

@@ -71,6 +71,7 @@ __all__ = [
     "custodian_overlaps",
     "disallowed_part",
     "identical_to",
+    "losses_a_purchase_would_wash",
     "plan_matches",
     "replaces",
     "split_key",
@@ -259,6 +260,43 @@ class _Loss:
     @property
     def open_quantity(self) -> Decimal:
         return self.disposition.quantity - self.matched
+
+
+def _loss(repos: Repositories, disposition: LotDisposition) -> _Loss | None:
+    """The disposition as a loss a wash sale can disallow, or None."""
+    if disposition.realized_gain >= 0 or disposition.quantity <= 0:
+        return None
+    sale = repos.transactions.get(disposition.txn_id)
+    if sale is None or sale.txn_type not in LOSS_SALE_TYPES:
+        return None
+    account = repos.accounts.get(disposition.account_id)
+    if account is None or not account.is_taxable:
+        return None
+    sold = repos.lots.get(disposition.lot_id)
+    if sold is None or sold.is_short:
+        return None
+    pairings = repos.wash_sales.for_disposition(disposition.disposition_id)
+    matched = sum((w.quantity for w in pairings), Decimal(0))
+    return _Loss(disposition=disposition, sold=sold, account=account, matched=matched)
+
+
+def losses_a_purchase_would_wash(
+    repos: Repositories, instrument_id: int, purchase_date: date
+) -> list[LotDisposition]:
+    """Losses the ledger realized that a purchase of *instrument_id* would wash.
+
+    What :meth:`WashSaleMatcher.after_acquisition` looks back for, before
+    anything is written: loss dispositions in the 30 days up to the purchase,
+    of the instrument or one declared identical, in a taxable account, with
+    shares not yet matched. `po propose --tax-aware` excludes such a purchase
+    (issue #16).
+    """
+    found = repos.lots.dispositions_between(
+        identical_to(repos, instrument_id), purchase_date - WINDOW, purchase_date
+    )
+    return [
+        d for d in found if (loss := _loss(repos, d)) is not None and loss.open_quantity > 0
+    ]
 
 
 class WashSaleMatcher:
@@ -540,20 +578,7 @@ class WashSaleMatcher:
 
     def _loss(self, disposition: LotDisposition) -> _Loss | None:
         """The disposition as a loss a wash sale can disallow, or None."""
-        if disposition.realized_gain >= 0 or disposition.quantity <= 0:
-            return None
-        sale = self.repos.transactions.get(disposition.txn_id)
-        if sale is None or sale.txn_type not in LOSS_SALE_TYPES:
-            return None
-        account = self.repos.accounts.get(disposition.account_id)
-        if account is None or not account.is_taxable:
-            return None
-        sold = self.repos.lots.get(disposition.lot_id)
-        if sold is None or sold.is_short:
-            return None
-        pairings = self.repos.wash_sales.for_disposition(disposition.disposition_id)
-        matched = sum((w.quantity for w in pairings), Decimal(0))
-        return _Loss(disposition=disposition, sold=sold, account=account, matched=matched)
+        return _loss(self.repos, disposition)
 
     def _ledger_order(self, loss: _Loss) -> tuple[object, ...]:
         sale = self.repos.transactions.get(loss.disposition.txn_id)
