@@ -1,4 +1,4 @@
-"""`po optimize` through the real CLI. Issue #18, ADR 0061.
+"""`po optimize` through the real CLI. Issues #18 and #90, ADR 0061.
 
 The book is `examples/sample_model.bmk` on 2025-12-31 (ALFA .35, BRAV .25,
 CHAR .20, ECHO .20), with eleven months of its own history behind it.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -46,8 +47,8 @@ def model(tmp_path: Path) -> str:
 
 def _optimize(run_po: CliRunner, model: str, *args: str) -> dict[str, Any]:
     payload = run_po("--bmk", model, "--as-of", AS_OF, "optimize", *args).json()
-    assert payload["$schema"] == "po-optimize-1.1.json"
-    errors = sorted(_validator("po-optimize-1.1.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "po-optimize-1.2.json"
+    errors = sorted(_validator("po-optimize-1.2.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     return payload
 
@@ -65,7 +66,13 @@ def test_the_target_validates_and_is_labelled_theoretical(
     assert data["covariance"]["method"] == "ledoit_wolf"
     assert data["covariance"]["is_default"] is True
     assert data["expected_returns"]["method"] == "historical"
-    assert data["objective"] == {"name": "mean_variance", "parameters": {"risk_aversion": "4"}}
+    assert data["objective"] == {
+        "name": "mean_variance",
+        "parameters": {"risk_aversion": "4"},
+        "findings": {},
+        "risk_budgets_source": None,
+    }
+    assert data["risk"] is None
     for fmt in ("table", "markdown"):
         out = run_po(
             "--bmk", model, "--as-of", AS_OF, "optimize", *MEAN_VARIANCE, fmt=fmt
@@ -116,6 +123,148 @@ def test_nothing_is_guessed(
 ) -> None:
     found = run_po(
         "--bmk", model, "--as-of", AS_OF, "optimize", "--months", "11", *args, expect=None
+    )
+    assert found.returncode in (2, 4), found.stderr
+    assert match in found.stdout + found.stderr
+
+
+# ── risk parity, HRP and maximum diversification (issue #90) ─────────────────
+
+
+def _shares(payload: dict[str, Any]) -> dict[str, Decimal]:
+    risk = payload["data"]["risk"]
+    return {line["asset"]: Decimal(line["share"]) for line in risk["shares"]}
+
+
+@pytest.mark.parametrize("objective", ["risk_parity", "hrp", "maximum_diversification"])
+def test_each_risk_method_reports_each_assets_share_of_risk(
+    run_po: CliRunner, model: str, objective: str
+) -> None:
+    payload = _optimize(run_po, model, "--objective", objective, "--months", "11")
+    data = payload["data"]
+    shares = _shares(payload)
+    assert set(shares) == {"ALFA", "BRAV", "CHAR", "ECHO"}
+    assert abs(sum(shares.values()) - 1) < Decimal("1E-20")
+    assert [row["risk_share"] for row in data["rows"]] == [
+        line["share"] for line in data["risk"]["shares"]
+    ]
+    assert all(Decimal(row["target"]) > 0 for row in data["rows"])
+    assert data["expected_returns"] is None
+    table = run_po(
+        "--bmk", model, "--as-of", AS_OF, "optimize", "--objective", objective, "--months",
+        "11", fmt="table",
+    ).stdout  # fmt: skip
+    assert "Risk share" in table
+    assert "never linked to a track record" in table
+
+
+def test_risk_parity_gives_each_asset_an_equal_share_by_default(
+    run_po: CliRunner, model: str
+) -> None:
+    payload = _optimize(run_po, model, "--objective", "risk_parity", "--months", "11")
+    for share in _shares(payload).values():
+        assert abs(share - Decimal("0.25")) < Decimal("1E-8")
+    objective = payload["data"]["objective"]
+    assert objective["parameters"] == {"risk_budgets": "equal", "risk_budgets_default": "true"}
+    assert payload["data"]["diagnostics"]["status"] == "optimal"
+
+
+def test_stated_risk_budgets_are_met_and_their_file_named(
+    run_po: CliRunner, model: str, tmp_path: Path
+) -> None:
+    budgets = {"ALFA": "0.4", "BRAV": "0.3", "CHAR": "0.2", "ECHO": "0.1"}
+    path = tmp_path / "budgets.csv"
+    path.write_text(
+        "symbol,budget\n" + "".join(f"{a},{b}\n" for a, b in budgets.items()), encoding="utf-8"
+    )
+    payload = _optimize(
+        run_po,
+        model,
+        "--objective",
+        "risk_parity",
+        "--risk-budgets",
+        str(path),
+        "--months",
+        "11",
+    )
+    for asset, share in _shares(payload).items():
+        assert abs(share - Decimal(budgets[asset])) < Decimal("1E-8")
+    objective = payload["data"]["objective"]
+    assert objective["parameters"]["risk_budgets"] == "stated"
+    assert objective["risk_budgets_source"].startswith("file budgets.csv, sha256 ")
+
+
+def test_hrp_states_its_linkage_and_solves_nothing(run_po: CliRunner, model: str) -> None:
+    payload = _optimize(run_po, model, "--objective", "hrp", "--months", "11")
+    objective = payload["data"]["objective"]
+    assert objective["parameters"] == {"linkage": "single", "linkage_default": "true"}
+    assert sorted(objective["findings"]["leaf_order"].split(",")) == [
+        "ALFA", "BRAV", "CHAR", "ECHO"
+    ]  # fmt: skip
+    diagnostics = payload["data"]["diagnostics"]
+    assert diagnostics["solver"] is None and diagnostics["status"] is None
+    ward = _optimize(
+        run_po, model, "--objective", "hrp", "--linkage", "ward", "--months", "11"
+    )["data"]["objective"]
+    assert ward["parameters"] == {"linkage": "ward", "linkage_default": "false"}
+
+
+def test_maximum_diversification_raises_the_ratio_and_takes_constraints(
+    run_po: CliRunner, model: str, tmp_path: Path
+) -> None:
+    payload = _optimize(
+        run_po, model, "--objective", "maximum_diversification", "--months", "11"
+    )
+    ratio = payload["data"]["risk"]["diversification_ratio"]
+    assert Decimal(ratio["target"]) >= Decimal(ratio["current"])
+    assert int(payload["data"]["objective"]["findings"]["dinkelbach_steps"]) >= 1
+    cap = tmp_path / "constraints.toml"
+    cap.write_text("[box]\nmax = 0.30\n", encoding="utf-8")
+    capped = _optimize(
+        run_po, model, "--objective", "maximum_diversification", "--constraints", str(cap),
+        "--months", "11",
+    )  # fmt: skip
+    assert all(
+        Decimal(r["target"]) <= Decimal("0.30") + Decimal("1E-8")
+        for r in capped["data"]["rows"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("args", "match"),
+    [
+        (
+            ("--objective", "risk_parity", "--constraints", "CONSTRAINTS"),
+            "takes no constraints",
+        ),
+        (("--objective", "hrp", "--constraints", "CONSTRAINTS"), "takes no constraints"),
+        (("--objective", "hrp", "--risk-budgets", "BUDGETS"), "read only by risk parity"),
+        (("--objective", "risk_parity", "--linkage", "ward"), "read only by HRP"),
+        (("--objective", "hrp", "--linkage", "median"), "--linkage must be one of"),
+        (("--objective", "hrp", "--expected", "historical"), "reads risk alone"),
+        (("--objective", "risk_parity", "--risk-budgets", "SHORT"), "sum to 0.9, not 1"),
+    ],
+)
+def test_a_risk_method_refuses_what_it_does_not_read(
+    run_po: CliRunner, model: str, tmp_path: Path, args: tuple[str, ...], match: str
+) -> None:
+    files = {
+        "CONSTRAINTS": ("constraints.toml", "[box]\nmax = 0.30\n"),
+        "BUDGETS": (
+            "budgets.csv",
+            "symbol,budget\nALFA,0.25\nBRAV,0.25\nCHAR,0.25\nECHO,0.25\n",
+        ),
+        "SHORT": ("short.csv", "symbol,budget\nALFA,0.3\nBRAV,0.2\nCHAR,0.2\nECHO,0.2\n"),
+    }
+    stated = []
+    for arg in args:
+        if arg in files:
+            name, text = files[arg]
+            (tmp_path / name).write_text(text, encoding="utf-8")
+            arg = str(tmp_path / name)
+        stated.append(arg)
+    found = run_po(
+        "--bmk", model, "--as-of", AS_OF, "optimize", "--months", "11", *stated, expect=None
     )
     assert found.returncode in (2, 4), found.stderr
     assert match in found.stdout + found.stderr
@@ -184,7 +333,22 @@ def test_the_sample_target_matches_its_golden_file(
 ) -> None:
     """A pinned solve (ADR 0061 §7 and §8): a change in any library shows here."""
     out = run_po("--bmk", model, "--as-of", AS_OF, "optimize", *MEAN_VARIANCE, fmt=fmt).stdout
-    out = _normalised(out, fmt)
+    _matches_golden(_normalised(out, fmt), name)
+
+
+@pytest.mark.parametrize(("fmt", "name"), [("json", "hrp.json"), ("table", "hrp.txt")])
+def test_the_sample_hrp_target_matches_its_golden_file(
+    run_po: CliRunner, model: str, fmt: str, name: str
+) -> None:
+    """HRP solves nothing, so its weights move only if scipy's clustering does."""
+    out = run_po(
+        "--bmk", model, "--as-of", AS_OF, "optimize", "--objective", "hrp", "--months", "11",
+        fmt=fmt,
+    ).stdout  # fmt: skip
+    _matches_golden(_normalised(out, fmt), name)
+
+
+def _matches_golden(out: str, name: str) -> None:
     path = GOLDEN / name
     if os.environ.get("PORTABLE_REGENERATE_GOLDEN"):
         path.parent.mkdir(parents=True, exist_ok=True)

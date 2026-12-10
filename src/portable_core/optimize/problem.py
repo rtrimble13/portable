@@ -1,10 +1,15 @@
-"""An optimization under constraints, and what it reports. ADR 0061 §4, §6; issue #17.
+"""An optimization under constraints, and what it reports. ADR 0061 §4, §6; issues #17, #90.
 
-:func:`optimize` solves minimum variance or mean-variance under a resolved
-constraint set and returns the weights beside everything needed to read
-them: each constraint with its parameters and the rows active at the
-solution, the turnover, and each no-trade band's achieved weights beside its
-targets.
+:func:`optimize` solves minimum variance, mean-variance, risk parity, HRP or
+maximum diversification under a resolved constraint set and returns the
+weights beside everything needed to read them: each constraint with its
+parameters and the rows active at the solution, the turnover, and each
+no-trade band's achieved weights beside its targets.
+
+Risk parity and HRP are exact only for a fully invested, long-only book, so
+they take the default constraints alone; maximum diversification takes any
+set. All three hold cash at its current weight and spread the rest over the
+assets with variance, and refuse an asset other than cash that has none.
 
 **An infeasible set is diagnosed, never defaulted.** It is solved again with a
 nonnegative slack on every row, minimizing their sum, to show how far each
@@ -40,11 +45,19 @@ from portable_core.optimize.constraints import (
     resolve,
 )
 from portable_core.optimize.convert import Array, _float, to_covariance, to_vector, weights_from
-from portable_core.optimize.program import FEASIBILITY_TOLERANCE, Program, Solved, solve
+from portable_core.optimize.methods import Linkage, hrp, maximum_diversification, risk_parity
+from portable_core.optimize.program import (
+    FEASIBILITY_TOLERANCE,
+    Program,
+    Solved,
+    check_feasibility,
+    solve,
+)
 
 __all__ = [
     "FRONTIER_POINTS",
     "FRONTIER_SPAN_TOLERANCE",
+    "RISK_METHODS",
     "BandLine",
     "Conditioning",
     "ConstraintRecord",
@@ -67,12 +80,26 @@ _SLACK_TOLERANCE: Final = FEASIBILITY_TOLERANCE
 
 
 class Objective(enum.StrEnum):
-    """What is optimized. More come with #90."""
+    """What is optimized."""
 
     #: The least variance under the constraints.
     MINIMUM_VARIANCE = "minimum_variance"
     #: The most expected return less delta / 2 x variance, delta stated.
     MEAN_VARIANCE = "mean_variance"
+    #: Each risky asset's share of the variance equal to its budget (Spinu).
+    RISK_PARITY = "risk_parity"
+    #: Hierarchical risk parity (López de Prado), with its linkage stated.
+    HRP = "hrp"
+    #: The most diversification ratio under the constraints (Dinkelbach).
+    MAXIMUM_DIVERSIFICATION = "maximum_diversification"
+
+
+#: The objectives read from risk alone: cash held at its weight, no expected return.
+RISK_METHODS: Final = frozenset(
+    {Objective.RISK_PARITY, Objective.HRP, Objective.MAXIMUM_DIVERSIFICATION}
+)
+#: The objectives exact only fully invested and long-only: the defaults alone.
+_DEFAULTS_ONLY: Final = frozenset({Objective.RISK_PARITY, Objective.HRP})
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,11 +192,14 @@ class Optimized:
     weights: tuple[Decimal, ...]
     objective: Objective
     objective_parameters: tuple[tuple[str, str], ...]
-    solved: Solved
+    #: The solve that reached the weights; None for HRP, which solves no program.
+    solved: Solved | None
     constraints: tuple[ConstraintRecord, ...]
     turnover: TurnoverReport | None
     bands: tuple[BandLine, ...]
     conditioning: Conditioning
+    #: What the method found on the way: HRP's leaf order, Dinkelbach's steps.
+    findings: tuple[tuple[str, str], ...] = ()
 
     @property
     def active(self) -> tuple[str, ...]:
@@ -361,11 +391,12 @@ def _solve(setup: _Setup, goal: Any, extra: Mapping[str, Any] | None = None) -> 
 
 def _finish(
     setup: _Setup,
-    solved: Solved,
+    solved: Solved | None,
     *,
     objective: Objective,
     parameters: tuple[tuple[str, str], ...],
     cash: frozenset[str],
+    findings: tuple[tuple[str, str], ...] = (),
 ) -> Optimized:
     """The solution just found, with its record: read before the next solve moves it."""
     found = weights_from(setup.w.value)
@@ -384,6 +415,7 @@ def _finish(
         conditioning=conditioning(
             setup.sigma, cash=[labels.index(a) for a in cash if a in labels]
         ),
+        findings=findings,
     )
 
 
@@ -397,18 +429,31 @@ def optimize(
     expected: Sequence[Decimal] | None = None,
     risk_aversion: Decimal | None = None,
     cash: frozenset[str] = frozenset(),
+    risk_budgets: Mapping[str, Decimal] | None = None,
+    linkage: Linkage | None = None,
 ) -> Optimized:
     """The weights that best meet *objective* under *constraints*, with their record.
 
     *covariance* and *expected* are annualized, in the order of *assets*.
     *current* is the book's weights, which turnover and bands are measured
-    from. *cash* names the assets left out of the securities bought and sold.
+    from, and at which a risk method holds cash. *cash* names the assets left
+    out of the securities bought and sold. *risk_budgets* is risk parity's
+    budget per asset with variance (equal without it), and *linkage* HRP's
+    (single without it).
 
     Raises:
         ValidationError: ``PT-E-OPT-INFEASIBLE`` naming the conflict, or any
             refusal of :func:`~portable_core.optimize.program.solve`.
     """
+    if risk_budgets is not None and objective is not Objective.RISK_PARITY:
+        raise _input("risk budgets are risk parity's", "Leave them out for this objective.")
+    if linkage is not None and objective is not Objective.HRP:
+        raise _input("a linkage is HRP's", "Leave it out for this objective.")
     setup = _setup(assets, covariance, constraints, current)
+    if objective in RISK_METHODS:
+        return _risk_method(
+            setup, objective, cash=cash, risk_budgets=risk_budgets, linkage=linkage
+        )
     parameters: tuple[tuple[str, str], ...] = ()
     if objective is Objective.MINIMUM_VARIANCE:
         goal = cp.Minimize(setup.risk)
@@ -432,6 +477,189 @@ def optimize(
         parameters = (("risk_aversion", str(risk_aversion)),)
     solved = _solve(setup, goal)
     return _finish(setup, solved, objective=objective, parameters=parameters, cash=cash)
+
+
+# ── the risk methods ─────────────────────────────────────────────────────────
+
+
+def _input(message: str, remedy: str, **context: object) -> ValidationError:
+    return ValidationError(message, code=E_OPT_INPUT, remedy=remedy, **context)
+
+
+@dataclass(frozen=True, slots=True)
+class _Split:
+    """The book split for a risk method: cash held at its weight, the rest spread."""
+
+    #: The positions of the assets with variance, in the order given.
+    risky: tuple[int, ...]
+    #: Each cash asset's position and the weight it is held at.
+    held: tuple[tuple[int, Decimal], ...]
+
+    @property
+    def spread(self) -> Decimal:
+        """What the method spreads over the risky assets: the book less cash held."""
+        with _context():
+            return 1 - sum((weight for _, weight in self.held), Decimal(0))
+
+
+def _split(setup: _Setup, objective: Objective, cash: frozenset[str]) -> _Split:
+    labels = setup.labels
+    held_at = [i for i, a in enumerate(labels) if a in cash]
+    if held_at and setup.context.current is None:
+        raise _input(
+            f"{objective} holds cash at its current weight, and none was given",
+            "Give the book's current weights.",
+        )
+    flat = [
+        labels[i]
+        for i in range(len(labels))
+        if i not in held_at
+        and setup.sigma[i, i] <= 0  # no-float: allow -- a variance, compared to 0
+    ]
+    if flat:
+        raise _input(
+            f"{', '.join(flat)} {'has' if len(flat) == 1 else 'have'} no variance, "
+            f"and {objective} spreads risk",
+            "An asset other than cash with no variance takes no share of risk; "
+            "leave it out of the book or estimate over a window where it moves.",
+            assets=flat,
+        )
+    risky = tuple(i for i in range(len(labels)) if i not in held_at)
+    if not risky:
+        raise _input(
+            f"the book is all cash: {objective} has nothing to spread",
+            "Hold an asset with variance.",
+        )
+    current = setup.context.current
+    held = tuple((i, current[i]) for i in held_at) if current is not None else ()
+    found = _Split(risky=risky, held=held)
+    if found.spread <= 0:
+        raise _input(
+            f"cash held at its weight leaves {found.spread} to spread",
+            "A risk method spreads what is not cash; there is none.",
+        )
+    return found
+
+
+def _budgets_for(
+    setup: _Setup, split: _Split, budgets: Mapping[str, Decimal] | None
+) -> tuple[Array | None, tuple[tuple[str, str], ...]]:
+    if budgets is None:
+        return None, (("risk_budgets", "equal"), ("risk_budgets_default", "true"))
+    risky = [setup.labels[i] for i in split.risky]
+    missing = sorted(set(risky) - set(budgets))
+    extra = sorted(set(budgets) - set(risky))
+    if missing or extra:
+        raise _input(
+            "the risk budgets are not one per asset with variance"
+            + (f"; none for {', '.join(missing)}" if missing else "")
+            + (f"; {', '.join(extra)} not among them" if extra else ""),
+            "One budget per asset with variance, and none for cash.",
+            missing=missing,
+            extra=extra,
+        )
+    low = sorted(a for a in risky if budgets[a] <= 0)
+    if low:
+        raise _input(
+            f"the risk budget for {', '.join(low)} is not positive",
+            "Every budget is positive: risk parity takes some risk in every asset.",
+            assets=low,
+        )
+    with _context():
+        total = sum((budgets[a] for a in risky), Decimal(0))
+    if total != 1:
+        raise _input(
+            f"the risk budgets sum to {total}, not 1",
+            "State budgets that sum to exactly 1; none is rescaled.",
+            total=str(total),
+        )
+    vector = np.array([_float(budgets[a], what="a risk budget") for a in risky])
+    recorded = (("risk_budgets", "stated"), ("risk_budgets_default", "false"))
+    return vector, recorded + tuple((f"budget.{a}", str(budgets[a])) for a in risky)
+
+
+def _place(setup: _Setup, split: _Split, spread: Array) -> None:
+    """Set the weights: the method's spread over the risky assets, cash where it was held."""
+    found = np.zeros(len(setup.labels))
+    share = _float(split.spread, what="the share spread")
+    found[list(split.risky)] = spread * share
+    for i, weight in split.held:
+        found[i] = _float(weight, what="a cash weight")
+    setup.w.value = found
+
+
+def _risk_method(
+    setup: _Setup,
+    objective: Objective,
+    *,
+    cash: frozenset[str],
+    risk_budgets: Mapping[str, Decimal] | None,
+    linkage: Linkage | None,
+) -> Optimized:
+    split = _split(setup, objective, cash)
+    stated = [spec.name for spec in setup.specs if not spec.default]
+    if objective in _DEFAULTS_ONLY and stated:
+        raise _input(
+            f"{objective} takes no constraints, and {len(stated)} were given: "
+            f"{', '.join(stated)}",
+            f"{objective} is exact only fully invested and long-only, so no constraint "
+            "is imposed on it; use maximum_diversification or minimum_variance under "
+            "constraints.",
+            constraints=stated,
+        )
+    held = tuple((f"cash_held.{setup.labels[i]}", str(w)) for i, w in split.held)
+    sub = setup.sigma[np.ix_(split.risky, split.risky)]
+    risky = [setup.labels[i] for i in split.risky]
+    if objective is Objective.RISK_PARITY:
+        vector, parameters = _budgets_for(setup, split, risk_budgets)
+        spread, solved = risk_parity(sub, None if vector is None else list(vector))
+        _place(setup, split, spread)
+        _checked(setup)
+        return _finish(
+            setup, solved, objective=objective, parameters=parameters + held, cash=cash
+        )
+    if objective is Objective.HRP:
+        method = Linkage.SINGLE if linkage is None else linkage
+        spread, order = hrp(sub, method)
+        _place(setup, split, spread)
+        _checked(setup)
+        parameters = (
+            ("linkage", str(method)),
+            ("linkage_default", "true" if linkage is None else "false"),
+        )
+        return _finish(
+            setup,
+            None,
+            objective=objective,
+            parameters=parameters + held,
+            cash=cash,
+            findings=(("leaf_order", ",".join(risky[k] for k in order)),),
+        )
+    pinned = {
+        f"cash held at its weight: {setup.labels[i]}": setup.w[i]
+        == _float(weight, what="a cash weight")
+        for i, weight in split.held
+    }
+    found = maximum_diversification(
+        setup.sigma, setup.w, lambda goal: _solve(setup, goal, pinned)
+    )
+    return _finish(
+        setup,
+        found.solved,
+        objective=objective,
+        parameters=held,
+        cash=cash,
+        findings=(("dinkelbach_steps", str(found.steps)),),
+    )
+
+
+def _checked(setup: _Setup) -> None:
+    """Every row of the defaults holds at weights no solver placed."""
+    check_feasibility(
+        Program(
+            cp.Minimize(0), {row.label: c for _, row in setup.rows for c in row.constraint()}
+        )
+    )
 
 
 # ── the frontier ─────────────────────────────────────────────────────────────

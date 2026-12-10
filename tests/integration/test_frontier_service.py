@@ -120,7 +120,8 @@ def test_every_point_is_solved_under_the_same_constraints(
     for point in found.points:
         assert [c.name for c in point.optimized.constraints] == ["budget", "box"]
         assert all(w <= D("0.40") + CLOSE for w in point.optimized.weights)
-        assert point.optimized.solved.status == "optimal"
+        solved = point.optimized.solved
+        assert solved is not None and solved.status == "optimal"
         assert point.optimized.turnover is not None
     # Capped at 0.40, the most expected is 0.40 in each of the two best assets
     # and the rest in the third.

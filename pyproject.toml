@@ -135,6 +135,7 @@ check_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = [
+  "scipy.*",
   "skfolio.*",
   "hypothesis.*",
   "jsonschema.*",

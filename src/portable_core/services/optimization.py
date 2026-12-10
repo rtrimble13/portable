@@ -9,6 +9,9 @@ weights, with:
 * each side's expected return and volatility, ex ante, computed here in
   ``Decimal`` from the weights, the expected returns and the covariance, never
   read back from the solver;
+* for risk parity, HRP and maximum diversification (#90), each asset's share
+  of the target's variance, and for maximum diversification each side's
+  diversification ratio, likewise in ``Decimal``;
 * every constraint as applied, its active rows, the turnover and any band;
 * the solver's name, version, status, iterations, residuals, duality gap and
   worst violation, and how well the covariance pins the answer down;
@@ -50,7 +53,15 @@ from portable_core.optimize.estimate import (
     estimate_covariance,
     expected_returns,
 )
-from portable_core.optimize.problem import Frontier, Objective, Optimized, frontier, optimize
+from portable_core.optimize.methods import Linkage
+from portable_core.optimize.problem import (
+    RISK_METHODS,
+    Frontier,
+    Objective,
+    Optimized,
+    frontier,
+    optimize,
+)
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
 from portable_core.services.optimization_constraints import (
@@ -76,8 +87,10 @@ __all__ = [
     "Optimization",
     "Point",
     "Request",
+    "RiskShares",
     "draw_frontier",
     "read_expected_file",
+    "read_risk_budgets_file",
     "run",
 ]
 
@@ -131,12 +144,33 @@ class Estimation:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Request(Estimation):
-    """`po optimize`: an objective, and for mean-variance its returns and risk aversion."""
+    """`po optimize`: an objective, and what that objective reads.
+
+    Mean-variance reads expected returns and a risk aversion; risk parity
+    reads *risk_budgets* (equal without them) and HRP a *linkage* (single
+    without it).
+    """
 
     objective: Objective
+    risk_budgets: Mapping[str, Decimal] | None = None
+    #: Where the risk budgets came from: the file and its SHA-256.
+    risk_budgets_source: str | None = None
+    linkage: Linkage | None = None
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
-        return (("objective", str(self.objective)), *Estimation.parameters(self))
+        # Each of #90's parameters is hashed only when stated, so the hash of
+        # a request that states none is what it was before them.
+        extra: list[tuple[str, str]] = []
+        if self.risk_budgets is not None:
+            extra.append(
+                (
+                    "risk_budgets",
+                    ";".join(f"{a}={b}" for a, b in sorted(self.risk_budgets.items())),
+                )
+            )
+        if self.linkage is not None:
+            extra.append(("linkage", str(self.linkage)))
+        return (("objective", str(self.objective)), *Estimation.parameters(self), *extra)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -157,6 +191,20 @@ class Figures:
     expected_return: TheoreticalReturn | None
     #: sqrt(w' Sigma w), annualized as the covariance is.
     volatility: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class RiskShares:
+    """How a risk method's target spreads risk, computed in ``Decimal`` from its weights.
+
+    *shares* is each asset's share of the target's variance,
+    ``w_i (Σw)_i / w'Σw``, summing to 1, with cash at 0. The diversification
+    ratios, ``sum(w_i sd_i) / sqrt(w'Σw)``, are maximum diversification's.
+    """
+
+    shares: Mapping[str, Decimal]
+    current_ratio: Decimal | None
+    target_ratio: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,6 +244,8 @@ class Optimization:
     #: Assets added to the book at weight 0 because a benchmark or a target holds them.
     added: tuple[str, ...]
     warnings: tuple[str, ...]
+    #: For risk parity, HRP and maximum diversification; None for the others.
+    risk: RiskShares | None = None
 
 
 def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
@@ -239,6 +289,51 @@ def read_expected_file(path: Path) -> tuple[dict[str, Decimal], str]:
     return values, f"file {path.name}, sha256 {hashlib.sha256(raw).hexdigest()}"
 
 
+def read_risk_budgets_file(path: Path) -> tuple[dict[str, Decimal], str]:
+    """Risk parity's budgets: a CSV of ``symbol,budget``, one row per asset with variance.
+
+    Read as written: whether there is one per asset, each positive and all
+    summing to exactly 1 is checked against the book when it is optimized,
+    and nothing is rescaled. Returns the budgets and their source, which
+    names the file and its SHA-256.
+    """
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise _refuse(f"cannot read {path}: {exc}", "Name a readable CSV file.") from exc
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+    if reader.fieldnames is None or set(reader.fieldnames) != {"symbol", "budget"}:
+        raise _refuse(
+            f"{path} has the columns {reader.fieldnames}, not symbol and budget",
+            "One header row, `symbol,budget`, and one row per asset with variance.",
+        )
+    values: dict[str, Decimal] = {}
+    for number, row in enumerate(reader, start=2):
+        symbol = (row["symbol"] or "").strip()
+        if not symbol or symbol in values:
+            raise _refuse(
+                f"{path} line {number}: the symbol {symbol!r} is empty or repeated",
+                "Name each asset once.",
+            )
+        text = (row["budget"] or "").strip()
+        try:
+            value = Decimal(text)
+        except decimal.InvalidOperation as exc:
+            raise _refuse(
+                f"{path} line {number}: {text!r} is not a number",
+                "Write each budget as a decimal fraction of the risk: a third is 0.3333...",
+            ) from exc
+        if not value.is_finite():
+            raise _refuse(
+                f"{path} line {number}: {text!r} is not a number",
+                "Write each budget as a decimal fraction of the risk.",
+            )
+        values[symbol] = value
+    if not values:
+        raise _refuse(f"{path} names no asset", "One row per asset with variance.")
+    return values, f"file {path.name}, sha256 {hashlib.sha256(raw).hexdigest()}"
+
+
 def _book_hash(book: Book) -> str:
     lines = [f"source={book.source}", f"name={book.name}", f"as_of={book.as_of.isoformat()}"]
     lines += [f"{line.label}={line.weight}" for line in book.lines]
@@ -276,7 +371,36 @@ def _figures(
 
 
 def _checked_for_optimize(request: Request) -> None:
-    if request.objective is Objective.MINIMUM_VARIANCE:
+    objective = request.objective
+    if request.risk_budgets is not None and objective is not Objective.RISK_PARITY:
+        raise _refuse(
+            "risk budgets are read only by risk parity",
+            "Drop --risk-budgets, or choose --objective risk_parity.",
+        )
+    if request.linkage is not None and objective is not Objective.HRP:
+        raise _refuse(
+            "a linkage is read only by HRP",
+            "Drop --linkage, or choose --objective hrp.",
+        )
+    if objective in RISK_METHODS:
+        if request.expected is not None or request.risk_aversion is not None:
+            raise _refuse(
+                f"{objective} reads risk alone: no expected returns and no risk aversion",
+                "Drop --expected and --risk-aversion.",
+            )
+        if (
+            request.constraints is not None
+            and objective is not Objective.MAXIMUM_DIVERSIFICATION
+        ):
+            raise _refuse(
+                f"{objective} takes no constraints file",
+                f"{objective} is exact only fully invested and long-only, so no constraint "
+                "is imposed on it, and a constraint it ignored would be reported as held. "
+                "Drop --constraints, or choose maximum_diversification or minimum_variance, "
+                "which take one.",
+            )
+        return
+    if objective is Objective.MINIMUM_VARIANCE:
         if request.expected is not None or request.risk_aversion is not None:
             raise _refuse(
                 "minimum variance reads no expected returns and no risk aversion",
@@ -429,11 +553,18 @@ def run(
         expected=found.expected_vector(),
         risk_aversion=request.risk_aversion,
         cash=found.cash,
+        risk_budgets=request.risk_budgets,
+        linkage=request.linkage,
     )
 
     current = book.weights
     target = dict(zip(optimized.assets, optimized.weights, strict=True))
     lines = tuple(Line(a, current[a], target[a]) for a in covariance.assets)
+    risk = (
+        _risk_shares(request.objective, current, target, covariance)
+        if request.objective in RISK_METHODS
+        else None
+    )
     return Optimization(
         book=book,
         request=request,
@@ -446,7 +577,54 @@ def run(
         hashes=_hashes(found, request, optimized),
         added=found.added,
         warnings=_warnings(optimized, covariance, found.added),
+        risk=risk,
     )
+
+
+def _risk_shares(
+    objective: Objective,
+    current: Mapping[str, Decimal],
+    target: Mapping[str, Decimal],
+    covariance: CovarianceEstimate,
+) -> RiskShares:
+    """Each asset's share of the target's variance; maximum diversification's ratios."""
+    assets = covariance.assets
+    matrix = covariance.matrix
+    with decimal.localcontext(PORTABLE_CONTEXT):
+        marginal = {
+            a: sum((matrix[i][j] * target[b] for j, b in enumerate(assets)), Decimal(0))
+            for i, a in enumerate(assets)
+        }
+        variance = sum((target[a] * marginal[a] for a in assets), Decimal(0))
+        if variance <= 0:
+            raise _refuse(
+                f"the target's variance is {variance}, so no asset has a share of it",
+                "A risk method spreads risk over assets with variance; report it.",
+            )
+        shares = {a: target[a] * marginal[a] / variance for a in assets}
+        ratios: tuple[Decimal | None, Decimal | None] = (None, None)
+        if objective is Objective.MAXIMUM_DIVERSIFICATION:
+            ratios = (_ratio(current, covariance), _ratio(target, covariance))
+    return RiskShares(shares=shares, current_ratio=ratios[0], target_ratio=ratios[1])
+
+
+def _ratio(weights: Mapping[str, Decimal], covariance: CovarianceEstimate) -> Decimal | None:
+    """``sum(w_i sd_i) / sqrt(w'Σw)``; None for an allocation with no variance, all cash."""
+    assets = covariance.assets
+    matrix = covariance.matrix
+    with decimal.localcontext(PORTABLE_CONTEXT):
+        spread = sum(
+            (weights[a] * matrix[i][i].sqrt() for i, a in enumerate(assets)), Decimal(0)
+        )
+        variance = sum(
+            (
+                weights[a] * weights[b] * matrix[i][j]
+                for i, a in enumerate(assets)
+                for j, b in enumerate(assets)
+            ),
+            Decimal(0),
+        )
+        return None if variance <= 0 else spread / variance.sqrt()
 
 
 # ── the frontier ─────────────────────────────────────────────────────────────

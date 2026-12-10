@@ -3,7 +3,9 @@
 Thin: it reads the flags, opens the book and the history, calls
 :func:`portable_core.services.optimization.run`, and lays the result out. The
 table is the weights; every estimate, constraint and solver diagnostic is a
-footnote in `table` and `markdown`, and a field in `json`. With
+footnote in `table` and `markdown`, and a field in `json`. For risk parity,
+HRP and maximum diversification, each asset's share of the target's risk is
+a column. With
 ``--write-to``, the target is written into a custom `.bmk` as a dated
 reconstitution by
 :func:`portable_core.services.optimization_writeback.write_back`, and the
@@ -22,7 +24,8 @@ import typer
 from portable_core.cli.context import parse_date
 from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate
-from portable_core.optimize.problem import Objective
+from portable_core.optimize.methods import Linkage
+from portable_core.optimize.problem import Objective, Optimized
 from portable_core.services import optimization
 from portable_core.services import optimization_writeback as writeback
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS
@@ -43,7 +46,7 @@ from portable_po.commands._shared import (
 
 __all__ = ["DEFAULT_COVARIANCE", "SCHEMA", "optimize_command"]
 
-SCHEMA = "po-optimize-1.1.json"
+SCHEMA = "po-optimize-1.2.json"
 
 
 def optimize_command(
@@ -51,7 +54,10 @@ def optimize_command(
         str,
         typer.Option(
             "--objective",
-            help="minimum_variance or mean_variance. Required: there is no default.",
+            help=(
+                "minimum_variance, mean_variance, risk_parity, hrp or "
+                "maximum_diversification. Required: there is no default."
+            ),
         ),
     ],
     covariance: CovarianceOption = str(DEFAULT_COVARIANCE),
@@ -77,6 +83,23 @@ def optimize_command(
     riskless_return: RisklessOption = None,
     constraints: ConstraintsOption = None,
     history: HistoryOption = None,
+    risk_budgets: Annotated[
+        Path | None,
+        typer.Option(
+            "--risk-budgets",
+            help=(
+                "Risk parity's budgets: a CSV of symbol,budget, one row per asset with "
+                "variance, each positive, summing to exactly 1. Default: equal, stated."
+            ),
+        ),
+    ] = None,
+    linkage: Annotated[
+        str | None,
+        typer.Option(
+            "--linkage",
+            help="HRP's clustering: single, complete, average or ward. Default single, stated.",
+        ),
+    ] = None,
     write_to: Annotated[
         Path | None,
         typer.Option(
@@ -117,7 +140,13 @@ def optimize_command(
     The book is a custom .bmk's declared weights (--bmk) or a .port's holdings
     (--port) on --as-of. The covariance is estimated from the monthly total
     returns a .bmk stores; expected returns, for mean-variance, are named, and
-    so is the risk aversion: neither has a default. The target is reported
+    so is the risk aversion: neither has a default.
+
+    Risk parity (--risk-budgets), HRP (--linkage) and maximum diversification
+    read risk alone. Each holds cash at its current weight and spreads the
+    rest; risk parity and HRP take no constraints file, being exact only fully
+    invested and long-only. Each asset's share of the target's risk is
+    reported beside its weight. The target is reported
     with each side's expected return and volatility, ex ante, every
     constraint and whether it binds, the turnover, and the solver's status,
     iterations, residuals and version.
@@ -138,8 +167,14 @@ def optimize_command(
         stated = _write_back_flags(write_to, reason, effective_date, precision)
         chosen = shared.choice(Objective, objective, "--objective")
         assert chosen is not None
+        budgets = source = None
+        if risk_budgets is not None:
+            budgets, source = optimization.read_risk_budgets_file(risk_budgets)
         request = optimization.Request(
             objective=chosen,
+            risk_budgets=budgets,
+            risk_budgets_source=source,
+            linkage=shared.choice(Linkage, linkage, "--linkage"),
             **shared.estimation(
                 command="optimize",
                 covariance=covariance,
@@ -246,7 +281,10 @@ def _data(
         "objective": {
             "name": str(opt.objective),
             "parameters": dict(opt.objective_parameters),
+            "findings": dict(opt.findings),
+            "risk_budgets_source": found.request.risk_budgets_source,
         },
+        "risk": _risk_json(found),
         "covariance": shared.covariance_json(found.covariance, found.request),
         "expected_returns": shared.expected_json(found.expected),
         "current": shared.figures_json(found.current),
@@ -256,7 +294,7 @@ def _data(
         "turnover": shared.turnover_json(opt),
         "bands": shared.bands_json(opt),
         "diagnostics": {
-            **shared.solve_json(opt.solved),
+            **_solve_json(opt),
             "conditioning": shared.conditioning_json(opt.conditioning),
         },
         "hashes": shared.hashes_json(found.hashes),
@@ -264,6 +302,93 @@ def _data(
         if path is None or written is None
         else _write_back_json(path, written),
     }
+
+
+def _solve_json(opt: Optimized) -> dict[str, Any]:
+    """The solve's diagnostics; for HRP, which solves nothing, each is null."""
+    if opt.solved is not None:
+        return shared.solve_json(opt.solved)
+    return {
+        "solver": None,
+        "solver_version": None,
+        "modeller": None,
+        "status": None,
+        "iterations": None,
+        "options": None,
+        "feasibility_tolerance": None,
+        "max_violation": None,
+        "primal_residual": None,
+        "dual_residual": None,
+        "duality_gap": None,
+    }
+
+
+def _risk_json(found: optimization.Optimization) -> dict[str, Any] | None:
+    risk = found.risk
+    if risk is None:
+        return None
+    return {
+        "shares": [
+            {"asset": line.asset, "share": risk.shares[line.asset]} for line in found.lines
+        ],
+        "diversification_ratio": None
+        if found.request.objective is not Objective.MAXIMUM_DIVERSIFICATION
+        else {"current": risk.current_ratio, "target": risk.target_ratio},
+    }
+
+
+def _objective_note(found: optimization.Optimization) -> str:
+    opt = found.optimized
+    parameters = dict(opt.objective_parameters)
+    findings = dict(opt.findings)
+    held = [
+        f"{key.removeprefix('cash_held.')} at {rate(Decimal(value))}"
+        for key, value in parameters.items()
+        if key.startswith("cash_held.")
+    ]
+    cash = (
+        f" Cash held at its current weight ({', '.join(held)}); the rest spread over the "
+        "assets with variance."
+        if held
+        else ""
+    )
+    match opt.objective:
+        case Objective.MINIMUM_VARIANCE:
+            return "Objective: minimum variance."
+        case Objective.MEAN_VARIANCE:
+            return (
+                "Objective: mean-variance, expected return less delta / 2 x variance, delta "
+                f"{parameters['risk_aversion']}."
+            )
+        case Objective.RISK_PARITY:
+            budgets = (
+                "equal risk budgets (the default)"
+                if parameters["risk_budgets"] == "equal"
+                else f"the risk budgets stated in {found.request.risk_budgets_source}"
+            )
+            return (
+                f"Objective: risk parity (Spinu's convex form), {budgets}: each asset's share "
+                "of the target's variance is its budget. Long-only and fully invested; no "
+                f"constraints file is taken.{cash}"
+            )
+        case Objective.HRP:
+            default = " (the default)" if parameters["linkage_default"] == "true" else ""
+            return (
+                f"Objective: hierarchical risk parity, {parameters['linkage']} "
+                f"linkage{default} on correlation distance, the leaves in the tree's order "
+                f"({findings['leaf_order'].replace(',', ', ')}), each split weighted by "
+                "inverse cluster variance. Long-only and fully invested; no constraints "
+                f"file is taken.{cash}"
+            )
+    assert found.risk is not None
+    ratios = found.risk
+    current = "none" if ratios.current_ratio is None else f"{ratios.current_ratio:.4f}"
+    target = "none" if ratios.target_ratio is None else f"{ratios.target_ratio:.4f}"
+    return (
+        "Objective: maximum diversification, the most weighted-average volatility per unit "
+        f"of volatility, by Dinkelbach's method in {findings['dinkelbach_steps']} steps. "
+        f"Diversification ratio {current} for the book, {target} at the target.{cash}"
+    )
 
 
 def _write_back_note(path: Path, written: writeback.WriteBack) -> str:
@@ -294,14 +419,7 @@ def _notes(
     found: optimization.Optimization, path: Path | None, written: writeback.WriteBack | None
 ) -> list[str]:
     opt = found.optimized
-    notes = [optimization.THEORETICAL]
-    if opt.objective is Objective.MINIMUM_VARIANCE:
-        notes.append("Objective: minimum variance.")
-    else:
-        notes.append(
-            "Objective: mean-variance, expected return less delta / 2 x variance, delta "
-            f"{dict(opt.objective_parameters)['risk_aversion']}."
-        )
+    notes = [optimization.THEORETICAL, _objective_note(found)]
     notes.append(shared.covariance_note(found.covariance, found.request))
     if found.expected is not None:
         notes.append(shared.expected_note(found.expected))
@@ -328,7 +446,18 @@ def _notes(
             f"Band on {band.asset}: target {rate(band.target)}, width {rate(band.width)}; "
             f"{how}, at {rate(band.achieved)}."
         )
-    notes.append(shared.solver_note(opt.solved))
+    if found.risk is not None:
+        notes.append(
+            "Risk share: each asset's part of the target's variance, w_i (Sigma w)_i / "
+            "w' Sigma w, computed from the weights in Decimal; the shares sum to 1."
+        )
+    notes.append(
+        shared.solver_note(opt.solved)
+        if opt.solved is not None
+        else "Solver: none. HRP is an algorithm, not a program: each step is fixed by the "
+        "covariance and the assets' order, and its weights are checked against the "
+        "budget and long-only rows."
+    )
     notes.append(shared.conditioning_note(opt.conditioning, "the target"))
     if path is not None and written is not None:
         notes.append(_write_back_note(path, written))
@@ -355,6 +484,11 @@ def _render(
             Column("target", "Target", ColumnKind.RATE),
             Column("change", "Change", ColumnKind.RATE),
             *(() if written is None else (Column("written", "Written", ColumnKind.RATE),)),
+            *(
+                ()
+                if found.risk is None
+                else (Column("risk_share", "Risk share", ColumnKind.RATE),)
+            ),
         ),
         rows=tuple(
             {
@@ -363,6 +497,7 @@ def _render(
                 "target": line.target,
                 "change": line.change,
                 **({} if written is None else {"written": shares[line.asset]}),
+                **({} if found.risk is None else {"risk_share": found.risk.shares[line.asset]}),
             }
             for line in found.lines
         ),
