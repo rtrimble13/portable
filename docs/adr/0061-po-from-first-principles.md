@@ -983,6 +983,64 @@ minimum trade size, minimum position size and cardinality.
   holdings before and after, and the holdings under `--min-position` that no
   trade touched.
 
+## As built: #90, part 1, risk parity, HRP and maximum diversification (2026-12-10)
+
+- **Three objectives on `po optimize`**, each read from risk alone, in
+  `optimize/methods.py`, with no expected returns and no risk aversion:
+  - `risk_parity`: Spinu's convex form, minimize `y'Σy / 2 - b' log y` over
+    `y > 0`, `w = y / sum(y)`, solved by Clarabel through its exponential
+    cone. An interior-point solve leaves the risk shares equal to about
+    1e-5, so Newton's method on the optimality condition `Σy = b / y`
+    polishes it, halving any step that would take `y` to zero or below, until the
+    condition holds to 1e-13 of its largest term; it is refused as
+    unconverged otherwise. Budgets are equal unless `--risk-budgets` names a
+    CSV of `symbol,budget` (the owner): one per asset with variance, none for
+    cash, each positive, summing to exactly 1 in `Decimal`, and never
+    rescaled. Which was used is recorded, and the file's SHA-256.
+  - `hrp`: López de Prado's algorithm. Correlation distance
+    `sqrt((1 - ρ) / 2)`, scipy's agglomerative clustering with `--linkage`
+    (`single`, `complete`, `average` or `ward`; `single` by default, stated
+    on the result, the owner), the leaves in the tree's order with no
+    optimal reordering, and recursive bisection of that list, each half
+    weighted by `1 - v / (v_left + v_right)` of its inverse-variance
+    portfolio. No program is solved, so `solved` is null and every solver
+    field in the output is null; the leaf order is recorded.
+  - `maximum_diversification`: the diversification ratio
+    `sum(w_i σ_i) / sqrt(w'Σw)` maximized by Dinkelbach's method. Each step
+    maximizes `σ'w - t ‖Rw‖` (`R'R = Σ`, from `eigh`) for the ratio `t` the
+    last reached, starting at 0, a convex program under the owner's rows,
+    until a step gains less than 1e-10 of the ratio, within 50 steps. The
+    steps are recorded.
+- **Risk parity and HRP take no constraints file** (the owner). Their answer
+  is exact only fully invested and long-only, so the defaults alone apply and
+  a file is refused naming why, rather than accepted and silently not
+  imposed. Their weights are placed, not solved, and then checked against
+  the budget and long-only rows like any solve. Maximum diversification takes
+  the full constraints file.
+- **Cash is held at its current weight** (the owner). Each method spreads
+  what is left over the assets with variance and records the cash held. An
+  asset other than cash with no variance is refused by name: it takes no
+  share of risk. A book with nothing left to spread is refused.
+- **Figures in `Decimal`.** Each asset's share of the target's variance,
+  `w_i (Σw)_i / w'Σw`, summing to 1, and for maximum diversification the
+  book's and the target's ratios, are computed in the service from the
+  `Decimal` weights and covariance, never read back from the solver.
+- **Oracle.** skfolio, on a covariance it estimated itself
+  (`tests/unit/test_risk_methods.py`): HRP for each linkage to the 1e-10
+  quantum, with skfolio's seriation told not to reorder leaves; risk parity
+  and maximum diversification to 1e-5, about where skfolio's own solve
+  stops, with our risk shares equal to their budgets to 1e-8 in `Decimal`
+  and our ratio no lower than skfolio's. Stated budgets are checked the same
+  way. HRP's sample output is a golden file, since only scipy can move it.
+- **Output.** `po-optimize-1.2` adds the three names, `objective.findings`,
+  `objective.risk_budgets_source`, `risk` with each asset's share and the
+  ratios, and each row's `risk_share`; HRP's solver fields may be null. The
+  parameter hash of a request that states no budgets and no linkage is what
+  it was.
+- **What part 1 leaves.** CVaR and expected shortfall (part 2), and
+  Black-Litterman, log utility and robust and resampled mean-variance
+  (part 3), remain for #90. `po frontier` is unchanged.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

@@ -144,7 +144,7 @@ def test_each_risk_method_reports_each_assets_share_of_risk(
     data = payload["data"]
     shares = _shares(payload)
     assert set(shares) == {"ALFA", "BRAV", "CHAR", "ECHO"}
-    assert abs(sum(shares.values()) - 1) < Decimal("1E-20")
+    assert abs(sum(shares.values(), Decimal(0)) - 1) < Decimal("1E-20")
     assert [row["risk_share"] for row in data["rows"]] == [
         line["share"] for line in data["risk"]["shares"]
     ]

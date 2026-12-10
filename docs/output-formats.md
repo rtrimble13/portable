@@ -341,7 +341,7 @@ addition.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
-`po optimize` (`po-optimize-1.1`, ADR 0061) is a target allocation beside
+`po optimize` (`po-optimize-1.2`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
 
@@ -377,6 +377,19 @@ and change.
   `build_required` is fixed `true`: `bmk build` carries the index forward.
   Each row then carries `written`. Under `--dry-run`, `dry_run` is `true` and
   the file is unchanged.
+- **Risk methods** (new in 1.2, issue #90). `objective.name` may be
+  `risk_parity`, `hrp` or `maximum_diversification`. `objective.parameters`
+  then records the risk budgets (`equal` or `stated`, each `budget.ASSET`,
+  and whether they were the default), HRP's `linkage` and whether it was the
+  default, and each `cash_held.ASSET` weight. `objective.findings` records
+  HRP's `leaf_order` or maximum diversification's `dinkelbach_steps`, and is
+  `{}` for the others; `objective.risk_budgets_source` names a stated
+  budgets file and its SHA-256, else null. `risk`, null for minimum variance
+  and mean-variance, gives each asset's `share` of the target's variance,
+  computed in `Decimal` and summing to 1, and for maximum diversification the
+  `diversification_ratio` of the book and the target. Each row then carries
+  `risk_share`. HRP solves no program, so every solver field of
+  `diagnostics` is null for it; `conditioning` is always given.
 
 `po frontier` (`po-frontier-1.0`, ADR 0061) is the constrained efficient
 frontier for the book's assets, with the book beside it.
