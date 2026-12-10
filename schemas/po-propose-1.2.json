@@ -1,0 +1,925 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/po-propose-1.2.json",
+  "title": "po propose",
+  "description": "The trades that move each account of a .port to a target, a custom .bmk's membership on --as-of (ADR 0061 §5-§6, issues #15 and #16). `rows` lists every trade: account, side, symbol, quantity, the as-of price and the amount to the cent, and for a sale the rule its lots were chosen by and the lots by lineage (`@key:qty;...`, as `pt sell --lots` takes them; null at average cost). Each account carries its value, what --hold keeps as it is, what was invested, its cash before and after, each asset's target, estimated, replayed and residual weight, and every lot sold with its gain, holding period, any wash sale disallowance and the estimated tax. Every figure reported is the replay's: the trades applied to the ledger through pt's engines and rolled back. A proposal whose replay differs from its own estimate by a cent of cash, or a weight by more than `parameters.tolerance`, is refused (PT-E-PROPOSAL-DISAGREES, exit 6) and has no output here. The disclaimer is the tax disclaimer, also `data.tax_disclaimer`, beside the wash sales not detected. No commission is modelled. Nothing is written: `is_proposal` is always true, and the .port is unchanged. Every decimal is a string at full precision. Version 1.1 adds, additively: `--tax-aware` (issue #16), where a mixed-integer solve weighs dollars off target, at `parameters.tax_aware.tax_per_dollar_moved`, against each lot's tax, and designates every lot it sells (`lot_choice` is `solve`, and a sale's `relief_method` is `spec`); `tax_model`, null without it, with the solve's diagnostics, the loss instruments harvested and deferred, and every lot and buy excluded with its reason; each account's dollars off target before and after, the replay's estimated tax, and, tax-aware, the sale path's and the model's; and `check.tax`. Version 1.2 adds `limits` (issue #36): --min-trade, --min-position and --max-holdings, each account's holdings before and after, and the holdings under --min-position that no trade touched; null where no limit is given.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "propose"
+    },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "title",
+        "columns",
+        "rows",
+        "is_proposal",
+        "statement",
+        "target",
+        "parameters",
+        "commissions_modelled",
+        "accounts",
+        "skipped",
+        "wash_sales",
+        "check",
+        "tax_disclaimer",
+        "wash_sales_not_detected",
+        "lot_choice",
+        "tax_model",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "account",
+              "side",
+              "symbol",
+              "quantity",
+              "price",
+              "gross_amount"
+            ],
+            "properties": {
+              "account": {
+                "type": "string",
+                "minLength": 1
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ]
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "quantity": {
+                "$ref": "#/$defs/decimal"
+              },
+              "price": {
+                "$ref": "#/$defs/decimal"
+              },
+              "price_date": {
+                "$ref": "#/$defs/date"
+              },
+              "gross_amount": {
+                "$ref": "#/$defs/decimal"
+              },
+              "relief_method": {
+                "enum": [
+                  "fifo",
+                  "lifo",
+                  "hifo",
+                  "lofo",
+                  "avg",
+                  "spec",
+                  null
+                ]
+              },
+              "lots": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "is_proposal": {
+          "const": true
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "file",
+            "index_name",
+            "as_of",
+            "members"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "index_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as_of": {
+              "$ref": "#/$defs/date"
+            },
+            "members": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "asset",
+                  "weight",
+                  "symbol",
+                  "matched_by"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "asset": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "weight": {
+                    "$ref": "#/$defs/decimal"
+                  },
+                  "symbol": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matched_by": {
+                    "enum": [
+                      "fafnir_id",
+                      "symbol"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "required": [
+            "cash_weight",
+            "tolerance",
+            "relief",
+            "hold",
+            "accounts",
+            "tax_aware"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cash_weight": {
+              "$ref": "#/$defs/decimal"
+            },
+            "tolerance": {
+              "$ref": "#/$defs/decimal"
+            },
+            "relief": {
+              "enum": [
+                "fifo",
+                "lifo",
+                "hifo",
+                "lofo",
+                "avg",
+                "spec",
+                null
+              ]
+            },
+            "hold": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "accounts": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "tax_aware": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "tax_per_dollar_moved",
+                    "long_term_window_days",
+                    "cost_bps"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "tax_per_dollar_moved": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "long_term_window_days": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cost_bps": {
+                      "$ref": "#/$defs/decimal"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "commissions_modelled": {
+          "const": false
+        },
+        "accounts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "account",
+              "account_type",
+              "allows_fractional",
+              "relief_method",
+              "market_value",
+              "held",
+              "held_value",
+              "investable",
+              "cash_before",
+              "cash_after",
+              "estimated_cash_after",
+              "buys_capped_to_cash",
+              "trades",
+              "weights",
+              "realized",
+              "distance_before",
+              "distance_after",
+              "replayed_tax",
+              "estimated_tax",
+              "model_tax"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "type": "string",
+                "minLength": 1
+              },
+              "account_type": {
+                "enum": [
+                  "taxable",
+                  "tax_deferred",
+                  "tax_exempt"
+                ]
+              },
+              "allows_fractional": {
+                "type": "boolean"
+              },
+              "relief_method": {
+                "enum": [
+                  "fifo",
+                  "lifo",
+                  "hifo",
+                  "lofo",
+                  "avg",
+                  "spec",
+                  null
+                ]
+              },
+              "market_value": {
+                "$ref": "#/$defs/decimal"
+              },
+              "held": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "held_value": {
+                "$ref": "#/$defs/decimal"
+              },
+              "investable": {
+                "$ref": "#/$defs/decimal"
+              },
+              "cash_before": {
+                "$ref": "#/$defs/decimal"
+              },
+              "cash_after": {
+                "$ref": "#/$defs/decimal"
+              },
+              "estimated_cash_after": {
+                "$ref": "#/$defs/decimal"
+              },
+              "buys_capped_to_cash": {
+                "type": "boolean"
+              },
+              "trades": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "account",
+                    "side",
+                    "symbol",
+                    "quantity",
+                    "price",
+                    "price_date",
+                    "gross_amount",
+                    "relief_method",
+                    "lots"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "side": {
+                      "enum": [
+                        "buy",
+                        "sell"
+                      ]
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "quantity": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "price": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "price_date": {
+                      "$ref": "#/$defs/date"
+                    },
+                    "gross_amount": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "relief_method": {
+                      "enum": [
+                        "fifo",
+                        "lifo",
+                        "hifo",
+                        "lofo",
+                        "avg",
+                        "spec",
+                        null
+                      ]
+                    },
+                    "lots": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "weights": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "asset",
+                    "target",
+                    "estimated",
+                    "replayed",
+                    "residual",
+                    "difference"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "target": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "estimated": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "replayed": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "residual": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "difference": {
+                      "$ref": "#/$defs/decimal"
+                    }
+                  }
+                }
+              },
+              "realized": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "account",
+                    "symbol",
+                    "lot_key",
+                    "holding_period_start",
+                    "quantity",
+                    "proceeds",
+                    "cost_basis",
+                    "gain",
+                    "holding_period",
+                    "days_held",
+                    "wash_sale_disallowed",
+                    "is_taxable",
+                    "estimated_tax"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lot_key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "holding_period_start": {
+                      "$ref": "#/$defs/date"
+                    },
+                    "quantity": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "proceeds": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "cost_basis": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "gain": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "holding_period": {
+                      "enum": [
+                        "short",
+                        "long"
+                      ]
+                    },
+                    "days_held": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "wash_sale_disallowed": {
+                      "$ref": "#/$defs/decimalOrNull"
+                    },
+                    "is_taxable": {
+                      "type": "boolean"
+                    },
+                    "estimated_tax": {
+                      "$ref": "#/$defs/decimalOrNull"
+                    }
+                  }
+                }
+              },
+              "distance_before": {
+                "$ref": "#/$defs/decimal"
+              },
+              "distance_after": {
+                "$ref": "#/$defs/decimal"
+              },
+              "replayed_tax": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "estimated_tax": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "model_tax": {
+                "$ref": "#/$defs/decimalOrNull"
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "account",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "wash_sales": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "account",
+              "symbol",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "check": {
+          "type": "object",
+          "required": [
+            "cash",
+            "tolerance",
+            "largest_weight_difference",
+            "tax"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cash": {
+              "const": "agrees to the cent in every account"
+            },
+            "tolerance": {
+              "$ref": "#/$defs/decimal"
+            },
+            "largest_weight_difference": {
+              "$ref": "#/$defs/decimal"
+            },
+            "tax": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "tax_disclaimer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wash_sales_not_detected": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "lot_choice": {
+          "enum": [
+            "rule",
+            "solve"
+          ]
+        },
+        "tax_model": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "deferred",
+                "dual_residual",
+                "duality_gap",
+                "excluded_buys",
+                "excluded_lots",
+                "feasibility_tolerance",
+                "harvested",
+                "iterations",
+                "loss_treatment",
+                "max_violation",
+                "model_distance",
+                "model_tax",
+                "modeller",
+                "objective",
+                "objective_value",
+                "options",
+                "primal_residual",
+                "solver",
+                "solver_version",
+                "statement",
+                "status",
+                "tie_break_per_dollar_traded"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "statement": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "objective": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tie_break_per_dollar_traded": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "loss_treatment": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "objective_value": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "model_tax": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "model_distance": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "harvested": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "deferred": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "excluded_lots": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "account",
+                      "symbol",
+                      "lot_key",
+                      "detail"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "near_long_term",
+                          "washed_by_ledger",
+                          "would_wash_ledger_loss"
+                        ]
+                      },
+                      "account": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "symbol": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "lot_key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "excluded_buys": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "reason",
+                      "account",
+                      "symbol",
+                      "lot_key",
+                      "detail"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "near_long_term",
+                          "washed_by_ledger",
+                          "would_wash_ledger_loss"
+                        ]
+                      },
+                      "account": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "symbol": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "lot_key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "solver": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "solver_version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "modeller": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "iterations": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "feasibility_tolerance": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "max_violation": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "primal_residual": {
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "dual_residual": {
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "duality_gap": {
+                  "$ref": "#/$defs/decimalOrNull"
+                }
+              }
+            }
+          ]
+        },
+        "limits": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Issue #36: the integer limits asked for, each a constraint of the solve and checked again in Decimal on the replay; null where none is given.",
+          "additionalProperties": false,
+          "required": [
+            "statement",
+            "min_trade",
+            "min_position",
+            "max_holdings",
+            "holdings",
+            "untouched_below_min_position"
+          ],
+          "properties": {
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            },
+            "min_trade": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "min_position": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "max_holdings": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "holdings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account",
+                  "before",
+                  "after"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "untouched_below_min_position": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "account",
+                  "symbol",
+                  "value"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "symbol": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "$ref": "#/$defs/decimal"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "$ref": "envelope-1.0.json#/$defs/decimal"
+    },
+    "decimalOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/decimal"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  }
+}

@@ -40,7 +40,7 @@ from portable_po.commands.propose import (
 
 __all__ = ["SCHEMA", "rebalance_command"]
 
-SCHEMA = "po-rebalance-1.1.json"
+SCHEMA = "po-rebalance-1.2.json"
 
 #: Stated on every rebalance: what the bands and the cash mean.
 BANDS = (
@@ -206,6 +206,9 @@ def rebalance_command(
             ),
         ),
     ] = None,
+    min_trade: shared.MinTradeOption = None,
+    min_position: shared.MinPositionOption = None,
+    max_holdings: shared.MaxHoldingsOption = None,
 ) -> None:
     """The trades that move a whole .port to its allocation policy, or to a .bmk.
 
@@ -225,6 +228,12 @@ def rebalance_command(
     taxable account's rate, zero in a sheltered one. A holding with no
     complete trailing year, in the ledger or a .bmk, is refused. --relocate
     lets a class inside its band move between accounts for its drag.
+
+    --min-trade keeps each account's trade in an instrument at nothing or at
+    least that many dollars, --min-position keeps each holding a trade
+    touches at nothing or at least that many, and --max-holdings caps the
+    instruments each account ends holding. Each is checked again on the
+    replay.
 
     #16's exclusions hold: a gain lot within --long-term-window days of
     long-term is kept, a loss sale and a purchase of anything substantially
@@ -254,6 +263,9 @@ def rebalance_command(
                 tax_per_dollar_moved=number(tax_per_dollar_moved, "--tax-per-dollar-moved"),
                 long_term_window=long_term_window,
                 cost_bps=number(cost_bps, "--cost-bps"),
+                min_trade=shared.number(min_trade, "--min-trade"),
+                min_position=shared.number(min_position, "--min-position"),
+                max_holdings=max_holdings,
             ),
             vehicles=tuple(_vehicle(v) for v in vehicle or ()),
             band=None if band is None else number(band, "--band"),
@@ -440,6 +452,7 @@ def _data(found: service.Rebalance, path: Path | None) -> dict[str, Any]:
         },
         "classes": [_class(c) for c in found.classes],
         "location": _location(found.location),
+        "limits": shared.limits_json(found.limits),
         "tax_model": {
             "statement": TAX_MODEL,
             "objective": "tax_per_dollar_moved x dollars off target + tax + location_years x "
@@ -570,6 +583,7 @@ def _notes(found: service.Rebalance) -> list[str]:
     )
     if request.no_sales:
         notes.append("--no-sales: nothing is sold; only cash is invested.")
+    notes.extend(shared.limits_notes(found.limits))
     if found.location is not None:
         where = found.location
         notes.append(LOCATION)
@@ -717,7 +731,7 @@ def _render(found: service.Rebalance, path: Path | None, portfolio: str) -> Comm
     return CommandResult(
         command="rebalance",
         table=trades,
-        sections=sections,
+        sections=(*sections, *shared.limits_table(found.limits)),
         data=_data(found, path),
         warnings=found.warnings,
         as_of=found.as_of,

@@ -29,10 +29,18 @@ purchase twelve days earlier, so it is not sold.
 **The loss book** (target: all ABC). **S** sold ABC at a loss on
 2025-11-20; **C**, an IRA, has $1,000 of cash. A purchase of ABC would wash
 S's loss, so none is made.
+
+**The limits book** (issue #36, target: XYZ 97%, ABC 3%). **W**, an IRA,
+holds 100 XYZ and 2 QQQ, $10,200; **F**, an IRA that holds fractions, the
+same. With QQQ held out, the target is spread over the rest: $300 of ABC and
+$9,700 of XYZ, so $600 off it, counting both sides, before anything trades.
+Three XYZ sold for six ABC hit it; five for ten leave $400 off; ten for twenty
+$1,400. Each lot is untaxed, so λ alone decides.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from datetime import date
 from decimal import Decimal as D
@@ -42,12 +50,13 @@ from typing import Any
 import pytest
 
 from portable_core.domain.enums import ReliefMethod
-from portable_core.errors import ValidationError
+from portable_core.errors import ReconciliationBreakError, ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
+from portable_core.optimize.tax_aware import TaxModel, TaxSolution, solve_tax_model
 from portable_core.persistence.connection import open_index, open_portfolio
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
-from portable_core.services import proposal
+from portable_core.services import proposal, proposal_tax
 from portable_core.services.optimization_inputs import book_from_index
 from tests.integration.conftest import (
     CliRunner,
@@ -60,7 +69,7 @@ from tests.unit.test_json_schemas import _validator
 pytestmark = pytest.mark.integration
 
 ON = "2025-12-01"
-SCHEMA = "po-propose-1.1.json"
+SCHEMA = "po-propose-1.2.json"
 LAMBDA = "0.05"
 
 
@@ -136,6 +145,34 @@ def _build_loss(run_pt: CliRunner, portfolio: Path) -> None:
     _buy(pt, "AV", "XYZ", "100", "80", "2024-06-03")
     pt("price", "set", "XYZ", "--price", "100", "--date", ON)
     pt("price", "set", "ABC", "--price", "50", "--date", ON)
+
+
+def _build_limits(run_pt: CliRunner, portfolio: Path) -> None:
+    pt = _pt(run_pt, portfolio)
+    for symbol in ("XYZ", "ABC", "QQQ"):
+        pt("instrument", "add", symbol, "--type", "equity")
+    _account(pt, "W", "tax_deferred", "10200")
+    _account(pt, "F", "tax_deferred", "10200", "--allows-fractional")
+    for name in ("W", "F"):
+        _buy(pt, name, "XYZ", "100", "100", "2025-06-02")
+        _buy(pt, name, "QQQ", "2", "100", "2025-06-02")
+    for symbol, price in (("XYZ", "100"), ("ABC", "50"), ("QQQ", "100")):
+        pt("price", "set", symbol, "--price", price, "--date", ON)
+
+
+@pytest.fixture(scope="module")
+def limits_template(tmp_path_factory: pytest.TempPathFactory, portfolio_template: Path) -> Path:
+    return build_template(tmp_path_factory, _build_limits, start_from=portfolio_template)
+
+
+@pytest.fixture
+def limited(limits_template: Path, portfolio: Path) -> Path:
+    return stack_template(limits_template, portfolio)
+
+
+@pytest.fixture
+def tilt(tmp_path: Path) -> Path:
+    return _model(tmp_path, "Tilt", XYZ="0.97", ABC="0.03")
 
 
 @pytest.fixture(scope="module")
@@ -410,6 +447,126 @@ def test_the_table_lists_what_the_solve_did(
     assert "Tax-aware" in out
     assert "Not sold: NEAR XYZ" in out
     assert "Off target" in out
+
+
+# ── issue #36: minimum trade, minimum position, most holdings ────────────────
+
+
+def _limited(run_po: CliRunner, port: Path, model: Path, account: str, *args: str) -> Any:
+    payload = _tax_aware(run_po, port, model, "--account", account, "--hold", "QQQ", *args)
+    return payload, _accounts(payload)[account]
+
+
+def test_whole_shares_and_minimum_trade_size_hold(
+    run_po: CliRunner, limited: Path, tilt: Path
+) -> None:
+    # $250 at least: three XYZ for six ABC, $300 each way, whole shares.
+    payload, w = _limited(run_po, limited, tilt, "W", "--min-trade", "250")
+    assert _trades(w) == {("sell", "XYZ"): "3", ("buy", "ABC"): "6"}
+    assert all(D(t["gross_amount"]) >= 250 for t in w["trades"])
+    assert w["distance_after"] == "0.00"
+    limits = payload["data"]["limits"]
+    assert limits["min_trade"] == "250"
+    assert limits["holdings"] == [{"account": "W", "before": 2, "after": 3}]
+    # $500 at least: five XYZ for ten ABC, $400 off target against $600.
+    _, w = _limited(run_po, limited, tilt, "W", "--min-trade", "500")
+    assert _trades(w) == {("sell", "XYZ"): "5", ("buy", "ABC"): "10"}
+    assert all(D(t["gross_amount"]) >= 500 for t in w["trades"])
+    # $1,000 at least: ten for twenty leave $1,400 off it. Nothing moves.
+    _, w = _limited(run_po, limited, tilt, "W", "--min-trade", "1000")
+    assert _trades(w) == {}
+
+
+def test_a_fractional_account_keeps_its_minimum_after_rounding(
+    run_po: CliRunner, limited: Path, tilt: Path
+) -> None:
+    _, f = _limited(run_po, limited, tilt, "F", "--min-trade", "250")
+    assert f["trades"]
+    assert all(D(t["gross_amount"]) >= 250 for t in f["trades"])
+
+
+def test_a_holding_bought_ends_at_the_minimum_position_or_nothing(
+    run_po: CliRunner, limited: Path, tilt: Path
+) -> None:
+    # $1,000 of ABC at least leaves $1,400 off target: none is bought. QQQ,
+    # $200 and held out, is under the minimum and left alone, and listed.
+    payload, w = _limited(run_po, limited, tilt, "W", "--min-position", "1000")
+    assert _trades(w) == {}
+    assert payload["data"]["limits"]["untouched_below_min_position"] == [
+        {"account": "W", "symbol": "QQQ", "value": "200.00"}
+    ]
+
+
+def test_an_account_ends_holding_no_more_than_the_most_allowed(
+    run_po: CliRunner, limited: Path, tilt: Path
+) -> None:
+    # QQQ, held out, and XYZ: ABC would be a third.
+    payload, w = _limited(run_po, limited, tilt, "W", "--max-holdings", "2")
+    assert ("buy", "ABC") not in _trades(w)
+    assert payload["data"]["limits"]["holdings"] == [{"account": "W", "before": 2, "after": 2}]
+
+
+def test_holdings_held_out_beyond_the_most_allowed_are_refused(
+    run_po: CliRunner, limited: Path, all_abc: Path
+) -> None:
+    # QQQ and XYZ held out: two, where one is allowed.
+    result = _propose(
+        run_po, limited, all_abc, "--tax-aware", "--tax-per-dollar-moved", LAMBDA,
+        "--account", "W", "--hold", "QQQ", "--hold", "XYZ", "--max-holdings", "1",
+        expect=4,
+    )  # fmt: skip
+    assert "more than --max-holdings 1" in result.stdout
+
+
+def test_a_trade_under_the_minimum_is_a_disagreement_on_the_replay(
+    limited: Path, tilt: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A solve that ignored --min-trade sells three XYZ, $300, under $400: the
+    # replay's Decimal check refuses it.
+    real = solve_tax_model
+
+    def careless(model: TaxModel) -> TaxSolution:
+        return real(dataclasses.replace(model, min_trade=None))
+
+    monkeypatch.setattr(proposal_tax, "solve_tax_model", careless)
+    request = proposal.Request(
+        accounts=("W",),
+        hold=frozenset({"QQQ"}),
+        tax_aware=proposal.TaxAware(tax_per_dollar_moved=D(LAMBDA), min_trade=D(400)),
+    )
+    with pytest.raises(ReconciliationBreakError, match="XYZ traded, at least --min-trade"):
+        _service(limited, tilt, request)
+
+
+def test_the_table_lists_the_limits(run_po: CliRunner, limited: Path, tilt: Path) -> None:
+    out = run_po(
+        "--port", str(limited), "--as-of", ON, "--format", "table", "propose",
+        "--target", str(tilt), "--tax-aware", "--tax-per-dollar-moved", LAMBDA,
+        "--account", "W", "--hold", "QQQ", "--min-position", "1000",
+    ).stdout  # fmt: skip
+    assert "Integer limits" in out
+    assert "Left as it is: W QQQ" in out
+    assert "Holdings by account" in out
+
+
+def test_limits_without_tax_aware_are_refused(
+    run_po: CliRunner, limited: Path, tilt: Path
+) -> None:
+    result = _propose(run_po, limited, tilt, "--min-trade", "250", expect=2)
+    assert "--min-trade" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("limits", "message"),
+    [
+        ({"min_trade": D(0)}, "--min-trade must be more than 0"),
+        ({"min_position": D(-1)}, "--min-position must be more than 0"),
+        ({"max_holdings": 0}, "--max-holdings must be at least 1"),
+    ],
+)
+def test_a_limit_out_of_range_is_refused(limits: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        proposal.TaxAware(tax_per_dollar_moved=D(LAMBDA), **limits)
 
 
 # ── refusals ─────────────────────────────────────────────────────────────────

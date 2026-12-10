@@ -36,7 +36,7 @@ __all__ = [
     "trade_json",
 ]
 
-SCHEMA = "po-propose-1.1.json"
+SCHEMA = "po-propose-1.2.json"
 
 #: Stated on every proposal, in every format.
 NOT_WRITTEN = (
@@ -148,6 +148,9 @@ def propose_command(
             ),
         ),
     ] = None,
+    min_trade: shared.MinTradeOption = None,
+    min_position: shared.MinPositionOption = None,
+    max_holdings: shared.MaxHoldingsOption = None,
 ) -> None:
     """The trades that move each account of a .port to a target.
 
@@ -174,6 +177,12 @@ def propose_command(
     listed. The tax the replay records must equal the sale path's estimate to
     the cent.
 
+    With --tax-aware, --min-trade keeps each account's trade in an instrument
+    at nothing or at least that many dollars, --min-position keeps each
+    holding a trade touches at nothing or at least that many, and
+    --max-holdings caps the instruments each account ends holding (issue #36).
+    Each is checked again on the replay.
+
     Every trade is then applied to the ledger through pt's engines and rolled
     back. The cash, weights, realized gains, tax and wash sales reported are
     that replay's. Where the replay's cash differs from the proposal's own
@@ -195,7 +204,13 @@ def propose_command(
             relief=shared.choice(ReliefMethod, relief, "--relief"),
             hold=frozenset(s.strip().upper() for s in hold or ()),
             accounts=tuple(account or ()),
-            tax_aware=_tax_aware(tax_aware, tax_per_dollar_moved, long_term_window, cost_bps),
+            tax_aware=_tax_aware(
+                tax_aware,
+                tax_per_dollar_moved,
+                long_term_window,
+                cost_bps,
+                limits=(min_trade, min_position, max_holdings),
+            ),
         )
         on = state.as_of()
         model = book_from_index(state.open_index_file(target), on)
@@ -214,9 +229,15 @@ def propose_command(
 
 
 def _tax_aware(
-    wanted: bool, per_dollar: str | None, window: int | None, cost: str | None
+    wanted: bool,
+    per_dollar: str | None,
+    window: int | None,
+    cost: str | None,
+    *,
+    limits: tuple[str | None, str | None, int | None] = (None, None, None),
 ) -> service.TaxAware | None:
     """``--tax-aware``'s parameters, refused where one is given without it."""
+    min_trade, min_position, max_holdings = limits
     if not wanted:
         given = [
             flag
@@ -224,6 +245,9 @@ def _tax_aware(
                 ("--tax-per-dollar-moved", per_dollar),
                 ("--long-term-window", window),
                 ("--cost-bps", cost),
+                ("--min-trade", min_trade),
+                ("--min-position", min_position),
+                ("--max-holdings", max_holdings),
             )
             if value is not None
         ]
@@ -244,6 +268,9 @@ def _tax_aware(
         tax_per_dollar_moved=number(per_dollar, "--tax-per-dollar-moved"),
         long_term_window=service.DEFAULT_LONG_TERM_WINDOW if window is None else window,
         cost_bps=number(cost or "0", "--cost-bps"),
+        min_trade=shared.number(min_trade, "--min-trade"),
+        min_position=shared.number(min_position, "--min-position"),
+        max_holdings=max_holdings,
     )
 
 
@@ -389,6 +416,7 @@ def _data(found: service.Proposal, path: Path) -> dict[str, Any]:
         },
         "lot_choice": "rule" if request.tax_aware is None else "solve",
         "tax_model": _tax_model(found),
+        "limits": shared.limits_json(found.limits),
         "commissions_modelled": False,
         "accounts": [_account(a) for a in found.accounts],
         "skipped": [{"account": name, "reason": why} for name, why in found.skipped],
@@ -454,6 +482,7 @@ def _notes(found: service.Proposal) -> list[str]:
             for e in report.excluded_lots
         )
         notes.extend(f"Not bought: {e.symbol}, {e.detail}." for e in report.excluded_buys)
+    notes.extend(shared.limits_notes(found.limits))
     for a in found.accounts:
         parts = []
         if a.relief_method is not None and report is not None:
@@ -560,7 +589,7 @@ def _render(found: service.Proposal, path: Path, portfolio: str) -> CommandResul
     return CommandResult(
         command="propose",
         table=trades,
-        sections=(cash, weights, realized),
+        sections=(cash, weights, realized, *shared.limits_table(found.limits)),
         data=_data(found, path),
         warnings=found.warnings,
         as_of=found.as_of,

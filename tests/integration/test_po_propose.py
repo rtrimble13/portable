@@ -45,7 +45,7 @@ from tests.unit.test_json_schemas import _validator
 pytestmark = pytest.mark.integration
 
 ON = "2025-12-01"
-SCHEMA = "po-propose-1.1.json"
+SCHEMA = "po-propose-1.2.json"
 
 
 def _build_port(run_pt: CliRunner, portfolio: Path) -> None:

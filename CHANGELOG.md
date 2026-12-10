@@ -18,6 +18,29 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-09
+
+### Added
+
+- **`--min-trade`, `--min-position` and `--max-holdings` on `po rebalance`
+  and `po propose --tax-aware`** (issue #36, part 3,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). Each is a binary
+  per account and instrument in the same mixed-integer solve, and each has no
+  default: without them nothing changes.
+  - **`--min-trade DOLLARS`**: each account's buy or sale of an instrument,
+    all its lots together, is nothing or at least that much.
+  - **`--min-position DOLLARS`**: a holding the trades touch ends at nothing
+    or at least that much. One no trade touches is left alone and listed.
+  - **`--max-holdings N`**: each traded account ends holding at most N
+    instruments, cash not counted, what `--hold` keeps included; refused
+    where that alone is more than N.
+  - Every limit is checked again in `Decimal` on the replayed trades, and a
+    breach is a disagreement (exit 6). An account that holds fractions keeps
+    a margin of a millionth of a unit, so rounding never breaks a minimum.
+  - Output schemas `po-propose-1.2` and `po-rebalance-1.2` add `limits`: the
+    limits, each account's holdings before and after, and the small holdings
+    no trade touched.
+
 ## [0.23.0] - 2026-12-09
 
 ### Added

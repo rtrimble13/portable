@@ -7,6 +7,7 @@ unit is $100 of value; λ is $0.05 of tax per dollar moved.
 from __future__ import annotations
 
 from decimal import Decimal as D
+from typing import Any
 
 import pytest
 
@@ -70,6 +71,9 @@ def model(
     *,
     conflicts: dict[str, frozenset[str]] | None = None,
     scale: str = "10000",
+    min_trade: str | None = None,
+    min_position: str | None = None,
+    max_holdings: int | None = None,
 ) -> TaxModel:
     return TaxModel(
         accounts=tuple(accounts),
@@ -79,6 +83,9 @@ def model(
         tax_per_dollar_moved=LAMBDA,
         cost_per_dollar=D(0),
         scale=D(scale),
+        min_trade=None if min_trade is None else D(min_trade),
+        min_position=None if min_position is None else D(min_position),
+        max_holdings=max_holdings,
     )
 
 
@@ -364,3 +371,143 @@ def test_a_class_inside_its_band_is_never_reduced() -> None:
     # Nothing can buy the bonds back, so A may not sell them, whatever the drag.
     solution = solve_tax_model(_located(ira_buys_bonds=False))
     assert "A/BND" not in solution.sold
+
+
+# Issue #36, part 3: integer constraints. Every lot below is untaxed, so λ
+# times the distance is all there is to weigh.
+
+
+def _tilt(
+    *,
+    whole: bool = True,
+    min_trade: str | None = None,
+    min_position: str | None = None,
+    max_holdings: int | None = None,
+) -> TaxModel:
+    """100 XYZ; the target moves $300 of it to ABC."""
+    return model(
+        [
+            account(
+                "B",
+                targets={"XYZ": "9700", "ABC": "300", CASH: "0"},
+                buyable={"ABC": "100"},
+                whole=whole,
+            )
+        ],
+        [lot("B/XYZ/1", "XYZ", "100", "0")],
+        min_trade=min_trade,
+        min_position=min_position,
+        max_holdings=max_holdings,
+    )
+
+
+def test_a_trade_is_nothing_or_at_least_the_minimum() -> None:
+    assert solve_tax_model(_tilt()).bought == {(0, "ABC"): D(3)}
+    # $500 at least: five units leave $400 off target, none $600.
+    found = solve_tax_model(_tilt(min_trade="500"))
+    assert found.sold == {"B/XYZ/1": D(5)}
+    assert found.bought == {(0, "ABC"): D(5)}
+    # $1,000 at least: ten units leave $1,400 off target. Nothing moves.
+    found = solve_tax_model(_tilt(min_trade="1000"))
+    assert found.sold == {}
+    assert found.bought == {}
+
+
+def test_the_minimum_trade_holds_after_rounding_to_a_millionth() -> None:
+    found = solve_tax_model(_tilt(whole=False, min_trade="500"))
+    bought = found.bought[(0, "ABC")]
+    assert bought * UNITS["ABC"] >= D(500)
+    assert found.sold["B/XYZ/1"] == bought
+
+
+def _position(*, xyz: str, abc: str, abc_target: str, min_position: str) -> TaxModel:
+    return model(
+        [
+            account(
+                "B",
+                targets={"XYZ": str(10000 - int(abc_target)), "ABC": abc_target, CASH: "0"},
+                buyable={"XYZ": "100", "ABC": "100"},
+            )
+        ],
+        [lot("B/XYZ/1", "XYZ", xyz, "0"), lot("B/ABC/1", "ABC", abc, "0")],
+        min_position=min_position,
+    )
+
+
+def test_a_holding_bought_ends_at_nothing_or_at_least_the_minimum() -> None:
+    # Two units would hit the target; $500 at least costs $600 off it, none $400.
+    found = solve_tax_model(_position(xyz="100", abc="0", abc_target="200", min_position="500"))
+    assert found.bought == {}
+    # $300 at least: three units, $200 off target.
+    found = solve_tax_model(_position(xyz="100", abc="0", abc_target="200", min_position="300"))
+    assert found.bought == {(0, "ABC"): D(3)}
+
+
+def test_a_holding_sold_down_ends_at_nothing_or_at_least_the_minimum() -> None:
+    # 50 ABC sold down to a $200 target: two units would be left. Under the
+    # $500 minimum, all fifty go ($400 off target) rather than 45 ($600).
+    found = solve_tax_model(_position(xyz="50", abc="50", abc_target="200", min_position="500"))
+    assert found.sold == {"B/ABC/1": D(50)}
+    # Into XYZ or left as cash: $400 off target either way.
+    assert D(48) <= found.bought[(0, "XYZ")] <= D(50)
+
+
+def test_a_small_holding_the_trades_leave_alone_is_left_alone() -> None:
+    # $200 of ABC, on target: under the minimum, but nothing trades it.
+    found = solve_tax_model(_position(xyz="98", abc="2", abc_target="200", min_position="500"))
+    assert found.sold == {}
+    assert found.bought == {}
+
+
+def _spread(*, max_holdings: int | None = None, fixed: int = 0) -> TaxModel:
+    return TaxModel(
+        accounts=(
+            AccountTerms(
+                name="B",
+                whole=True,
+                cash=D(0),
+                receivable=D(0),
+                cash_floor=D(0),
+                targets={"XYZ": D(5000), "ABC": D(3000), "XYZ2": D(2000), CASH: D(0)},
+                buyable={"ABC": D(100), "XYZ2": D(100)},
+                fixed_holdings=fixed,
+            ),
+        ),
+        lots=(lot("B/XYZ/1", "XYZ", "100", "0"),),
+        unit_values=UNITS,
+        conflicts={},
+        tax_per_dollar_moved=LAMBDA,
+        cost_per_dollar=D(0),
+        scale=D(10000),
+        max_holdings=max_holdings,
+    )
+
+
+def test_an_account_ends_holding_no_more_than_the_most_allowed() -> None:
+    assert solve_tax_model(_spread()).bought == {(0, "ABC"): D(30), (0, "XYZ2"): D(20)}
+    # Two at most: XYZ and ABC, the larger target; XYZ2's $2,000 is left off.
+    # The distance is the same anywhere from 30 to 50 units of ABC.
+    found = solve_tax_model(_spread(max_holdings=2))
+    assert set(found.bought) == {(0, "ABC")}
+    assert D(30) <= found.bought[(0, "ABC")] <= D(50)
+    # One held out of the model: XYZ alone.
+    found = solve_tax_model(_spread(max_holdings=2, fixed=1))
+    assert found.bought == {}
+
+
+def test_holdings_held_out_beyond_the_most_allowed_are_refused() -> None:
+    with pytest.raises(PortableError, match="cannot trade, more than --max-holdings 2"):
+        solve_tax_model(_spread(max_holdings=2, fixed=3))
+
+
+@pytest.mark.parametrize(
+    ("limits", "message"),
+    [
+        ({"min_trade": "0"}, "--min-trade must be more than 0"),
+        ({"min_position": "-1"}, "--min-position must be more than 0"),
+        ({"max_holdings": 0}, "--max-holdings must be at least 1"),
+    ],
+)
+def test_an_integer_limit_out_of_range_is_refused(limits: dict[str, Any], message: str) -> None:
+    with pytest.raises(PortableError, match=message):
+        solve_tax_model(_tilt(**limits))

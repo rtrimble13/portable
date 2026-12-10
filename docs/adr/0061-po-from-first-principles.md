@@ -940,6 +940,49 @@ minimum trade size, minimum position size and cardinality.
   the drag itself, so it is labelled an estimate: next year's distributions
   are not last year's.
 
+## As built: #36, part 3, integer limits (2026-12-09)
+
+- **Three limits, each opt-in, on both commands** (the owner). `po propose
+  --tax-aware` and `po rebalance` share the tax-aware solve, so they share its
+  limits. Each has no default; without them both answer as 0.23.0 did.
+  - `--min-trade DOLLARS`: each account's buy or sale of an instrument, all
+    its lots together, is nothing or at least that many dollars.
+  - `--min-position DOLLARS`: a holding the trades buy or sell ends at nothing
+    or at least that many dollars. A holding no trade touches is left alone,
+    however small, and listed, since selling it only to satisfy the minimum
+    would be a trade the target did not ask for.
+  - `--max-holdings N`: each account the solve trades ends holding at most N
+    instruments, cash not counted. What `--hold` keeps counts toward N. Where
+    it alone is more than N the request is refused before the solve, since no
+    trade could satisfy it.
+- **Binaries, per account and instrument.** One says the instrument is sold,
+  one that it is bought, one that it is held after the trades:
+  - a sale or buy is at most its largest possible size times its binary, and,
+    with `--min-trade`, at least the minimum times it; an account never both
+    sells and buys one instrument;
+  - holding is counted in units, not value, so a holding valued at nothing
+    (ADR 0028) still counts;
+  - with `--min-position`, the value after is at least the minimum where the
+    holding is held and touched; untouched, the bound falls away.
+
+  Each bound is the instrument's own largest sale or buy, so no constant is
+  guessed.
+- **Rounding.** A whole-share account's units are integers, so its values are
+  exact multiples of a price. An account that holds fractions trades to a
+  millionth of a unit, rounded down for a buy: each minimum carries a margin
+  of one millionth of a unit's value so that rounding never takes a trade or
+  a holding under it.
+- **Checked in `Decimal`.** After the replay every limit is checked again on
+  the replayed trades: each account's trade in an instrument against
+  `--min-trade`, each touched holding's replayed value against
+  `--min-position`, and each account's holdings against `--max-holdings`. A
+  breach is a disagreement, reported as any other (exit 6), and nothing is
+  shown. It would mean the solve and the ledger part.
+- **Reported.** `po-propose-1.2` and `po-rebalance-1.2` add `limits`, null
+  where none is asked for. It carries the limits, each traded account's
+  holdings before and after, and the holdings under `--min-position` that no
+  trade touched.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

@@ -65,10 +65,15 @@ from portable_core.persistence.repositories import Repositories
 from portable_core.services.holdings import LineKind
 from portable_core.services.lots import LotEngine, format_keyed_selection, lots_of_side
 from portable_core.services.proposal import (
+    Disagreement,
     Exclusion,
     ExclusionReason,
+    HoldingCount,
+    Limits,
     Plan,
+    Replayed,
     Request,
+    SmallHolding,
     TargetLine,
     TaxAware,
     TaxModelReport,
@@ -87,6 +92,7 @@ __all__ = [
     "fill_buys",
     "fill_sales",
     "find_conflicts",
+    "limits",
     "lot_terms",
     "make_trades",
 ]
@@ -386,8 +392,19 @@ def account_terms(
             cash_floor=cash_floor,
             targets=targets,
             buyable=bounds,
+            fixed_holdings=len(_held_out(plan)),
         )
     )
+
+
+def _held_out(plan: Plan) -> set[str]:
+    """What *plan*'s account holds and ``--hold`` keeps out of the model."""
+    held = set(plan.held)
+    return {
+        plan.instruments[key].symbol
+        for key, quantity in plan.quantities.items()
+        if quantity != 0 and plan.instruments[key].symbol in held
+    }
 
 
 def _account(
@@ -566,6 +583,9 @@ def make_trades(
         tax_per_dollar_moved=tax.tax_per_dollar_moved,
         cost_per_dollar=tax.cost_bps * _BPS,
         scale=scale,
+        min_trade=tax.min_trade,
+        min_position=tax.min_position,
+        max_holdings=tax.max_holdings,
     )
     solution = solve_tax_model(model)
     fill_sales(repos, book, solution)
@@ -593,4 +613,86 @@ def make_trades(
         excluded_buys=tuple(book.excluded_buys),
         account_model_tax={k: quantize_money(v) for k, v in model_tax.items()},
         lots_sold=lots_sold,
+    )
+
+
+def _units_after(plan: Plan) -> dict[str, Decimal]:
+    """Each symbol *plan*'s account holds after its trades, in units."""
+    units: dict[str, Decimal] = {}
+    for key, quantity in plan.quantities.items():
+        symbol = plan.instruments[key].symbol
+        units[symbol] = units.get(symbol, ZERO) + quantity
+    for trade in plan.trades:
+        sign = 1 if trade.side is TransactionType.BUY else -1
+        units[trade.symbol] = units.get(trade.symbol, ZERO) + sign * trade.quantity
+    return units
+
+
+def limits(
+    plans: Sequence[Plan], replayed: Replayed, tax: TaxAware
+) -> tuple[Limits, list[Disagreement]]:
+    """The integer limits, checked in `Decimal` on the replayed trades. Issue #36.
+
+    The solve held every trade and holding to them in floating point, with a
+    margin for rounding; a breach here means the replay and the solve part,
+    and is returned as a disagreement for :func:`~portable_core.services.proposal.check`.
+    """
+    broken: list[Disagreement] = []
+    counts: list[HoldingCount] = []
+    untouched: list[SmallHolding] = []
+    for plan in plans:
+        name = plan.account.name
+        values = replayed.values[plan.account.account_id]
+        traded: dict[str, Decimal] = {}
+        for trade in plan.trades:
+            with money_context():
+                traded[trade.symbol] = traded.get(trade.symbol, ZERO) + trade.gross_amount
+        before = {plan.instruments[key].symbol for key, q in plan.quantities.items() if q != 0}
+        after = {symbol for symbol, units in _units_after(plan).items() if units != 0}
+        counts.append(HoldingCount(name, len(before), len(after)))
+        if tax.max_holdings is not None and len(after) > tax.max_holdings:
+            broken.append(
+                Disagreement(
+                    name,
+                    "holdings, at most --max-holdings",
+                    Decimal(tax.max_holdings),
+                    Decimal(len(after)),
+                )
+            )
+        for symbol in sorted(traded):
+            if tax.min_trade is not None and traded[symbol] < tax.min_trade:
+                broken.append(
+                    Disagreement(
+                        name,
+                        f"{symbol} traded, at least --min-trade",
+                        tax.min_trade,
+                        traded[symbol],
+                    )
+                )
+        if tax.min_position is None:
+            continue
+        for symbol in sorted(after):
+            value = values.get(symbol, ZERO)
+            if value >= tax.min_position:
+                continue
+            if symbol in traded:
+                broken.append(
+                    Disagreement(
+                        name,
+                        f"{symbol} after its trades, nothing or at least --min-position",
+                        tax.min_position,
+                        value,
+                    )
+                )
+            else:
+                untouched.append(SmallHolding(name, symbol, value))
+    return (
+        Limits(
+            min_trade=tax.min_trade,
+            min_position=tax.min_position,
+            max_holdings=tax.max_holdings,
+            holdings=tuple(counts),
+            untouched=tuple(untouched),
+        ),
+        broken,
     )

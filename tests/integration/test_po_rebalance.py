@@ -27,7 +27,7 @@ from tests.unit.test_json_schemas import _validator
 pytestmark = pytest.mark.integration
 
 ON = "2025-12-01"
-SCHEMA = "po-rebalance-1.1.json"
+SCHEMA = "po-rebalance-1.2.json"
 LAMBDA = "0.05"
 BONDS = ("--vehicle", "bonds=BND")
 
@@ -241,6 +241,37 @@ def test_raise_leaves_the_cash_for_a_withdrawal(run_po: CliRunner, household: Pa
     portfolio = payload["data"]["portfolio"]
     assert (portfolio["raised"], portfolio["total_after"]) == ("1000", "19000.00")
     assert portfolio["distance_after"] == "0.00"
+
+
+# ── integer limits (part 3) ──────────────────────────────────────────────────
+
+
+def test_a_rebalance_trade_is_nothing_or_at_least_the_minimum(
+    run_po: CliRunner, household: Path
+) -> None:
+    # The IRA's $10,000 each way is over $5,000; no trade could reach $20,000.
+    payload = _rebalance(run_po, household, "--to", "policy", *BONDS, "--min-trade", "5000")
+    assert _trades(payload) == [("IRA", "sell", "XYZ", "100"), ("IRA", "buy", "BND", "100")]
+    assert payload["data"]["limits"]["min_trade"] == "5000"
+    payload = _rebalance(run_po, household, "--to", "policy", *BONDS, "--min-trade", "20000")
+    assert _trades(payload) == []
+    assert payload["data"]["portfolio"]["distance_after"] == "10000.00"
+
+
+def test_a_rebalance_account_ends_holding_no_more_than_the_most_allowed(
+    run_po: CliRunner, run_pt: CliRunner, household: Path
+) -> None:
+    # Bonds to 30%: sixty of the IRA's XYZ for sixty BND would leave it two
+    # holdings. Allowed one, it sells all of them ($8,000 off target, counting
+    # both classes) rather than none ($12,000).
+    _policy(run_pt, household, "equity=0.7:0.05", "bonds=0.3:0.05", "cash=0:0.02")
+    payload = _rebalance(run_po, household, "--to", "policy", *BONDS)
+    assert _trades(payload) == [("IRA", "sell", "XYZ", "60"), ("IRA", "buy", "BND", "60")]
+    payload = _rebalance(run_po, household, "--to", "policy", *BONDS, "--max-holdings", "1")
+    assert _trades(payload) == [("IRA", "sell", "XYZ", "100"), ("IRA", "buy", "BND", "100")]
+    holdings = {h["account"]: h for h in payload["data"]["limits"]["holdings"]}
+    assert holdings["IRA"] == {"account": "IRA", "before": 1, "after": 1}
+    assert holdings["T"] == {"account": "T", "before": 1, "after": 1}
 
 
 # ── what is refused, and what is never written ───────────────────────────────
