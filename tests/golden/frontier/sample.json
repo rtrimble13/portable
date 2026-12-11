@@ -1,5 +1,5 @@
 {
-  "$schema": "po-frontier-1.0.json",
+  "$schema": "po-frontier-1.1.json",
   "as_of": "2025-12-31",
   "command": "frontier",
   "data": {
@@ -211,7 +211,8 @@
       "constraints": null,
       "expected_returns": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
-      "parameters": "1e93e113cc7190d330ca8a8291a47c21a077a6ab7572f3892d16e4ea7934e02c"
+      "parameters": "1e93e113cc7190d330ca8a8291a47c21a077a6ab7572f3892d16e4ea7934e02c",
+      "scenarios": null
     },
     "points": [
       {
@@ -237,6 +238,7 @@
         "expected_return_source": "po frontier: the frontier point 1 allocation's expected return, ex ante",
         "floor": "0.1898523383722568279119835036299539",
         "number": 1,
+        "tail": null,
         "turnover": {
           "bought": "0.7499999925",
           "one_way": "0.7499999925",
@@ -286,6 +288,7 @@
         "expected_return_source": "po frontier: the frontier point 2 allocation's expected return, ex ante",
         "floor": "0.1937490319399191388534231161116247",
         "number": 2,
+        "tail": null,
         "turnover": {
           "bought": "0.6973684234",
           "one_way": "0.69736842345",
@@ -335,6 +338,7 @@
         "expected_return_source": "po frontier: the frontier point 3 allocation's expected return, ex ante",
         "floor": "0.1976457255075814497948627285932956",
         "number": 3,
+        "tail": null,
         "turnover": {
           "bought": "0.6447368478",
           "one_way": "0.6447368478",
@@ -384,6 +388,7 @@
         "expected_return_source": "po frontier: the frontier point 4 allocation's expected return, ex ante",
         "floor": "0.2015424190752437607363023410749664",
         "number": 4,
+        "tail": null,
         "turnover": {
           "bought": "0.5921052700",
           "one_way": "0.5921052700",
@@ -433,6 +438,7 @@
         "expected_return_source": "po frontier: the frontier point 5 allocation's expected return, ex ante",
         "floor": "0.2054391126429060716777419535566372",
         "number": 5,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999996",
           "one_way": "0.5499999996",
@@ -482,6 +488,7 @@
         "expected_return_source": "po frontier: the frontier point 6 allocation's expected return, ex ante",
         "floor": "0.2093358062105683826191815660383081",
         "number": 6,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999996",
           "one_way": "0.5499999996",
@@ -531,6 +538,7 @@
         "expected_return_source": "po frontier: the frontier point 7 allocation's expected return, ex ante",
         "floor": "0.2132324997782306935606211785199789",
         "number": 7,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999996",
           "one_way": "0.5499999996",
@@ -580,6 +588,7 @@
         "expected_return_source": "po frontier: the frontier point 8 allocation's expected return, ex ante",
         "floor": "0.2171291933458930045020607910016497",
         "number": 8,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999997",
           "one_way": "0.5499999997",
@@ -629,6 +638,7 @@
         "expected_return_source": "po frontier: the frontier point 9 allocation's expected return, ex ante",
         "floor": "0.2210258869135553154435004034833206",
         "number": 9,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999814",
           "one_way": "0.54999998145",
@@ -678,6 +688,7 @@
         "expected_return_source": "po frontier: the frontier point 10 allocation's expected return, ex ante",
         "floor": "0.2249225804812176263849400159649914",
         "number": 10,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999911",
           "one_way": "0.54999999105",
@@ -727,6 +738,7 @@
         "expected_return_source": "po frontier: the frontier point 11 allocation's expected return, ex ante",
         "floor": "0.2288192740488799373263796284466622",
         "number": 11,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999918",
           "one_way": "0.5499999918",
@@ -776,6 +788,7 @@
         "expected_return_source": "po frontier: the frontier point 12 allocation's expected return, ex ante",
         "floor": "0.2327159676165422482678192409283330",
         "number": 12,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999901",
           "one_way": "0.5499999901",
@@ -825,6 +838,7 @@
         "expected_return_source": "po frontier: the frontier point 13 allocation's expected return, ex ante",
         "floor": "0.2366126611842045592092588534100039",
         "number": 13,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999995",
           "one_way": "0.5499999995",
@@ -874,6 +888,7 @@
         "expected_return_source": "po frontier: the frontier point 14 allocation's expected return, ex ante",
         "floor": "0.2405093547518668701506984658916747",
         "number": 14,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999982",
           "one_way": "0.5499999982",
@@ -923,6 +938,7 @@
         "expected_return_source": "po frontier: the frontier point 15 allocation's expected return, ex ante",
         "floor": "0.2444060483195291810921380783733455",
         "number": 15,
+        "tail": null,
         "turnover": {
           "bought": "0.5499999990",
           "one_way": "0.54999999905",
@@ -972,6 +988,7 @@
         "expected_return_source": "po frontier: the frontier point 16 allocation's expected return, ex ante",
         "floor": "0.2483027418871914920335776908550164",
         "number": 16,
+        "tail": null,
         "turnover": {
           "bought": "0.5894736631",
           "one_way": "0.5894736631",
@@ -1021,6 +1038,7 @@
         "expected_return_source": "po frontier: the frontier point 17 allocation's expected return, ex ante",
         "floor": "0.2521994354548538029750173033366872",
         "number": 17,
+        "tail": null,
         "turnover": {
           "bought": "0.6421052426",
           "one_way": "0.6421052426",
@@ -1070,6 +1088,7 @@
         "expected_return_source": "po frontier: the frontier point 18 allocation's expected return, ex ante",
         "floor": "0.2560961290225161139164569158183581",
         "number": 18,
+        "tail": null,
         "turnover": {
           "bought": "0.6947368201",
           "one_way": "0.6947368201",
@@ -1119,6 +1138,7 @@
         "expected_return_source": "po frontier: the frontier point 19 allocation's expected return, ex ante",
         "floor": "0.2599928225901784248578965283000288",
         "number": 19,
+        "tail": null,
         "turnover": {
           "bought": "0.7473683979",
           "one_way": "0.74736839785",
@@ -1168,6 +1188,7 @@
         "expected_return_source": "po frontier: the frontier point 20 allocation's expected return, ex ante",
         "floor": "0.2638895161578407357993361407816997",
         "number": 20,
+        "tail": null,
         "turnover": {
           "bought": "0.7999999758",
           "one_way": "0.7999999758",
@@ -1195,6 +1216,7 @@
         ]
       }
     ],
+    "risk": "variance",
     "rows": [
       {
         "expected_return": "0.1898523386682621689411653320507388",
@@ -1377,6 +1399,7 @@
         "weight:ECHO": "0.9999999758"
       }
     ],
+    "tail_risk": null,
     "theoretical": {
       "is_supplemental": true,
       "statement": "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record."

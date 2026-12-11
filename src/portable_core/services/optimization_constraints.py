@@ -30,6 +30,10 @@ assigned = true           # a .port's: the benchmark must be the one assigned
 [no_trade_band]
 width = 0.02
 targets = "model.bmk"     # or an inline table, one target per asset
+
+[cvar]
+max = 0.06                # monthly: the mean loss in the worst 1 - confidence of
+                          # the scenarios, at the request's --confidence
 ```
 
 Every number is read as `Decimal` (``tomllib``'s ``parse_float``). A key the
@@ -42,6 +46,12 @@ split across classes counting at its share, and cash in the built-in class
 ``cash``. ``sector`` reads each instrument's declared sector. A `.bmk` holds
 neither, and an instrument with no classification or no sector refuses the
 group rather than being left out of it.
+
+**A CVaR cap is measured over the request's scenarios**, at the request's
+one confidence, and is a monthly loss, never annualized. The file states
+only the cap: the scenario set and the confidence are the request's, so
+the objective, the cap and the reported CVaR all read the same ones.
+Without scenarios it is refused; it is never approximated from a covariance.
 
 **Benchmarks and targets come from a named `.bmk`** (the owner's choice): a
 custom index gives its declared weights, any other its built composition at
@@ -69,6 +79,7 @@ from portable_core.errors.kinds import E_OPT_INPUT
 from portable_core.optimize.constraints import (
     Box,
     Budget,
+    CvarLimit,
     Group,
     NoTradeBand,
     Spec,
@@ -149,6 +160,8 @@ class ConstraintFile:
     turnover: Decimal | None = None
     tracking_error: TrackingErrorRequest | None = None
     band: BandRequest | None = None
+    #: The monthly CVaR cap; the confidence is the request's.
+    cvar: Decimal | None = None
 
 
 def _keys(table: Mapping[str, Any], allowed: set[str], where: str, path: Path) -> None:
@@ -201,7 +214,7 @@ def read_constraints(path: Path) -> ConstraintFile:
         raise _refuse(f"{path} is not valid TOML: {exc}", remedy="Correct the file.") from exc
     _keys(
         document,
-        {"budget", "box", "group", "turnover", "tracking_error", "no_trade_band"},
+        {"budget", "box", "group", "turnover", "tracking_error", "no_trade_band", "cvar"},
         "the file",
         path,
     )
@@ -269,6 +282,15 @@ def read_constraints(path: Path) -> ConstraintFile:
         if "max" not in turnover:
             raise _refuse(f"{path}: [turnover] states no max", remedy="max = 0.10")
         out = replace(out, turnover=_number(turnover["max"], "turnover.max", path))
+
+    if (cap := _table(document, "cvar", path)) is not None:
+        _keys(cap, {"max"}, "[cvar]", path)
+        if "max" not in cap:
+            raise _refuse(
+                f"{path}: [cvar] states no max",
+                remedy="max = 0.06, a monthly loss; the confidence is --confidence.",
+            )
+        out = replace(out, cvar=_number(cap["max"], "cvar.max", path))
 
     if (te := _table(document, "tracking_error", path)) is not None:
         _keys(te, {"max", "benchmark", "assigned"}, "[tracking_error]", path)
@@ -477,11 +499,13 @@ def resolve_constraints(
     *,
     on: date,
     repos: Repositories | None = None,
+    confidence: Decimal | None = None,
 ) -> tuple[Spec, ...]:
     """The specs *constraints* asks for, over *book*'s assets on *on*.
 
     *repos* is the `.port` a portfolio book was read from: its classification
-    and assigned benchmark. The book must already hold every asset a
+    and assigned benchmark. *confidence* is the request's, which a CVaR cap
+    is measured at. The book must already hold every asset a
     benchmark or target file names (:func:`assets_named`, :func:`extend`).
     """
     specs: list[Spec] = []
@@ -534,6 +558,14 @@ def resolve_constraints(
                 source=source,
             )
         )
+    if constraints.cvar is not None:
+        if confidence is None:
+            raise _refuse(
+                "[cvar] caps CVaR, which is measured over scenarios at a confidence, and the "
+                "request names neither",
+                remedy="Name a scenario set with --scenarios; --confidence defaults to 0.95.",
+            )
+        specs.append(CvarLimit(cap=constraints.cvar, confidence=confidence))
     if (band := constraints.band) is not None:
         if isinstance(band.targets, Path):
             weights, source, name, _ = _read_index(band.targets, on)

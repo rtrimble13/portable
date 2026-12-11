@@ -1,5 +1,5 @@
 {
-  "$schema": "po-optimize-1.2.json",
+  "$schema": "po-optimize-1.3.json",
   "as_of": "2025-12-31",
   "command": "optimize",
   "data": {
@@ -237,7 +237,8 @@
       "constraints": null,
       "expected_returns": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
-      "parameters": "9886846248d40a8dc6c448855b9c4d8049a10a63646975b89e153c0b0380837b"
+      "parameters": "9886846248d40a8dc6c448855b9c4d8049a10a63646975b89e153c0b0380837b",
+      "scenarios": null
     },
     "objective": {
       "findings": {},
@@ -274,6 +275,7 @@
         "target": "0.9999999975"
       }
     ],
+    "tail_risk": null,
     "target": {
       "expected_return": "0.2638895178618222049561651940092691",
       "expected_return_source": "po optimize: the target allocation's expected return, ex ante",

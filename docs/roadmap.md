@@ -332,6 +332,14 @@ checklist, not a dependency.
    default and stated) and `maximum_diversification` (Dinkelbach, under the
    constraints file), each matching skfolio within a stated tolerance, cash
    held at its weight, and each asset's share of risk reported in `Decimal`.
+   *Part 2 done*: `po optimize --objective minimum_cvar`, a `[cvar]` cap in
+   the constraints file, and `po frontier --risk cvar`, each the exact
+   Rockafellar-Uryasev program over `--scenarios` (historical, a seeded
+   block bootstrap or seeded Monte Carlo) and refused without them. CVaR is
+   at one `--confidence`, 0.95 unless stated, and is monthly. Minimum CVaR
+   matches skfolio and the same linear program solved by HiGHS directly,
+   and the book's and target's CVaR and VaR are reported in `Decimal`.
+   Expected shortfall is the same measure, so nothing of it remains.
 3. **`.port` and tax**:
    - trades from weights, the `Decimal` replay check and the proposal file
      (#15). *Done*: `po propose --target MODEL.bmk` moves each account to a

@@ -1041,6 +1041,92 @@ minimum trade size, minimum position size and cardinality.
   Black-Litterman, log utility and robust and resampled mean-variance
   (part 3), remain for #90. `po frontier` is unchanged.
 
+## As built: #90, part 2, CVaR (2026-12-11)
+
+- **Three uses, one program** (the owner). CVaR appears in three places,
+  all built from the same Rockafellar-Uryasev block in `optimize/blocks.py`:
+  - `po optimize --objective minimum_cvar`;
+  - a `[cvar] max` cap in the constraints file, beside any solved objective;
+  - the mean-CVaR frontier, `po frontier --risk cvar`.
+
+  The block is `zeta + sum(u) / k` with `u >= -Rw - zeta` and `u >= 0` over
+  the scenario rows `R`. Minimized, it is the CVaR exactly. Under a cap that
+  does not bind, `zeta` and `u` may stay loose, so the expression's value
+  is only an upper bound. A cap's record therefore reads the CVaR of the
+  weights found, from the losses sorted, never the program's variable.
+  - The tail holds `k = (1 - a) T` scenarios, worked out in `Decimal`, so
+    0.95 of 100 is exactly 5. When `k` is not whole, the last scenario
+    counts by its fraction.
+  - A row may now carry constraints that define its expression, which are
+    never relaxed when an infeasible set is diagnosed. While this was being
+    built, the solve keyed constraints by row label. A definition therefore
+    replaced the condition it defined, and a CVaR cap would not have been
+    imposed. Each definition now has a name of its own, and a test fails
+    without that.
+- **Scenarios and nothing else** (#90's acceptance). There are three
+  scenario sets, from #14's estimator:
+  - `historical`: the months themselves;
+  - `block_bootstrap`: needs `--scenario-count`, `--block-length` and
+    `--seed`;
+  - `monte_carlo`: needs `--scenario-count` and `--seed`, and expected
+    returns.
+
+  `--scenarios` has no default. Minimum CVaR, a `[cvar]` cap and
+  `--risk cvar` are each refused without it, and nothing falls back to a
+  normal approximation from the covariance. A flag a set does not read is
+  refused, and so is a scenario flag without `--scenarios`. Expected returns
+  are allowed with any objective when Monte Carlo draws from them.
+- **One confidence** (the owner, and a choice made here). `--confidence` is
+  0.95 unless stated, and the result says when the default was used. Any
+  value strictly between 0 and 1 may be stated. The one value serves the
+  objective, a `[cvar]` cap (whose table takes only `max`) and the reported
+  figures, so the CVaR solved for and the CVaR shown cannot be measured
+  differently.
+- **Monthly, never annualized** (the owner). The scenarios are monthly, and
+  so are CVaR, VaR and a cap. Scaling a tail loss by sqrt(12) would assume
+  the normal distribution CVaR is used to avoid.
+- **Figures in `Decimal`.** With `--scenarios`, any objective reports the
+  book's and the target's monthly CVaR and VaR, and a frontier reports each
+  point's. They are computed in `services/tail_risk.py` from each scenario's
+  return, read once as `Decimal`:
+  - CVaR is the mean of the worst `k` losses, the last counted in part.
+  - VaR is the `ceil(a T)`-th smallest loss.
+  - A `[cvar]` cap is checked again on the reported weights, and a target
+    over its cap by more than the feasibility tolerance is refused.
+  - A tail of less than one scenario is warned of: CVaR and VaR are then
+    both the single worst loss.
+- **Oracle.** `tests/unit/test_cvar.py` checks minimum CVaR three ways:
+  - against skfolio's `MeanRisk(risk_measure=CVAR)` at 0.9, 0.95 and
+    0.975;
+  - against the same linear program written out by hand and solved by
+    `scipy.optimize.linprog` with HiGHS, without CVXPY;
+  - against a hand computation in `Decimal` of a fixed portfolio over ten
+    fixed scenarios, for a whole tail, a fractional one and one under a
+    single scenario.
+
+  CVaR agrees to 1e-8, and the weights to 1e-6, where the minimizer is
+  unique. Each frontier point is solved again by `linprog` with its floor.
+- **Riskfolio-Lib left out** (the owner). #90 names it beside skfolio, and
+  the plan above listed it as a development dependency. Installing it
+  brings in some sixty packages, among them numba and llvmlite (about
+  170 MB), astropy, matplotlib, plotly, Jupyter, vectorbt, statsmodels and
+  arch. The check it would add is already made by an independent
+  implementation (skfolio) and by the bare linear program, so it was not
+  added.
+- **Output.** `po-optimize-1.3` adds:
+  - `minimum_cvar`, with the confidence and horizon as its parameters;
+  - `tail_risk`: the scenario set's provenance and tail size, the
+    confidence and whether it was the default, and the CVaR and VaR of each
+    side;
+  - `hashes.scenarios`.
+
+  `po-frontier-1.1` adds `risk`, `tail_risk`, each point's `tail`, and the
+  rows' `cvar` and `var`. Each new field is null without scenarios, and the
+  parameter hash of a request that names no scenarios is what it was.
+- **What part 2 leaves.** Black-Litterman, log utility and robust and
+  resampled mean-variance (part 3) remain for #90. Expected shortfall is
+  CVaR under another name, so nothing is left of it.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
@@ -1049,7 +1135,8 @@ minimum trade size, minimum position size and cardinality.
 - **New runtime dependencies:** CVXPY, Clarabel, HiGHS, numpy and scipy, for
   `po` only. They are installed with `portable` and imported only by
   `optimize/`.
-- **New development dependencies:** skfolio and Riskfolio-Lib.
+- **New development dependencies:** skfolio. Riskfolio-Lib was planned and
+  left out (see "As built: #90, part 2").
 - **`risky`'s covariance (#21)** comes from `optimize/estimate.py` and is not
   written twice.
 - **`rtrimble13/po` is not a dependency.** Its feature list and good habits
