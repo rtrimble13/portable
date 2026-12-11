@@ -5,7 +5,9 @@ Thin: it reads the flags, opens the book and the history, calls
 table is the weights; every estimate, constraint and solver diagnostic is a
 footnote in `table` and `markdown`, and a field in `json`. For risk parity,
 HRP and maximum diversification, each asset's share of the target's risk is
-a column. With
+a column. With ``--scenarios``, the book's and the target's monthly CVaR
+and VaR are footnotes and a field, and minimum CVaR and a ``[cvar]`` cap
+can be solved. With
 ``--write-to``, the target is written into a custom `.bmk` as a dated
 reconstitution by
 :func:`portable_core.services.optimization_writeback.write_back`, and the
@@ -33,6 +35,8 @@ from portable_po import state
 from portable_po.commands import _shared as shared
 from portable_po.commands._shared import (
     DEFAULT_COVARIANCE,
+    BlockLengthOption,
+    ConfidenceOption,
     ConstraintsOption,
     CovarianceOption,
     EwmaOption,
@@ -42,11 +46,14 @@ from portable_po.commands._shared import (
     MonthsOption,
     RaggedOption,
     RisklessOption,
+    ScenarioCountOption,
+    ScenariosOption,
+    SeedOption,
 )
 
 __all__ = ["DEFAULT_COVARIANCE", "SCHEMA", "optimize_command"]
 
-SCHEMA = "po-optimize-1.2.json"
+SCHEMA = "po-optimize-1.3.json"
 
 
 def optimize_command(
@@ -55,8 +62,9 @@ def optimize_command(
         typer.Option(
             "--objective",
             help=(
-                "minimum_variance, mean_variance, risk_parity, hrp or "
-                "maximum_diversification. Required: there is no default."
+                "minimum_variance, mean_variance, minimum_cvar (with --scenarios), "
+                "risk_parity, hrp or maximum_diversification. Required: there is no "
+                "default."
             ),
         ),
     ],
@@ -69,7 +77,10 @@ def optimize_command(
         str | None,
         typer.Option(
             "--expected",
-            help="Mean-variance's expected returns: historical, equilibrium or supplied.",
+            help=(
+                "Mean-variance's expected returns, and Monte Carlo scenarios': historical, "
+                "equilibrium or supplied."
+            ),
         ),
     ] = None,
     expected_file: ExpectedFileOption = None,
@@ -83,6 +94,11 @@ def optimize_command(
     riskless_return: RisklessOption = None,
     constraints: ConstraintsOption = None,
     history: HistoryOption = None,
+    scenarios: ScenariosOption = None,
+    scenario_count: ScenarioCountOption = None,
+    block_length: BlockLengthOption = None,
+    seed: SeedOption = None,
+    confidence: ConfidenceOption = None,
     risk_budgets: Annotated[
         Path | None,
         typer.Option(
@@ -146,7 +162,14 @@ def optimize_command(
     read risk alone. Each holds cash at its current weight and spreads the
     rest; risk parity and HRP take no constraints file, being exact only fully
     invested and long-only. Each asset's share of the target's risk is
-    reported beside its weight. The target is reported
+    reported beside its weight.
+
+    Minimum CVaR (--scenarios, --confidence) is the least mean loss in the
+    worst months of a scenario set: historical months, a seeded block
+    bootstrap, or seeded Monte Carlo draws. A constraints file's [cvar] caps
+    it beside any solved objective. Each is refused without scenarios, never
+    approximated from a covariance. CVaR and VaR are monthly, never
+    annualized, at one confidence, 0.95 unless stated. The target is reported
     with each side's expected return and volatility, ex ante, every
     constraint and whether it binds, the turnover, and the solver's status,
     iterations, residuals and version.
@@ -187,6 +210,11 @@ def optimize_command(
                 risk_aversion=risk_aversion,
                 riskless_return=riskless_return,
                 constraints=constraints,
+                scenarios=scenarios,
+                scenario_count=scenario_count,
+                block_length=block_length,
+                seed=seed,
+                confidence=confidence,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -289,6 +317,7 @@ def _data(
         "expected_returns": shared.expected_json(found.expected),
         "current": shared.figures_json(found.current),
         "target": shared.figures_json(found.target),
+        "tail_risk": shared.tail_json(found.tail),
         "constraints": shared.constraints_json(opt),
         "active": list(opt.active),
         "turnover": shared.turnover_json(opt),
@@ -355,6 +384,16 @@ def _objective_note(found: optimization.Optimization) -> str:
     match opt.objective:
         case Objective.MINIMUM_VARIANCE:
             return "Objective: minimum variance."
+        case Objective.MINIMUM_CVAR:
+            default = (
+                " (the default)" if found.tail and found.tail.setting.confidence_default else ""
+            )
+            return (
+                "Objective: minimum CVaR, the least mean monthly loss in the worst "
+                f"{rate(1 - Decimal(parameters['confidence']))} of the scenarios, at a "
+                f"confidence of {parameters['confidence']}{default}: Rockafellar and "
+                "Uryasev's linear program over the scenarios, with no normal approximation."
+            )
         case Objective.MEAN_VARIANCE:
             return (
                 "Objective: mean-variance, expected return less delta / 2 x variance, delta "
@@ -433,6 +472,8 @@ def _notes(
         f"Volatility, ex ante and annualized: {rate(found.current.volatility)} for the "
         f"book, {rate(found.target.volatility)} at the target."
     )
+    if found.tail is not None:
+        notes.extend(shared.tail_notes(found.tail, "at the target"))
     notes.append(shared.constraints_note(opt, "at the target"))
     if opt.turnover is not None:
         t = opt.turnover

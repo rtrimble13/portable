@@ -19,7 +19,7 @@ import typer
 
 from portable_core.domain.book import Book
 from portable_core.errors import UsageError
-from portable_core.formatters import Column, ColumnKind, Table, scientific
+from portable_core.formatters import Column, ColumnKind, Table, rate, scientific
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
     CovarianceMethod,
@@ -27,6 +27,7 @@ from portable_core.optimize.estimate import (
     Provenance,
     Ragged,
     ReturnsMethod,
+    ScenarioMethod,
 )
 from portable_core.optimize.problem import Conditioning, Optimized
 from portable_core.optimize.program import Solved
@@ -39,6 +40,7 @@ from portable_core.services.optimization_inputs import (
     book_from_portfolio,
 )
 from portable_core.services.proposal import Limits
+from portable_core.services.tail_risk import DEFAULT_CONFIDENCE, TailFigures
 from portable_po import state
 
 #: The owner's choice (ADR 0061, as built for #14): stated on every output.
@@ -102,6 +104,41 @@ HistoryOption = Annotated[
         help=(
             "The .bmk the returns are read from. A .bmk book's own file by default; "
             "required for a .port."
+        ),
+    ),
+]
+ScenariosOption = Annotated[
+    str | None,
+    typer.Option(
+        "--scenarios",
+        help=(
+            "Monthly scenarios for CVaR: historical, block_bootstrap or monte_carlo. No "
+            "default: minimum CVaR, a [cvar] cap and --risk cvar refuse without them. With "
+            "any objective, the book's and the target's monthly CVaR and VaR are reported."
+        ),
+    ),
+]
+ScenarioCountOption = Annotated[
+    int | None,
+    typer.Option(
+        "--scenario-count", help="How many scenarios a bootstrap or Monte Carlo draws."
+    ),
+]
+BlockLengthOption = Annotated[
+    int | None,
+    typer.Option("--block-length", help="A bootstrap's run of consecutive months."),
+]
+SeedOption = Annotated[
+    int | None,
+    typer.Option("--seed", help="A drawn set's seed: the same seed, the same scenarios."),
+]
+ConfidenceOption = Annotated[
+    str | None,
+    typer.Option(
+        "--confidence",
+        help=(
+            f"CVaR's confidence, strictly between 0 and 1. Default {DEFAULT_CONFIDENCE}, "
+            "stated on the output. One for the objective, a [cvar] cap and the report."
         ),
     ),
 ]
@@ -180,6 +217,11 @@ def estimation(
     risk_aversion: str | None,
     riskless_return: str | None,
     constraints: Path | None,
+    scenarios: str | None = None,
+    scenario_count: int | None = None,
+    block_length: int | None = None,
+    seed: int | None = None,
+    confidence: str | None = None,
 ) -> dict[str, Any]:
     """The shared fields of a request, read from the flags: keywords for its class."""
     method = choice(ReturnsMethod, expected, "--expected")
@@ -207,6 +249,11 @@ def estimation(
         "supplied": supplied,
         "supplied_source": source,
         "constraints": constraints,
+        "scenarios": choice(ScenarioMethod, scenarios, "--scenarios"),
+        "scenario_count": scenario_count,
+        "block_length": block_length,
+        "seed": seed,
+        "confidence": number(confidence, "--confidence"),
     }
 
 
@@ -378,7 +425,33 @@ def hashes_json(found: optimization.Hashes) -> dict[str, Any]:
         "history": found.history,
         "expected_returns": found.expected,
         "constraints": found.constraints,
+        "scenarios": found.scenarios,
         "parameters": found.parameters,
+    }
+
+
+def tail_figures_json(found: TailFigures | None) -> dict[str, Any] | None:
+    return None if found is None else {"cvar": found.cvar, "var": found.var}
+
+
+def tail_json(found: optimization.TailReport | None) -> dict[str, Any] | None:
+    """The scenarios and confidence CVaR was measured at, and the book's (and target's)."""
+    if found is None:
+        return None
+    setting = found.setting
+    cut = setting.tail
+    return {
+        "horizon": "monthly",
+        "annualized": False,
+        "confidence": setting.confidence,
+        "confidence_default": setting.confidence_default,
+        "scenarios": {
+            **provenance(setting.scenarios.provenance),
+            "count": setting.count,
+            "tail_size": cut.size,
+        },
+        "current": tail_figures_json(found.current),
+        "target": tail_figures_json(found.target),
     }
 
 
@@ -406,6 +479,43 @@ def covariance_note(found: CovarianceEstimate, request: optimization.Estimation)
 def expected_note(found: ExpectedReturns) -> str:
     e = found.provenance
     return f"Expected returns: {e.method}, from {e.source}; annualized."
+
+
+def tail_notes(found: optimization.TailReport, where: str | None) -> list[str]:
+    """Where the scenarios came from, the tail they leave, and the CVaR and VaR found."""
+    setting = found.setting
+    drawn = setting.scenarios.provenance
+    parameters = dict(drawn.parameters)
+    how = {
+        str(ScenarioMethod.HISTORICAL): "the months themselves",
+        str(ScenarioMethod.BLOCK_BOOTSTRAP): (
+            f"drawn in runs of {parameters.get('block_length')} consecutive months, "
+            f"seed {parameters.get('seed')}"
+        ),
+        str(ScenarioMethod.MONTE_CARLO): (
+            "drawn from the multivariate normal with the monthly expected returns and "
+            f"covariance, seed {parameters.get('seed')}"
+        ),
+    }[drawn.method]
+    default = " (the default)" if setting.confidence_default else ""
+    first = drawn.first_month.isoformat() if drawn.first_month else "-"
+    last = drawn.last_month.isoformat() if drawn.last_month else "-"
+    notes = [
+        f"Scenarios: {drawn.method}, {setting.count} monthly scenarios, {how}, from "
+        f"{drawn.observations} months {first} to {last} in {drawn.source}. CVaR and VaR "
+        f"at a confidence of {setting.confidence}{default}: the tail is "
+        f"{setting.tail.size} scenarios. Monthly losses, positive a loss, never "
+        "annualized.",
+    ]
+    figures = f"{_loss(found.current)} for the book"
+    if found.target is not None and where is not None:
+        figures += f", {_loss(found.target)} {where}"
+    notes.append(f"Monthly CVaR / VaR, computed in Decimal from the weights: {figures}.")
+    return notes
+
+
+def _loss(found: TailFigures) -> str:
+    return f"{rate(found.cvar)} / {rate(found.var)}"
 
 
 def constraints_note(found: Optimized, where: str) -> str:

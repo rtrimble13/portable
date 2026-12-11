@@ -49,6 +49,7 @@ from portable_core.optimize.problem import (
     frontier,
     optimize,
 )
+from portable_core.services import tail_risk
 
 pytestmark = pytest.mark.unit
 
@@ -169,6 +170,32 @@ def test_cvar_of_a_fixed_portfolio_equals_a_hand_computation(
     computed = cvar_of(np.array([float(w) for w in HELD]), values, found)
     assert abs(computed - float(hand)) <= 1e-15
     assert hand == {"0.8": D("0.0202"), "0.75": D("0.01922"), "0.95": D("0.0223")}[confidence]
+
+
+@pytest.mark.parametrize(
+    ("confidence", "cvar", "var"),
+    [("0.8", "0.0202", "0.0153"), ("0.75", "0.01922", "0.0153"), ("0.95", "0.0223", "0.0223")],
+)
+def test_the_reported_cvar_and_var_are_the_hand_computation_in_decimal(
+    confidence: str, cvar: str, var: str
+) -> None:
+    """VaR is the ceil(a T)-th smallest loss: the 8th of ten at 0.8 and at 0.75 (ceil 7.5),
+    and the 10th, the worst, at 0.95. Exact: no tolerance."""
+    values = np.array([[float(r) for r in row] for row in TABLE])
+    assets = ("X", "Y", "Z")
+    setting = tail_risk.setting(_set(values, assets), D(confidence))
+    found = tail_risk.figures(dict(zip(assets, HELD, strict=True)), setting)
+    assert (found.cvar, found.var) == (D(cvar), D(var))
+    assert setting.under_one is (confidence == "0.95")
+
+
+def test_the_default_confidence_is_stated_as_the_default() -> None:
+    values = np.array([[float(r) for r in row] for row in TABLE])
+    setting = tail_risk.setting(_set(values, ("X", "Y", "Z")), None)
+    assert (setting.confidence, setting.confidence_default) == (D("0.95"), True)
+    assert (
+        tail_risk.setting(_set(values, ("X", "Y", "Z")), D("0.95")).confidence_default is False
+    )
 
 
 def test_a_fixed_portfolio_s_cvar_is_recorded_exactly_through_the_program() -> None:

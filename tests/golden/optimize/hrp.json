@@ -1,5 +1,5 @@
 {
-  "$schema": "po-optimize-1.2.json",
+  "$schema": "po-optimize-1.3.json",
   "as_of": "2025-12-31",
   "command": "optimize",
   "data": {
@@ -198,7 +198,8 @@
       "constraints": null,
       "expected_returns": null,
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
-      "parameters": "5e1490c0426f5eadef8171f7e1af23451dc59eac0bc93f1243a0b38075823406"
+      "parameters": "5e1490c0426f5eadef8171f7e1af23451dc59eac0bc93f1243a0b38075823406",
+      "scenarios": null
     },
     "objective": {
       "findings": {
@@ -262,6 +263,7 @@
         "target": "0.0527176923"
       }
     ],
+    "tail_risk": null,
     "target": {
       "expected_return": null,
       "expected_return_source": null,

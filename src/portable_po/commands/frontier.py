@@ -2,7 +2,9 @@
 
 Thin: it reads the flags, opens the book and the history, calls
 :func:`portable_core.services.optimization.draw_frontier`, and lays the result
-out. One row per point: its expected return, its volatility and its weights.
+out. One row per point: its expected return, its volatility and its weights,
+and with ``--scenarios`` its monthly CVaR and VaR. ``--risk cvar`` draws the
+mean-CVaR frontier: each point the least CVaR for its expected return.
 The estimates, the constraints and the solver's diagnostics across the points
 are footnotes in `table` and `markdown`, and fields in `json`.
 """
@@ -16,7 +18,7 @@ import typer
 
 from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate, scientific
-from portable_core.optimize.problem import FRONTIER_POINTS, Optimized
+from portable_core.optimize.problem import FRONTIER_POINTS, Optimized, Risk
 from portable_core.optimize.program import Solved
 from portable_core.services import optimization
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS
@@ -24,6 +26,8 @@ from portable_po import state
 from portable_po.commands import _shared as shared
 from portable_po.commands._shared import (
     DEFAULT_COVARIANCE,
+    BlockLengthOption,
+    ConfidenceOption,
     ConstraintsOption,
     CovarianceOption,
     EwmaOption,
@@ -33,11 +37,14 @@ from portable_po.commands._shared import (
     MonthsOption,
     RaggedOption,
     RisklessOption,
+    ScenarioCountOption,
+    ScenariosOption,
+    SeedOption,
 )
 
 __all__ = ["SCHEMA", "frontier_command"]
 
-SCHEMA = "po-frontier-1.0.json"
+SCHEMA = "po-frontier-1.1.json"
 
 
 def frontier_command(
@@ -74,6 +81,21 @@ def frontier_command(
     riskless_return: RisklessOption = None,
     constraints: ConstraintsOption = None,
     history: HistoryOption = None,
+    risk: Annotated[
+        str,
+        typer.Option(
+            "--risk",
+            help=(
+                "What each point has least of: variance (the default) or cvar, over "
+                "--scenarios at --confidence."
+            ),
+        ),
+    ] = str(Risk.VARIANCE),
+    scenarios: ScenariosOption = None,
+    scenario_count: ScenarioCountOption = None,
+    block_length: BlockLengthOption = None,
+    seed: SeedOption = None,
+    confidence: ConfidenceOption = None,
 ) -> None:
     """The constrained efficient frontier, and the book beside it.
 
@@ -82,6 +104,12 @@ def frontier_command(
     the least variance for at least its expected return, under the same
     constraints. The book is placed by its own expected return and
     volatility. Expected returns are named: they have no default.
+
+    With --risk cvar each point is instead the least monthly CVaR for at
+    least its expected return, over --scenarios at --confidence (0.95 unless
+    stated), and the lowest point is the constrained minimum-CVaR portfolio.
+    It is refused without scenarios. With --scenarios, every point's and the
+    book's monthly CVaR and VaR are reported, whatever the risk.
 
     Theoretical: allocations no assets earned a return on. Never linked to a
     track record (PORT-GIPS-J04).
@@ -92,8 +120,11 @@ def frontier_command(
             raise UsageError(
                 f"--points must be {FRONTIER_POINTS[0]} to {FRONTIER_POINTS[1]}, got {points}"
             )
+        chosen = shared.choice(Risk, risk, "--risk")
+        assert chosen is not None
         request = optimization.FrontierRequest(
             points=points,
+            risk=chosen,
             **shared.estimation(
                 command="frontier",
                 covariance=covariance,
@@ -106,6 +137,11 @@ def frontier_command(
                 risk_aversion=risk_aversion,
                 riskless_return=riskless_return,
                 constraints=constraints,
+                scenarios=scenarios,
+                scenario_count=scenario_count,
+                block_length=block_length,
+                seed=seed,
+                confidence=confidence,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -129,6 +165,7 @@ def _point_json(point: optimization.Point) -> dict[str, Any]:
         "expected_return": ret.value,
         "expected_return_source": ret.source,
         "volatility": point.figures.volatility,
+        "tail": shared.tail_figures_json(point.tail),
         "weights": [
             {"asset": a, "weight": w} for a, w in zip(opt.assets, opt.weights, strict=True)
         ],
@@ -146,6 +183,8 @@ def _data(found: optimization.FrontierResult) -> dict[str, Any]:
         "theoretical": shared.theoretical(),
         "book": shared.book_json(found.book, found.added),
         "current": shared.figures_json(found.current),
+        "risk": str(found.request.risk),
+        "tail_risk": shared.tail_json(found.tail),
         "covariance": shared.covariance_json(found.covariance, found.request),
         "expected_returns": shared.expected_json(found.expected),
         "frontier": {
@@ -180,17 +219,20 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
     drawn = found.frontier
     first = found.points[0].optimized
     notes = [optimization.THEORETICAL]
+    cvar = found.request.risk is Risk.CVAR
+    least = "minimum-CVaR" if cvar else "minimum-variance"
+    measure = "monthly CVaR over the scenarios" if cvar else "variance"
     if drawn.single:
         notes.append(
             "Frontier: the constraints leave one expected return, so the frontier is one "
-            "point, the constrained minimum-variance portfolio."
+            f"point, the constrained {least} portfolio."
         )
     else:
         notes.append(
             f"Frontier: {len(found.points)} points evenly spaced in expected return, from "
-            f"the constrained minimum-variance portfolio ({rate(drawn.lowest)}) to the "
+            f"the constrained {least} portfolio ({rate(drawn.lowest)}) to the "
             f"constrained maximum-return one ({rate(drawn.highest)}). Each is the least "
-            "variance for at least its expected return, under the same constraints."
+            f"{measure} for at least its expected return, under the same constraints."
         )
     notes.append(shared.covariance_note(found.covariance, found.request))
     notes.append(shared.expected_note(found.expected))
@@ -200,6 +242,8 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
         f"The book, ex ante: expected return {rate(book_return.value)}, volatility "
         f"{rate(found.current.volatility)}."
     )
+    if found.tail is not None:
+        notes.extend(shared.tail_notes(found.tail, None))
     active = sorted({name for p in found.points for name in p.optimized.active})
     applied = [f"{c.name} (default)" if c.default else c.name for c in first.constraints]
     notes.append(
@@ -237,6 +281,14 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
             Column("point", "Point", ColumnKind.INTEGER),
             Column("expected_return", "Expected return", ColumnKind.RATE),
             Column("volatility", "Volatility", ColumnKind.RATE),
+            *(
+                ()
+                if found.tail is None
+                else (
+                    Column("cvar", "CVaR (monthly)", ColumnKind.RATE),
+                    Column("var", "VaR (monthly)", ColumnKind.RATE),
+                )
+            ),
             *(Column(_key(a), a, ColumnKind.RATE) for a in assets),
         ),
         rows=tuple(
@@ -246,6 +298,7 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
                 if p.figures.expected_return is not None
                 else None,
                 "volatility": p.figures.volatility,
+                **({} if p.tail is None else {"cvar": p.tail.cvar, "var": p.tail.var}),
                 **{_key(a): p.weight(a) for a in assets},
             }
             for p in found.points
@@ -265,6 +318,6 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
 
 
 def _solved(opt: Optimized) -> Solved:
-    """A frontier point's solve: every point is a least-variance program, never HRP."""
+    """A frontier point's solve: every point is a least-risk program, never HRP."""
     assert opt.solved is not None
     return opt.solved

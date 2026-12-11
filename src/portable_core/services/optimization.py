@@ -41,8 +41,8 @@ from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.domain.book import CASH, Book
 from portable_core.domain.returns import TheoreticalReturn
 from portable_core.errors import ValidationError
-from portable_core.errors.kinds import E_OPT_INPUT
-from portable_core.optimize.constraints import Spec
+from portable_core.errors.kinds import E_OPT_CONSTRAINT_VIOLATED, E_OPT_INPUT
+from portable_core.optimize.constraints import CvarLimit, Spec
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
     CovarianceMethod,
@@ -50,8 +50,10 @@ from portable_core.optimize.estimate import (
     History,
     Ragged,
     ReturnsMethod,
+    ScenarioMethod,
     estimate_covariance,
     expected_returns,
+    scenarios,
 )
 from portable_core.optimize.methods import Linkage
 from portable_core.optimize.problem import (
@@ -59,11 +61,14 @@ from portable_core.optimize.problem import (
     Frontier,
     Objective,
     Optimized,
+    Risk,
     frontier,
     optimize,
 )
+from portable_core.optimize.program import FEASIBILITY_TOLERANCE
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
+from portable_core.services import tail_risk
 from portable_core.services.optimization_constraints import (
     ConstraintFile,
     assets_named,
@@ -72,6 +77,7 @@ from portable_core.services.optimization_constraints import (
     resolve_constraints,
 )
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS, history_for
+from portable_core.services.tail_risk import TailFigures, TailSetting
 
 #: The points a frontier is drawn with when the owner names no number.
 DEFAULT_POINTS: Final = 20
@@ -88,6 +94,7 @@ __all__ = [
     "Point",
     "Request",
     "RiskShares",
+    "TailReport",
     "draw_frontier",
     "read_expected_file",
     "read_risk_budgets_file",
@@ -123,13 +130,33 @@ class Estimation:
     supplied: Mapping[str, Decimal] | None = None
     supplied_source: str | None = None
     constraints: Path | None = None
+    #: The monthly scenarios CVaR is measured over: none unless named.
+    scenarios: ScenarioMethod | None = None
+    scenario_count: int | None = None
+    block_length: int | None = None
+    seed: int | None = None
+    #: CVaR's one confidence; :data:`tail_risk.DEFAULT_CONFIDENCE` when not stated.
+    confidence: Decimal | None = None
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
-        """Every parameter as text, in a fixed order: what the parameter hash reads."""
+        """Every parameter as text, in a fixed order: what the parameter hash reads.
+
+        The scenario parameters are hashed only when scenarios are named, so
+        the hash of a request that names none is what it was before them.
+        """
 
         def text(value: object) -> str:
             return "" if value is None else str(value)
 
+        tail: tuple[tuple[str, str], ...] = ()
+        if self.scenarios is not None:
+            tail = (
+                ("scenarios", str(self.scenarios)),
+                ("scenario_count", text(self.scenario_count)),
+                ("block_length", text(self.block_length)),
+                ("seed", text(self.seed)),
+                ("confidence", str(self.confidence_used)),
+            )
         return (
             ("covariance", str(self.covariance)),
             ("months", str(self.months)),
@@ -139,7 +166,12 @@ class Estimation:
             ("expected", text(self.expected)),
             ("risk_aversion", text(self.risk_aversion)),
             ("riskless_return", text(self.riskless_return)),
+            *tail,
         )
+
+    @property
+    def confidence_used(self) -> Decimal:
+        return tail_risk.DEFAULT_CONFIDENCE if self.confidence is None else self.confidence
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -175,12 +207,16 @@ class Request(Estimation):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FrontierRequest(Estimation):
-    """`po frontier`: expected returns, always, and how many points."""
+    """`po frontier`: expected returns, always, how many points, and which risk."""
 
     points: int = DEFAULT_POINTS
+    #: What each point has least of: variance, or CVaR over the scenarios.
+    risk: Risk = Risk.VARIANCE
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
-        return (("points", str(self.points)), *Estimation.parameters(self))
+        # The risk is hashed only when it is not variance, which was the only one.
+        risk = () if self.risk is Risk.VARIANCE else (("risk", str(self.risk)),)
+        return (("points", str(self.points)), *Estimation.parameters(self), *risk)
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +244,16 @@ class RiskShares:
 
 
 @dataclass(frozen=True, slots=True)
+class TailReport:
+    """The scenarios and confidence a request measured CVaR at, and the book's figures."""
+
+    setting: TailSetting
+    current: TailFigures
+    #: The target's; None on a frontier, whose points carry their own.
+    target: TailFigures | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Line:
     asset: str
     current: Decimal
@@ -226,6 +272,8 @@ class Hashes:
     expected: str | None
     constraints: str | None
     parameters: str
+    #: The scenario set's input hash, when scenarios were named.
+    scenarios: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +294,8 @@ class Optimization:
     warnings: tuple[str, ...]
     #: For risk parity, HRP and maximum diversification; None for the others.
     risk: RiskShares | None = None
+    #: Monthly CVaR and VaR, when scenarios were named.
+    tail: TailReport | None = None
 
 
 def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
@@ -370,7 +420,63 @@ def _figures(
     return Figures(expected_return=found, volatility=volatility)
 
 
+def _checked_scenarios(request: Estimation) -> None:
+    """The scenario flags agree with each other: nothing stated is left unread."""
+    method = request.scenarios
+    stated = {
+        "--scenario-count": request.scenario_count,
+        "--block-length": request.block_length,
+        "--seed": request.seed,
+        "--confidence": request.confidence,
+    }
+    if method is None:
+        given = [flag for flag, value in stated.items() if value is not None]
+        if given:
+            raise _refuse(
+                f"{', '.join(given)} {'is' if len(given) == 1 else 'are'} read only with "
+                "scenarios, and none were named",
+                "Name them with --scenarios historical, block_bootstrap or monte_carlo.",
+            )
+        return
+    needed: dict[ScenarioMethod, tuple[str, ...]] = {
+        ScenarioMethod.HISTORICAL: (),
+        ScenarioMethod.BLOCK_BOOTSTRAP: ("--scenario-count", "--block-length", "--seed"),
+        ScenarioMethod.MONTE_CARLO: ("--scenario-count", "--seed"),
+    }
+    wanted = needed[method]
+    missing = [flag for flag in wanted if stated[flag] is None]
+    if missing:
+        raise _refuse(
+            f"{method} scenarios need {', '.join(missing)}, and none has a default",
+            "A drawn set states how many scenarios and its seed, so the same request "
+            "draws the same scenarios; a bootstrap also states its block length.",
+        )
+    extra = [
+        flag
+        for flag in ("--scenario-count", "--block-length", "--seed")
+        if flag not in wanted and stated[flag] is not None
+    ]
+    if extra:
+        raise _refuse(
+            f"{method} scenarios read no {', '.join(extra)}",
+            "Historical scenarios are the months themselves, and Monte Carlo draws no "
+            "blocks: drop the flag.",
+        )
+    if method is ScenarioMethod.MONTE_CARLO and request.expected is None:
+        raise _refuse(
+            "Monte Carlo scenarios are drawn from expected returns and the covariance, and "
+            "no expected returns were named",
+            "Name them: --expected historical, equilibrium or supplied.",
+        )
+
+
+def _reads_expected(request: Estimation) -> bool:
+    """Monte Carlo scenarios read expected returns whatever the objective."""
+    return request.scenarios is ScenarioMethod.MONTE_CARLO
+
+
 def _checked_for_optimize(request: Request) -> None:
+    _checked_scenarios(request)
     objective = request.objective
     if request.risk_budgets is not None and objective is not Objective.RISK_PARITY:
         raise _refuse(
@@ -382,11 +488,18 @@ def _checked_for_optimize(request: Request) -> None:
             "a linkage is read only by HRP",
             "Drop --linkage, or choose --objective hrp.",
         )
+    # Outside mean-variance, expected returns are read only by Monte Carlo
+    # scenarios, and a risk aversion only by their equilibrium returns.
+    surplus_expected = request.expected is not None and not _reads_expected(request)
+    surplus_delta = request.risk_aversion is not None and not (
+        _reads_expected(request) and request.expected is ReturnsMethod.EQUILIBRIUM
+    )
     if objective in RISK_METHODS:
-        if request.expected is not None or request.risk_aversion is not None:
+        if surplus_expected or surplus_delta:
             raise _refuse(
                 f"{objective} reads risk alone: no expected returns and no risk aversion",
-                "Drop --expected and --risk-aversion.",
+                "Drop --expected and --risk-aversion; Monte Carlo scenarios alone read "
+                "expected returns.",
             )
         if (
             request.constraints is not None
@@ -401,10 +514,25 @@ def _checked_for_optimize(request: Request) -> None:
             )
         return
     if objective is Objective.MINIMUM_VARIANCE:
-        if request.expected is not None or request.risk_aversion is not None:
+        if surplus_expected or surplus_delta:
             raise _refuse(
                 "minimum variance reads no expected returns and no risk aversion",
-                "Drop --expected and --risk-aversion, or choose mean_variance.",
+                "Drop --expected and --risk-aversion, or choose mean_variance; Monte Carlo "
+                "scenarios alone read expected returns.",
+            )
+        return
+    if objective is Objective.MINIMUM_CVAR:
+        if request.scenarios is None:
+            raise _refuse(
+                "minimum CVaR is measured over scenarios, and none were named",
+                "Name them with --scenarios historical, block_bootstrap or monte_carlo. "
+                "CVaR is never approximated from a covariance.",
+            )
+        if surplus_expected or surplus_delta:
+            raise _refuse(
+                "minimum CVaR reads no expected returns and no risk aversion",
+                "Drop --expected and --risk-aversion; Monte Carlo scenarios alone read "
+                "expected returns.",
             )
         return
     if request.expected is None:
@@ -420,6 +548,13 @@ def _checked_for_optimize(request: Request) -> None:
 
 
 def _checked_for_frontier(request: FrontierRequest) -> None:
+    _checked_scenarios(request)
+    if request.risk is Risk.CVAR and request.scenarios is None:
+        raise _refuse(
+            "a CVaR frontier is measured over scenarios, and none were named",
+            "Name them with --scenarios historical, block_bootstrap or monte_carlo. "
+            "CVaR is never approximated from a covariance.",
+        )
     if request.expected is None:
         raise _refuse(
             "a frontier is drawn in expected return, and expected returns have no default",
@@ -468,6 +603,8 @@ class _Inputs:
     covariance: CovarianceEstimate
     expected: ExpectedReturns | None
     specs: tuple[Spec, ...]
+    #: The scenarios and confidence, when scenarios were named.
+    tail: TailSetting | None = None
 
     @property
     def cash(self) -> frozenset[str]:
@@ -503,12 +640,59 @@ def _inputs(
         allow_fewer_observations=request.allow_fewer_observations,
     )
     expected = _expected(request, book, history, covariance)
+    setting = None
+    if request.scenarios is not None:
+        drawn = scenarios(
+            history,
+            request.scenarios,
+            ragged=request.ragged,
+            riskless_return=request.riskless_return,
+            count=request.scenario_count,
+            block_length=request.block_length,
+            seed=request.seed,
+            expected=expected,
+            covariance=covariance,
+        )
+        setting = tail_risk.setting(drawn, request.confidence)
     specs = (
         ()
         if constraint_file is None
-        else tuple(resolve_constraints(constraint_file, book, on=on, repos=repos))
+        else tuple(
+            resolve_constraints(
+                constraint_file,
+                book,
+                on=on,
+                repos=repos,
+                confidence=None if setting is None else setting.confidence,
+            )
+        )
     )
-    return _Inputs(book, added, constraints_hash, covariance, expected, specs)
+    return _Inputs(book, added, constraints_hash, covariance, expected, specs, setting)
+
+
+def _cvar_checked(found: _Inputs, target: Mapping[str, Decimal], figures: TailFigures) -> None:
+    """Every CVaR cap holds at the target, measured again in ``Decimal`` from the scenarios.
+
+    The solver's check reads its own weights in floating point; this one reads
+    the weights reported, so a cap shown as held is held by them.
+    """
+    for spec in found.specs:
+        if not isinstance(spec, CvarLimit):
+            continue
+        with decimal.localcontext(PORTABLE_CONTEXT):
+            over = figures.cvar - spec.cap
+        if over > FEASIBILITY_TOLERANCE:
+            raise ValidationError(
+                f"the target's monthly CVaR, {figures.cvar}, is over the cap {spec.cap} of "
+                f"{spec.name!r} by {over}, measured in Decimal",
+                code=E_OPT_CONSTRAINT_VIOLATED,
+                remedy="A target that breaks a cap it was given is not reported, whatever "
+                "the solver's status said.",
+                constraint=spec.name,
+                violation=str(over),
+                tolerance=str(FEASIBILITY_TOLERANCE),
+                assets=len(target),
+            )
 
 
 def _hashes(found: _Inputs, request: Estimation, optimized: Optimized) -> Hashes:
@@ -517,6 +701,7 @@ def _hashes(found: _Inputs, request: Estimation, optimized: Optimized) -> Hashes
         history=found.covariance.provenance.input_hash,
         expected=None if found.expected is None else found.expected.provenance.input_hash,
         constraints=found.constraints_hash,
+        scenarios=None if found.tail is None else found.tail.scenarios.provenance.input_hash,
         parameters=_sha256(
             "\n".join(f"{k}={v}" for k, v in request.parameters())
             + "\n"
@@ -555,11 +740,22 @@ def run(
         cash=found.cash,
         risk_budgets=request.risk_budgets,
         linkage=request.linkage,
+        scenarios=None if found.tail is None else found.tail.scenarios,
+        confidence=None if found.tail is None else found.tail.confidence,
     )
 
     current = book.weights
     target = dict(zip(optimized.assets, optimized.weights, strict=True))
     lines = tuple(Line(a, current[a], target[a]) for a in covariance.assets)
+    tail = None
+    if found.tail is not None:
+        tail = TailReport(
+            setting=found.tail,
+            current=tail_risk.figures(current, found.tail),
+            target=tail_risk.figures(target, found.tail),
+        )
+        assert tail.target is not None
+        _cvar_checked(found, target, tail.target)
     risk = (
         _risk_shares(request.objective, current, target, covariance)
         if request.objective in RISK_METHODS
@@ -576,8 +772,9 @@ def run(
         target=_figures(target, covariance, expected, what="target"),
         hashes=_hashes(found, request, optimized),
         added=found.added,
-        warnings=_warnings(optimized, covariance, found.added),
+        warnings=_warnings(optimized, covariance, found.added, found.tail),
         risk=risk,
+        tail=tail,
     )
 
 
@@ -639,6 +836,8 @@ class Point:
     floor: Decimal
     optimized: Optimized
     figures: Figures
+    #: Its monthly CVaR and VaR, when scenarios were named.
+    tail: TailFigures | None = None
 
     def weight(self, asset: str) -> Decimal:
         return self.optimized.weight(asset)
@@ -659,6 +858,8 @@ class FrontierResult:
     hashes: Hashes
     added: tuple[str, ...]
     warnings: tuple[str, ...]
+    #: The scenarios, the confidence and the book's CVaR, when scenarios were named.
+    tail: TailReport | None = None
 
 
 def draw_frontier(
@@ -687,23 +888,33 @@ def draw_frontier(
         points=request.points,
         current=book.weights,
         cash=found.cash,
+        risk=request.risk,
+        scenarios=None if found.tail is None else found.tail.scenarios,
+        confidence=None if found.tail is None else found.tail.confidence,
     )
-    points = tuple(
-        Point(
-            number=n,
-            floor=point.floor,
-            optimized=point.optimized,
-            figures=_figures(
-                dict(zip(point.optimized.assets, point.optimized.weights, strict=True)),
-                covariance,
-                expected,
-                what=f"frontier point {n}",
-                command="po frontier",
-            ),
+    points = []
+    for n, point in enumerate(drawn.points, start=1):
+        weights = dict(zip(point.optimized.assets, point.optimized.weights, strict=True))
+        figures = None
+        if found.tail is not None:
+            figures = tail_risk.figures(weights, found.tail)
+            _cvar_checked(found, weights, figures)
+        points.append(
+            Point(
+                number=n,
+                floor=point.floor,
+                optimized=point.optimized,
+                figures=_figures(
+                    weights,
+                    covariance,
+                    expected,
+                    what=f"frontier point {n}",
+                    command="po frontier",
+                ),
+                tail=figures,
+            )
         )
-        for n, point in enumerate(drawn.points, start=1)
-    )
-    warnings = list(_warnings(drawn.points[0].optimized, covariance, found.added))
+    warnings = list(_warnings(drawn.points[0].optimized, covariance, found.added, found.tail))
     if drawn.single:
         warnings.append(
             f"The constraints leave one expected return, {drawn.lowest}: the frontier is "
@@ -715,20 +926,35 @@ def draw_frontier(
         covariance=covariance,
         expected=expected,
         frontier=drawn,
-        points=points,
+        points=tuple(points),
         current=_figures(
             book.weights, covariance, expected, what="current", command="po frontier"
         ),
         hashes=_hashes(found, request, drawn.points[0].optimized),
         added=found.added,
         warnings=tuple(warnings),
+        tail=None
+        if found.tail is None
+        else TailReport(
+            setting=found.tail, current=tail_risk.figures(book.weights, found.tail)
+        ),
     )
 
 
 def _warnings(
-    optimized: Optimized, covariance: CovarianceEstimate, added: Sequence[str]
+    optimized: Optimized,
+    covariance: CovarianceEstimate,
+    added: Sequence[str],
+    tail: TailSetting | None = None,
 ) -> tuple[str, ...]:
     out: list[str] = []
+    if tail is not None and tail.under_one:
+        out.append(
+            f"The tail at a confidence of {tail.confidence} over {tail.count} scenarios is "
+            f"{tail.tail.size} of one scenario: CVaR and VaR are both the single worst "
+            "loss, and say nothing of the tail beyond it. More scenarios, or a lower "
+            "confidence, would measure one."
+        )
     found = optimized.conditioning
     if found.degenerate:
         out.append(

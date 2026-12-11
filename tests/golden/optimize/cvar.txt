@@ -1,0 +1,19 @@
+Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)
+
+Asset  Current   Target   Change
+-----  -------  -------  -------
+ALFA    35.00%  0.0 bps  -35.00%
+BRAV    25.00%  100.00%   75.00%
+CHAR    20.00%  0.0 bps  -20.00%
+ECHO    20.00%  0.0 bps  -20.00%
+
+  Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
+  Objective: minimum CVaR, the least mean monthly loss in the worst 20.00% of the scenarios, at a confidence of 0.8: Rockafellar and Uryasev's linear program over the scenarios, with no normal approximation.
+  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+  Volatility, ex ante and annualized: 2.73% for the book, 1.31% at the target.
+  Scenarios: historical, 11 monthly scenarios, the months themselves, from 11 months 2025-02-28 to 2025-12-31 in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close. CVaR and VaR at a confidence of 0.8: the tail is 2.2 scenarios. Monthly losses, positive a loss, never annualized.
+  Monthly CVaR / VaR, computed in Decimal from the weights: -35.2 bps / -55.7 bps for the book, -1.20% / -1.32% at the target.
+  Constraints: budget (default), box (default). Active at the target: budget, box.
+  Turnover, one-way and cash included: 75.00%. Securities bought 75.00%, sold 75.00%; rotation 75.00%.
+  Solver: CLARABEL 0.11.1 through cvxpy 1.9.4, optimal in 9 iterations; primal residual 1.8E-9, dual residual 4.0E-9, duality gap 6.6E-10; worst constraint violation 3.2E-10 (tolerance 1.0E-7).
+  Covariance of the 4 assets with variance: rank 4, condition number 36.
