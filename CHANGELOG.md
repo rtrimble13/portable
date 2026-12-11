@@ -18,6 +18,43 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-11
+
+### Added
+
+- **CVaR in `po optimize` and `po frontier`** (issue #90, part 2,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). Each is the exact
+  Rockafellar-Uryasev program over monthly scenarios, with no normal
+  approximation.
+  - **`--objective minimum_cvar`**: the least mean loss in the worst
+    `1 - confidence` of the scenarios.
+  - **A `[cvar]` cap** (`max = ...`, a monthly loss) in the constraints
+    file, beside any solved objective. Its record reads the exact CVaR of
+    the target, and it is checked again in `Decimal`.
+  - **`po frontier --risk cvar`**: the mean-CVaR frontier, each point the
+    least CVaR for its expected return.
+  - **`--scenarios`** names the scenario set. It has no default, and minimum
+    CVaR, `[cvar]` and `--risk cvar` are each refused without it. The sets
+    are:
+    - `historical`: the months themselves;
+    - `block_bootstrap`: needs `--scenario-count`, `--block-length` and
+      `--seed`;
+    - `monte_carlo`: needs `--scenario-count`, `--seed` and `--expected`.
+  - **`--confidence`** is one value for the objective, the cap and the
+    report. It is 0.95 unless stated, and the result says when the default
+    was used.
+  - With `--scenarios`, any objective reports the book's and the target's
+    monthly CVaR and VaR, and a frontier reports each point's. They are
+    computed in `Decimal`, positive when they are a loss, and never
+    annualized. A tail of less than one scenario is warned of.
+  - Minimum CVaR matches skfolio, and the same linear program solved by
+    HiGHS without CVXPY, to 1e-8 at three confidence levels. A fixed
+    portfolio's CVaR and VaR equal a hand computation exactly.
+  - Output schemas `po-optimize-1.3` (`minimum_cvar`, `tail_risk`,
+    `hashes.scenarios`) and `po-frontier-1.1` (`risk`, `tail_risk`, each
+    point's `tail`, and the rows' `cvar` and `var`). The new fields are null
+    without scenarios.
+
 ## [0.25.0] - 2026-12-10
 
 ### Added

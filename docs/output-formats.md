@@ -341,7 +341,7 @@ addition.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
-`po optimize` (`po-optimize-1.2`, ADR 0061) is a target allocation beside
+`po optimize` (`po-optimize-1.3`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
 
@@ -390,8 +390,25 @@ and change.
   `diversification_ratio` of the book and the target. Each row then carries
   `risk_share`. HRP solves no program, so every solver field of
   `diagnostics` is null for it; `conditioning` is always given.
+- **CVaR** (new in 1.3, issue #90).
+  - `objective.name` may be `minimum_cvar`. Its `objective.parameters`
+    give the `confidence` and the `horizon`, which is always `monthly`.
+  - `tail_risk` is null unless `--scenarios` was named. When it is given,
+    it holds:
+    - `scenarios`: the scenario set's method, parameters, months, input
+      hash, `count`, and `tail_size`, which is `(1 - confidence) x count`
+      in `Decimal`;
+    - the `confidence`, and `confidence_default`, true when 0.95 was used
+      because none was stated;
+    - `horizon`, fixed `monthly`, and `annualized`, fixed `false`;
+    - the `current` and `target` `cvar` and `var`.
+  - Each `cvar` and `var` is a monthly loss, positive when it is a loss,
+    computed in `Decimal` from the weights over the scenarios.
+  - A constraint of kind `cvar` caps the target's CVaR at the same
+    confidence.
+  - `hashes.scenarios` is the scenario set's input hash, null without one.
 
-`po frontier` (`po-frontier-1.0`, ADR 0061) is the constrained efficient
+`po frontier` (`po-frontier-1.1`, ADR 0061) is the constrained efficient
 frontier for the book's assets, with the book beside it.
 
 - **`rows`** hold one point each: `point`, `expected_return`, `volatility`
@@ -406,6 +423,14 @@ frontier for the book's assets, with the book beside it.
   fixed `true`, each point's `expected_return_source` says it is ex ante,
   and `disclaimer` is null. The covariance, expected returns, constraints
   (once, without rows), conditioning and hashes have `po optimize`'s shapes.
+- **CVaR** (new in 1.1, issue #90).
+  - `risk` is `variance` or `cvar`: what each point has least of.
+  - With `cvar`, each point is the least monthly CVaR for at least its
+    floor, and the lowest point is the constrained minimum-CVaR portfolio.
+  - `tail_risk` has `po optimize`'s shape and gives the book's figures;
+    its `target` is null.
+  - Each point's `tail`, and each row's `cvar` and `var`, are that point's.
+  - All of these are null or absent without `--scenarios`.
 
 `po propose` (`po-propose-1.2`, ADR 0061, issues #15, #16 and #36) is the trades that move
 each account of a `.port` to a target, a custom `.bmk`'s membership on
