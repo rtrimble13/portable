@@ -1,0 +1,22 @@
+Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)
+
+Asset  Current    Target   Change  Equilibrium  Posterior
+-----  -------  --------  -------  -----------  ---------
+ALFA    35.00%   100.00%   65.00%     23.0 bps      2.72%
+BRAV    25.00%  -0.0 bps  -25.00%      6.0 bps   76.7 bps
+CHAR    20.00%  -0.0 bps  -20.00%     18.5 bps      1.56%
+ECHO    20.00%   0.0 bps  -20.00%     27.2 bps      1.79%
+
+  Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
+  Objective: mean-variance, expected return less delta / 2 x variance, delta 2.5.
+  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+  Black-Litterman (He and Litterman): the equilibrium pi = delta x Sigma x w, delta 2.5, w the book's own weights on 2025-12-31; tau 0.09090909090909090909090909090909091 (the default, one over the 11 months the covariance read); 2 views from file views.toml, sha256 7b57ec3cd719a58a8639411cf238c3f89e85921a8eededc0c85267fb36c98c50. Returns annualized and in excess of the riskless rate, computed in Decimal. The posterior's covariance, Sigma + tau Sigma less what the views explain, is the risk model the solve and every figure read; the covariance stated is the estimate it came from.
+  View 1, absolute, ALFA: 9.00%, from house view, dated 2025-12-01; variance He and Litterman's tau p Sigma p' (no confidence stated), 1.1E-4. Equilibrium 23.0 bps, posterior 2.72%.
+  View 2, relative, 1 BRAV - 1 ECHO: 2.00%, from the owner, dated 2025-12-15; variance Idzorek's at a confidence of 0.6, 7.4E-5. Equilibrium -21.3 bps, posterior -1.02%.
+  Expected returns: black_litterman, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.
+  Expected return, ex ante: 1.81% for the book, 2.72% at the target.
+  Volatility, ex ante and annualized: 2.78% for the book, 3.54% at the target.
+  Constraints: budget (default), box (default). Active at the target: budget, box.
+  Turnover, one-way and cash included: 65.00%. Securities bought 65.00%, sold 65.00%; rotation 65.00%.
+  Solver: CLARABEL 0.11.1 through cvxpy 1.9.4, optimal in 5 iterations; primal residual 3.0E-9, dual residual 8.4E-9, duality gap 7.0E-8; worst constraint violation 1.8E-9 (tolerance 1.0E-7).
+  Covariance of the 4 assets with variance: rank 4, condition number 34.

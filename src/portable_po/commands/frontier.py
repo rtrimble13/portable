@@ -35,16 +35,19 @@ from portable_po.commands._shared import (
     FewerOption,
     HistoryOption,
     MonthsOption,
+    PriorOption,
     RaggedOption,
     RisklessOption,
     ScenarioCountOption,
     ScenariosOption,
     SeedOption,
+    TauOption,
+    ViewsOption,
 )
 
 __all__ = ["SCHEMA", "frontier_command"]
 
-SCHEMA = "po-frontier-1.1.json"
+SCHEMA = "po-frontier-1.2.json"
 
 
 def frontier_command(
@@ -52,7 +55,10 @@ def frontier_command(
         str,
         typer.Option(
             "--expected",
-            help="historical, equilibrium or supplied. Required: there is no default.",
+            help=(
+                "historical, equilibrium, supplied or black_litterman (with --views and "
+                "--prior). Required: there is no default."
+            ),
         ),
     ],
     points: Annotated[
@@ -75,7 +81,7 @@ def frontier_command(
         str | None,
         typer.Option(
             "--risk-aversion",
-            help="Equilibrium expected returns' delta, and only theirs. No default.",
+            help="Equilibrium's and Black-Litterman's delta, and only theirs. No default.",
         ),
     ] = None,
     riskless_return: RisklessOption = None,
@@ -96,6 +102,9 @@ def frontier_command(
     block_length: BlockLengthOption = None,
     seed: SeedOption = None,
     confidence: ConfidenceOption = None,
+    views: ViewsOption = None,
+    prior: PriorOption = None,
+    tau: TauOption = None,
 ) -> None:
     """The constrained efficient frontier, and the book beside it.
 
@@ -142,6 +151,9 @@ def frontier_command(
                 block_length=block_length,
                 seed=seed,
                 confidence=confidence,
+                views=views,
+                prior=prior,
+                tau=tau,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -206,6 +218,7 @@ def _data(found: optimization.FrontierResult) -> dict[str, Any]:
             for c in first.constraints
         ],
         "conditioning": shared.conditioning_json(first.conditioning),
+        "black_litterman": shared.black_litterman_json(found.black_litterman),
         "hashes": shared.hashes_json(found.hashes),
     }
 
@@ -235,6 +248,8 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
             f"{measure} for at least its expected return, under the same constraints."
         )
     notes.append(shared.covariance_note(found.covariance, found.request))
+    if found.black_litterman is not None:
+        notes.extend(shared.black_litterman_notes(found.black_litterman))
     notes.append(shared.expected_note(found.expected))
     book_return = found.current.expected_return
     assert book_return is not None

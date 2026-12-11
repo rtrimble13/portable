@@ -23,7 +23,7 @@ from tests.unit.test_json_schemas import _validator
 pytestmark = pytest.mark.integration
 
 AS_OF = "2025-12-31"
-SCHEMA = "po-optimize-1.3.json"
+SCHEMA = "po-optimize-1.4.json"
 MIN_VAR = ("--objective", "minimum_variance", "--months", "11")
 
 

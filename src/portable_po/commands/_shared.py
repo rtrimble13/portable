@@ -20,6 +20,7 @@ import typer
 from portable_core.domain.book import Book
 from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, Table, rate, scientific
+from portable_core.optimize.black_litterman import ViewKind
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
     CovarianceMethod,
@@ -143,6 +144,39 @@ ConfidenceOption = Annotated[
     ),
 ]
 
+ViewsOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--views",
+        help=(
+            "For --expected black_litterman: a TOML file of [[view]] tables, absolute or "
+            "relative, each with its return (annualized, in excess of the riskless rate), "
+            "its source and its date, and optionally Idzorek's confidence."
+        ),
+    ),
+]
+PriorOption = Annotated[
+    str | None,
+    typer.Option(
+        "--prior",
+        help=(
+            f"For --expected black_litterman: the weights pi = delta Sigma w is read from, "
+            f"`{optimization.PRIOR_BOOK}` for the book's own or a .bmk for an index's. No "
+            "default."
+        ),
+    ),
+]
+TauOption = Annotated[
+    str | None,
+    typer.Option(
+        "--tau",
+        help=(
+            "Black-Litterman's tau, the prior's uncertainty as a share of the covariance. "
+            "Default one over the months the covariance read, stated on the output."
+        ),
+    ),
+]
+
 
 MinTradeOption = Annotated[
     str | None,
@@ -222,6 +256,9 @@ def estimation(
     block_length: int | None = None,
     seed: int | None = None,
     confidence: str | None = None,
+    views: Path | None = None,
+    prior: str | None = None,
+    tau: str | None = None,
 ) -> dict[str, Any]:
     """The shared fields of a request, read from the flags: keywords for its class."""
     method = choice(ReturnsMethod, expected, "--expected")
@@ -254,6 +291,10 @@ def estimation(
         "block_length": block_length,
         "seed": seed,
         "confidence": number(confidence, "--confidence"),
+        "views": views,
+        "prior": None if prior is None or prior == optimization.PRIOR_BOOK else Path(prior),
+        "prior_book": prior == optimization.PRIOR_BOOK,
+        "tau": number(tau, "--tau"),
     }
 
 
@@ -426,7 +467,63 @@ def hashes_json(found: optimization.Hashes) -> dict[str, Any]:
         "expected_returns": found.expected,
         "constraints": found.constraints,
         "scenarios": found.scenarios,
+        "views": found.views,
+        "prior": found.prior,
         "parameters": found.parameters,
+    }
+
+
+def _vector(assets: Sequence[str], values: Sequence[Decimal], key: str) -> list[dict[str, Any]]:
+    return [{"asset": a, key: v} for a, v in zip(assets, values, strict=True)]
+
+
+def black_litterman_json(found: optimization.ViewsReport | None) -> dict[str, Any] | None:
+    """The prior, the views and the posterior, every figure as computed."""
+    if found is None:
+        return None
+    posterior, prior = found.posterior, found.prior
+    assets = posterior.expected.assets
+    covariance = posterior.covariance
+    return {
+        "basis": "annualized, in excess of the riskless rate",
+        "risk_aversion": posterior.risk_aversion,
+        "tau": posterior.tau,
+        "tau_default": posterior.tau_default,
+        "prior": {
+            "kind": prior.kind,
+            "source": prior.source,
+            "index": prior.index,
+            "file": prior.file,
+            "sha256": prior.sha256,
+            "weights": [
+                {"asset": a, "weight": prior.weights.get(a, Decimal(0))} for a in assets
+            ],
+        },
+        "equilibrium": _vector(assets, posterior.equilibrium.values, "value"),
+        "views_file": {"file": found.views.name, "sha256": found.views.sha256},
+        "views": [
+            {
+                "number": line.number,
+                "kind": str(line.view.kind),
+                "weights": [{"asset": a, "weight": w} for a, w in line.view.weights],
+                "return": line.view.value,
+                "confidence": line.view.confidence,
+                "omega": line.omega,
+                "omega_method": line.method,
+                "source": line.view.source,
+                "date": line.view.on.isoformat(),
+                "prior_value": line.prior,
+                "posterior_value": line.posterior,
+            }
+            for line in posterior.lines
+        ],
+        "posterior": _vector(assets, posterior.expected.values, "value"),
+        "posterior_covariance": {
+            **provenance(covariance.provenance),
+            "annualized_by": "x12",
+            "assets": list(covariance.assets),
+            "matrix": [list(row) for row in covariance.matrix],
+        },
     }
 
 
@@ -479,6 +576,47 @@ def covariance_note(found: CovarianceEstimate, request: optimization.Estimation)
 def expected_note(found: ExpectedReturns) -> str:
     e = found.provenance
     return f"Expected returns: {e.method}, from {e.source}; annualized."
+
+
+def black_litterman_notes(found: optimization.ViewsReport) -> list[str]:
+    """Where the prior came from, tau, each view as applied, and what the risk model is."""
+    posterior = found.posterior
+    months = posterior.covariance.provenance.observations
+    tau = (
+        f"tau {posterior.tau} (the default, one over the {months} months the covariance read)"
+        if posterior.tau_default
+        else f"tau {posterior.tau} (stated)"
+    )
+    count = len(posterior.lines)
+    notes = [
+        "Black-Litterman (He and Litterman): the equilibrium pi = delta x Sigma x w, delta "
+        f"{posterior.risk_aversion}, w {found.prior.described}; {tau}; {count} "
+        f"{'view' if count == 1 else 'views'} from {found.views.source}. Returns "
+        "annualized and in excess of the riskless rate, computed in Decimal. The "
+        "posterior's covariance, Sigma + tau Sigma less what the views explain, is the "
+        "risk model the solve and every figure read; the covariance stated is the "
+        "estimate it came from."
+    ]
+    for line in posterior.lines:
+        view = line.view
+        if view.kind is ViewKind.ABSOLUTE:
+            what = view.weights[0][0]
+        else:
+            what = " ".join(
+                f"{'+' if w > 0 else '-'} {abs(w)} {a}" for a, w in view.weights
+            ).removeprefix("+ ")
+        omega = (
+            f"Idzorek's at a confidence of {view.confidence}"
+            if view.confidence is not None
+            else "He and Litterman's tau p Sigma p' (no confidence stated)"
+        )
+        notes.append(
+            f"View {line.number}, {view.kind}, {what}: {rate(view.value)}, from "
+            f"{view.source}, dated {view.on.isoformat()}; variance {omega}, "
+            f"{scientific(line.omega)}. Equilibrium {rate(line.prior)}, posterior "
+            f"{rate(line.posterior)}."
+        )
+    return notes
 
 
 def tail_notes(found: optimization.TailReport, where: str | None) -> list[str]:

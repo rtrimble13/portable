@@ -42,6 +42,7 @@ from portable_core.domain.book import CASH, Book
 from portable_core.domain.returns import TheoreticalReturn
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_CONSTRAINT_VIOLATED, E_OPT_INPUT
+from portable_core.optimize.black_litterman import Posterior, black_litterman
 from portable_core.optimize.constraints import CvarLimit, Spec
 from portable_core.optimize.estimate import (
     CovarianceEstimate,
@@ -73,17 +74,30 @@ from portable_core.services.optimization_constraints import (
     ConstraintFile,
     assets_named,
     extend,
+    over_book,
     read_constraints,
     resolve_constraints,
 )
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS, history_for
+from portable_core.services.optimization_views import (
+    BOOK,
+    Prior,
+    ViewsFile,
+    book_prior,
+    read_prior,
+    read_views,
+)
 from portable_core.services.tail_risk import TailFigures, TailSetting
 
 #: The points a frontier is drawn with when the owner names no number.
 DEFAULT_POINTS: Final = 20
 
+#: The word ``--prior`` takes for the book's own weights.
+PRIOR_BOOK: Final = BOOK
+
 __all__ = [
     "DEFAULT_POINTS",
+    "PRIOR_BOOK",
     "THEORETICAL",
     "Estimation",
     "Figures",
@@ -95,6 +109,7 @@ __all__ = [
     "Request",
     "RiskShares",
     "TailReport",
+    "ViewsReport",
     "draw_frontier",
     "read_expected_file",
     "read_risk_budgets_file",
@@ -137,12 +152,21 @@ class Estimation:
     seed: int | None = None
     #: CVaR's one confidence; :data:`tail_risk.DEFAULT_CONFIDENCE` when not stated.
     confidence: Decimal | None = None
+    #: Black-Litterman's views file, and its prior: a `.bmk`, or the book's own
+    #: weights. Neither has a default.
+    views: Path | None = None
+    prior: Path | None = None
+    prior_book: bool = False
+    #: Black-Litterman's tau; one over the months the covariance read when not stated.
+    tau: Decimal | None = None
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
         """Every parameter as text, in a fixed order: what the parameter hash reads.
 
-        The scenario parameters are hashed only when scenarios are named, so
-        the hash of a request that names none is what it was before them.
+        The scenario parameters are hashed only when scenarios are named, and
+        Black-Litterman's only when it is, so the hash of a request that names
+        neither is what it was before them. The views file and a prior `.bmk`
+        are hashed by their bytes, in :class:`Hashes`.
         """
 
         def text(value: object) -> str:
@@ -156,6 +180,12 @@ class Estimation:
                 ("block_length", text(self.block_length)),
                 ("seed", text(self.seed)),
                 ("confidence", str(self.confidence_used)),
+            )
+        if self.expected is ReturnsMethod.BLACK_LITTERMAN:
+            tail = (
+                *tail,
+                ("prior", BOOK if self.prior_book else "index"),
+                ("tau", text(self.tau)),
             )
         return (
             ("covariance", str(self.covariance)),
@@ -274,6 +304,22 @@ class Hashes:
     parameters: str
     #: The scenario set's input hash, when scenarios were named.
     scenarios: str | None = None
+    #: Black-Litterman's views file's SHA-256, and a prior `.bmk`'s.
+    views: str | None = None
+    prior: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ViewsReport:
+    """Black-Litterman's posterior, and the prior and views it was computed from.
+
+    The posterior's covariance is the risk model every figure and the solve
+    read; the estimate it was computed from is reported as the covariance.
+    """
+
+    posterior: Posterior
+    prior: Prior
+    views: ViewsFile
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,6 +342,8 @@ class Optimization:
     risk: RiskShares | None = None
     #: Monthly CVaR and VaR, when scenarios were named.
     tail: TailReport | None = None
+    #: Black-Litterman's posterior, prior and views, when it was named.
+    black_litterman: ViewsReport | None = None
 
 
 def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
@@ -466,7 +514,52 @@ def _checked_scenarios(request: Estimation) -> None:
         raise _refuse(
             "Monte Carlo scenarios are drawn from expected returns and the covariance, and "
             "no expected returns were named",
-            "Name them: --expected historical, equilibrium or supplied.",
+            "Name them: --expected historical, equilibrium, supplied or black_litterman.",
+        )
+
+
+def _checked_black_litterman(request: Estimation) -> None:
+    """Black-Litterman states its views, its prior and delta; nothing else reads them."""
+    prior_stated = request.prior is not None or request.prior_book
+    if request.expected is not ReturnsMethod.BLACK_LITTERMAN:
+        given = [
+            flag
+            for flag, stated in (
+                ("--views", request.views is not None),
+                ("--prior", prior_stated),
+                ("--tau", request.tau is not None),
+            )
+            if stated
+        ]
+        if given:
+            raise _refuse(
+                f"{', '.join(given)} {'is' if len(given) == 1 else 'are'} read only by "
+                "Black-Litterman",
+                "Drop them, or choose --expected black_litterman.",
+            )
+        return
+    if request.views is None:
+        raise _refuse(
+            "Black-Litterman's views are read from a file, and none was named",
+            "Name it with --views FILE.toml.",
+        )
+    if not prior_stated:
+        raise _refuse(
+            "Black-Litterman's prior, the weights pi = delta Sigma w is read from, has no "
+            "default",
+            f"Name it: --prior {BOOK} for the book's own weights, or --prior FILE.bmk for "
+            "an index's.",
+        )
+    if request.prior is not None and request.prior_book:
+        raise _refuse(
+            "Black-Litterman has one prior, and two were named",
+            f"Name the book's weights ({BOOK}) or a .bmk, not both.",
+        )
+    if request.risk_aversion is None:
+        raise _refuse(
+            "Black-Litterman's equilibrium pi = delta Sigma w needs a risk aversion, and it "
+            "has no default",
+            "State delta with --risk-aversion.",
         )
 
 
@@ -477,6 +570,7 @@ def _reads_expected(request: Estimation) -> bool:
 
 def _checked_for_optimize(request: Request) -> None:
     _checked_scenarios(request)
+    _checked_black_litterman(request)
     objective = request.objective
     if request.risk_budgets is not None and objective is not Objective.RISK_PARITY:
         raise _refuse(
@@ -490,9 +584,15 @@ def _checked_for_optimize(request: Request) -> None:
         )
     # Outside mean-variance, expected returns are read only by Monte Carlo
     # scenarios, and a risk aversion only by their equilibrium returns.
-    surplus_expected = request.expected is not None and not _reads_expected(request)
+    # Black-Litterman's posterior is a covariance too, which every method
+    # reads, and its delta is the equilibrium's (issue #90).
+    posterior = request.expected is ReturnsMethod.BLACK_LITTERMAN
+    surplus_expected = (
+        request.expected is not None and not _reads_expected(request) and not posterior
+    )
     surplus_delta = request.risk_aversion is not None and not (
-        _reads_expected(request) and request.expected is ReturnsMethod.EQUILIBRIUM
+        posterior
+        or (_reads_expected(request) and request.expected is ReturnsMethod.EQUILIBRIUM)
     )
     if objective in RISK_METHODS:
         if surplus_expected or surplus_delta:
@@ -528,6 +628,13 @@ def _checked_for_optimize(request: Request) -> None:
                 "Name them with --scenarios historical, block_bootstrap or monte_carlo. "
                 "CVaR is never approximated from a covariance.",
             )
+        if posterior and not _reads_expected(request):
+            raise _refuse(
+                f"minimum CVaR over {request.scenarios} scenarios reads neither the "
+                "Black-Litterman posterior's returns nor its covariance",
+                "Drop --expected black_litterman, or draw Monte Carlo scenarios from the "
+                "posterior with --scenarios monte_carlo.",
+            )
         if surplus_expected or surplus_delta:
             raise _refuse(
                 "minimum CVaR reads no expected returns and no risk aversion",
@@ -538,7 +645,8 @@ def _checked_for_optimize(request: Request) -> None:
     if request.expected is None:
         raise _refuse(
             "mean-variance needs expected returns, and they have no default",
-            "Name them: --expected historical, equilibrium or supplied (with --expected-file).",
+            "Name them: --expected historical, equilibrium, supplied (with --expected-file) "
+            "or black_litterman.",
         )
     if request.risk_aversion is None:
         raise _refuse(
@@ -549,6 +657,7 @@ def _checked_for_optimize(request: Request) -> None:
 
 def _checked_for_frontier(request: FrontierRequest) -> None:
     _checked_scenarios(request)
+    _checked_black_litterman(request)
     if request.risk is Risk.CVAR and request.scenarios is None:
         raise _refuse(
             "a CVaR frontier is measured over scenarios, and none were named",
@@ -558,9 +667,13 @@ def _checked_for_frontier(request: FrontierRequest) -> None:
     if request.expected is None:
         raise _refuse(
             "a frontier is drawn in expected return, and expected returns have no default",
-            "Name them: --expected historical, equilibrium or supplied (with --expected-file).",
+            "Name them: --expected historical, equilibrium, supplied (with --expected-file) "
+            "or black_litterman.",
         )
-    equilibrium = request.expected is ReturnsMethod.EQUILIBRIUM
+    equilibrium = request.expected in (
+        ReturnsMethod.EQUILIBRIUM,
+        ReturnsMethod.BLACK_LITTERMAN,
+    )
     if equilibrium and request.risk_aversion is None:
         raise _refuse(
             "equilibrium expected returns need a risk aversion, and it has no default",
@@ -568,7 +681,8 @@ def _checked_for_frontier(request: FrontierRequest) -> None:
         )
     if not equilibrium and request.risk_aversion is not None:
         raise _refuse(
-            "a frontier reads a risk aversion only for equilibrium expected returns",
+            "a frontier reads a risk aversion only for equilibrium or Black-Litterman "
+            "expected returns",
             "Every point is the least variance for its expected return, whatever delta; "
             "drop --risk-aversion.",
         )
@@ -600,11 +714,16 @@ class _Inputs:
     book: Book
     added: tuple[str, ...]
     constraints_hash: str | None
+    #: The covariance as estimated, which is reported.
     covariance: CovarianceEstimate
     expected: ExpectedReturns | None
     specs: tuple[Spec, ...]
+    #: The risk model the solve and every figure read: the estimate, or
+    #: Black-Litterman's posterior covariance.
+    model: CovarianceEstimate
     #: The scenarios and confidence, when scenarios were named.
     tail: TailSetting | None = None
+    black_litterman: ViewsReport | None = None
 
     @property
     def cash(self) -> frozenset[str]:
@@ -612,7 +731,7 @@ class _Inputs:
 
     def expected_vector(self) -> list[Decimal] | None:
         found = self.expected
-        return None if found is None else [found.of(a) for a in self.covariance.assets]
+        return None if found is None else [found.of(a) for a in self.model.assets]
 
 
 def _inputs(
@@ -625,10 +744,20 @@ def _inputs(
     constraint_file: ConstraintFile | None = None
     constraints_hash = None
     original = book.labels
+    views = None if request.views is None else read_views(request.views)
     if request.constraints is not None:
         constraint_file = read_constraints(request.constraints)
         constraints_hash = hashlib.sha256(request.constraints.read_bytes()).hexdigest()
         book = extend(book, assets_named(constraint_file, on))
+    prior = None
+    if views is not None:
+        # A prior index's assets extend the book, as a benchmark's do; the book's
+        # own weights are read over the book as extended, at 0 where it holds none.
+        if request.prior is not None:
+            prior = read_prior(request.prior, on)
+            book = extend(book, tuple(prior.weights))
+        else:
+            prior = book_prior(book)
     added = tuple(label for label in book.labels if label not in original)
 
     history = history_for(book, history_index, through=on, months=request.months)
@@ -639,7 +768,27 @@ def _inputs(
         ewma_lambda=request.ewma_lambda,
         allow_fewer_observations=request.allow_fewer_observations,
     )
-    expected = _expected(request, book, history, covariance)
+    model = covariance
+    report = None
+    expected: ExpectedReturns | None
+    if views is not None:
+        assert prior is not None
+        assert request.risk_aversion is not None
+        posterior = black_litterman(
+            history,
+            covariance,
+            weights=over_book(prior.weights, book, "the prior"),
+            risk_aversion=request.risk_aversion,
+            views=views.views,
+            tau=request.tau,
+            on=on,
+            prior_source=prior.described,
+            views_source=views.source,
+        )
+        expected, model = posterior.expected, posterior.covariance
+        report = ViewsReport(posterior=posterior, prior=prior, views=views)
+    else:
+        expected = _expected(request, book, history, covariance)
     setting = None
     if request.scenarios is not None:
         drawn = scenarios(
@@ -651,7 +800,7 @@ def _inputs(
             block_length=request.block_length,
             seed=request.seed,
             expected=expected,
-            covariance=covariance,
+            covariance=model,
         )
         setting = tail_risk.setting(drawn, request.confidence)
     specs = (
@@ -667,7 +816,17 @@ def _inputs(
             )
         )
     )
-    return _Inputs(book, added, constraints_hash, covariance, expected, specs, setting)
+    return _Inputs(
+        book=book,
+        added=added,
+        constraints_hash=constraints_hash,
+        covariance=covariance,
+        expected=expected,
+        specs=specs,
+        model=model,
+        tail=setting,
+        black_litterman=report,
+    )
 
 
 def _cvar_checked(found: _Inputs, target: Mapping[str, Decimal], figures: TailFigures) -> None:
@@ -702,6 +861,8 @@ def _hashes(found: _Inputs, request: Estimation, optimized: Optimized) -> Hashes
         expected=None if found.expected is None else found.expected.provenance.input_hash,
         constraints=found.constraints_hash,
         scenarios=None if found.tail is None else found.tail.scenarios.provenance.input_hash,
+        views=None if found.black_litterman is None else found.black_litterman.views.sha256,
+        prior=None if found.black_litterman is None else found.black_litterman.prior.sha256,
         parameters=_sha256(
             "\n".join(f"{k}={v}" for k, v in request.parameters())
             + "\n"
@@ -729,9 +890,10 @@ def run(
     _checked_for_optimize(request)
     found = _inputs(book, history_index, request, repos)
     book, covariance, expected = found.book, found.covariance, found.expected
+    model = found.model
     optimized = optimize(
-        covariance.assets,
-        covariance.matrix,
+        model.assets,
+        model.matrix,
         found.specs,
         objective=request.objective,
         current=book.weights,
@@ -757,7 +919,7 @@ def run(
         assert tail.target is not None
         _cvar_checked(found, target, tail.target)
     risk = (
-        _risk_shares(request.objective, current, target, covariance)
+        _risk_shares(request.objective, current, target, model)
         if request.objective in RISK_METHODS
         else None
     )
@@ -768,13 +930,14 @@ def run(
         expected=expected,
         optimized=optimized,
         lines=lines,
-        current=_figures(current, covariance, expected, what="current"),
-        target=_figures(target, covariance, expected, what="target"),
+        current=_figures(current, model, expected, what="current"),
+        target=_figures(target, model, expected, what="target"),
         hashes=_hashes(found, request, optimized),
         added=found.added,
         warnings=_warnings(optimized, covariance, found.added, found.tail),
         risk=risk,
         tail=tail,
+        black_litterman=found.black_litterman,
     )
 
 
@@ -860,6 +1023,8 @@ class FrontierResult:
     warnings: tuple[str, ...]
     #: The scenarios, the confidence and the book's CVaR, when scenarios were named.
     tail: TailReport | None = None
+    #: Black-Litterman's posterior, prior and views, when it was named.
+    black_litterman: ViewsReport | None = None
 
 
 def draw_frontier(
@@ -880,11 +1045,12 @@ def draw_frontier(
     found = _inputs(book, history_index, request, repos)
     book, covariance, expected = found.book, found.covariance, found.expected
     assert expected is not None  # _checked_for_frontier requires a method
+    model = found.model
     drawn = frontier(
-        covariance.assets,
-        covariance.matrix,
+        model.assets,
+        model.matrix,
         found.specs,
-        expected=[expected.of(a) for a in covariance.assets],
+        expected=[expected.of(a) for a in model.assets],
         points=request.points,
         current=book.weights,
         cash=found.cash,
@@ -906,7 +1072,7 @@ def draw_frontier(
                 optimized=point.optimized,
                 figures=_figures(
                     weights,
-                    covariance,
+                    model,
                     expected,
                     what=f"frontier point {n}",
                     command="po frontier",
@@ -927,9 +1093,7 @@ def draw_frontier(
         expected=expected,
         frontier=drawn,
         points=tuple(points),
-        current=_figures(
-            book.weights, covariance, expected, what="current", command="po frontier"
-        ),
+        current=_figures(book.weights, model, expected, what="current", command="po frontier"),
         hashes=_hashes(found, request, drawn.points[0].optimized),
         added=found.added,
         warnings=tuple(warnings),
@@ -938,6 +1102,7 @@ def draw_frontier(
         else TailReport(
             setting=found.tail, current=tail_risk.figures(book.weights, found.tail)
         ),
+        black_litterman=found.black_litterman,
     )
 
 

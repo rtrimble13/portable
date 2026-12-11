@@ -44,16 +44,19 @@ from portable_po.commands._shared import (
     FewerOption,
     HistoryOption,
     MonthsOption,
+    PriorOption,
     RaggedOption,
     RisklessOption,
     ScenarioCountOption,
     ScenariosOption,
     SeedOption,
+    TauOption,
+    ViewsOption,
 )
 
 __all__ = ["DEFAULT_COVARIANCE", "SCHEMA", "optimize_command"]
 
-SCHEMA = "po-optimize-1.3.json"
+SCHEMA = "po-optimize-1.4.json"
 
 
 def optimize_command(
@@ -79,7 +82,8 @@ def optimize_command(
             "--expected",
             help=(
                 "Mean-variance's expected returns, and Monte Carlo scenarios': historical, "
-                "equilibrium or supplied."
+                "equilibrium, supplied or black_litterman (with --views and --prior), whose "
+                "posterior covariance is also the risk model of any objective."
             ),
         ),
     ] = None,
@@ -88,7 +92,7 @@ def optimize_command(
         str | None,
         typer.Option(
             "--risk-aversion",
-            help="Mean-variance's delta, and equilibrium's. No default.",
+            help="Mean-variance's delta, and equilibrium's and Black-Litterman's. No default.",
         ),
     ] = None,
     riskless_return: RisklessOption = None,
@@ -99,6 +103,9 @@ def optimize_command(
     block_length: BlockLengthOption = None,
     seed: SeedOption = None,
     confidence: ConfidenceOption = None,
+    views: ViewsOption = None,
+    prior: PriorOption = None,
+    tau: TauOption = None,
     risk_budgets: Annotated[
         Path | None,
         typer.Option(
@@ -174,6 +181,13 @@ def optimize_command(
     constraint and whether it binds, the turnover, and the solver's status,
     iterations, residuals and version.
 
+    Black-Litterman (--expected black_litterman) blends the equilibrium
+    pi = delta Sigma w, read from --prior (the book's weights, or a .bmk's),
+    with the views of a --views file, He and Litterman's way, a view's
+    variance Idzorek's where it states a confidence. Its posterior returns
+    and covariance are what every objective then reads. tau defaults to one
+    over the months the covariance read, stated on the output.
+
     Theoretical: an allocation no assets earned a return on. It is never
     linked to a track record (PORT-GIPS-J04).
 
@@ -215,6 +229,9 @@ def optimize_command(
                 block_length=block_length,
                 seed=seed,
                 confidence=confidence,
+                views=views,
+                prior=prior,
+                tau=tau,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -326,6 +343,7 @@ def _data(
             **_solve_json(opt),
             "conditioning": shared.conditioning_json(opt.conditioning),
         },
+        "black_litterman": shared.black_litterman_json(found.black_litterman),
         "hashes": shared.hashes_json(found.hashes),
         "write_back": None
         if path is None or written is None
@@ -460,6 +478,8 @@ def _notes(
     opt = found.optimized
     notes = [optimization.THEORETICAL, _objective_note(found)]
     notes.append(shared.covariance_note(found.covariance, found.request))
+    if found.black_litterman is not None:
+        notes.extend(shared.black_litterman_notes(found.black_litterman))
     if found.expected is not None:
         notes.append(shared.expected_note(found.expected))
         assert found.current.expected_return is not None
@@ -514,6 +534,15 @@ def _render(
     shares = (
         {} if written is None else {a.asset: a.written for a in written.apportionment.lines}
     )
+    bl = found.black_litterman
+    views = (
+        {}
+        if bl is None
+        else {
+            a: (bl.posterior.equilibrium.of(a), bl.posterior.expected.of(a))
+            for a in bl.posterior.expected.assets
+        }
+    )
     table = Table(
         title=(
             f"Target beside the book: {book.name}, {book.as_of.isoformat()} "
@@ -530,6 +559,14 @@ def _render(
                 if found.risk is None
                 else (Column("risk_share", "Risk share", ColumnKind.RATE),)
             ),
+            *(
+                ()
+                if bl is None
+                else (
+                    Column("equilibrium", "Equilibrium", ColumnKind.RATE),
+                    Column("posterior", "Posterior", ColumnKind.RATE),
+                )
+            ),
         ),
         rows=tuple(
             {
@@ -539,6 +576,14 @@ def _render(
                 "change": line.change,
                 **({} if written is None else {"written": shares[line.asset]}),
                 **({} if found.risk is None else {"risk_share": found.risk.shares[line.asset]}),
+                **(
+                    {}
+                    if bl is None
+                    else {
+                        "equilibrium": views[line.asset][0],
+                        "posterior": views[line.asset][1],
+                    }
+                ),
             }
             for line in found.lines
         ),
