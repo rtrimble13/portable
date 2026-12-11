@@ -331,13 +331,11 @@ def test_the_posterior_matches_skfolio(
     ours: list[View], theirs: list[str], confidences: list[float] | None
 ) -> None:
     """On skfolio's own covariance and equilibrium, in its monthly units."""
-    import pandas as pd
     from skfolio.moments import EquilibriumMu
     from skfolio.prior import BlackLitterman, EmpiricalPrior
 
     assets = ("W", "X", "Y", "Z")
     weights = {"W": D("0.4"), "X": D("0.3"), "Y": D("0.2"), "Z": D("0.1")}
-    frame = pd.DataFrame(_returns(), columns=list(assets))
     model = BlackLitterman(
         views=theirs,
         prior_estimator=EmpiricalPrior(
@@ -348,7 +346,9 @@ def test_the_posterior_matches_skfolio(
         ),
         tau=float(TAU),
         view_confidences=confidences,
-    ).fit(frame)
+        # The assets are named by a group of one each, so no DataFrame is needed.
+        groups=[list(assets)],
+    ).fit(_returns())
     prior = model.prior_estimator_.return_distribution_.covariance
     matrix = [[D(repr(float(prior[min(i, j), max(i, j)]))) for j in range(4)] for i in range(4)]
     found = _posterior(
