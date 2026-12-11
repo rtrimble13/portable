@@ -98,6 +98,8 @@ class ReturnsMethod(enum.StrEnum):
     HISTORICAL = "historical"
     EQUILIBRIUM = "equilibrium"
     SUPPLIED = "supplied"
+    #: The equilibrium updated by views: :func:`portable_core.optimize.black_litterman`.
+    BLACK_LITTERMAN = "black_litterman"
 
 
 class ScenarioMethod(enum.StrEnum):
@@ -557,6 +559,11 @@ def expected_returns(
         return _historical(history, ragged, riskless_return)
     if method is ReturnsMethod.EQUILIBRIUM:
         return _equilibrium(history, covariance, weights, risk_aversion)
+    if method is ReturnsMethod.BLACK_LITTERMAN:
+        raise _refuse(
+            "Black-Litterman returns are estimated from views, not here",
+            remedy="Estimate them with optimize.black_litterman.black_litterman.",
+        )
     return _supplied(history, supplied, supplied_source)
 
 
