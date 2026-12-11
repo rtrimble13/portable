@@ -17,6 +17,8 @@ to find the conflict, and the result can say which rows were active.
   benchmark's weights.
 * :class:`NoTradeBand`: an asset within the band of its target is held where
   it is; one outside must end inside the band.
+* :class:`CvarLimit`: a cap on the one-month CVaR over the request's scenario
+  set, at its confidence (#90, part 2).
 
 None is a soft penalty. A budget and a long-only box apply unless a set
 states its own, and the resolved set says which were defaults.
@@ -25,7 +27,7 @@ states its own, and the resolved set says which were defaults.
 from __future__ import annotations
 
 import enum
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Final
@@ -36,6 +38,7 @@ from cvxpy.atoms.norm import norm
 
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
+from portable_core.optimize.blocks import cvar, cvar_of
 from portable_core.optimize.convert import Array, to_vector
 
 __all__ = [
@@ -43,6 +46,7 @@ __all__ = [
     "Box",
     "Budget",
     "Context",
+    "CvarLimit",
     "Group",
     "NoTradeBand",
     "Row",
@@ -73,26 +77,39 @@ class Sense(enum.StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Row:
-    """One scalar condition: ``expression sense bound``."""
+    """One scalar condition: ``expression sense bound``.
+
+    A row whose expression needs variables of its own (CVaR's) carries the
+    constraints that define them in *auxiliary*, which hold whenever the row
+    does and are never relaxed. Where the expression's value at a solution is
+    not the quantity itself (CVaR's, held under a limit, is only an upper
+    bound), *measure* gives the quantity exactly from the weights.
+    """
 
     label: str
     expression: Any  # a CVXPY scalar expression of the weights
     sense: Sense
     bound: Decimal
+    auxiliary: tuple[Any, ...] = ()
+    measure: Callable[[Array], Any] | None = None
 
     def constraint(self, slack: Any = None) -> list[Any]:
         """The CVXPY constraint, relaxed by a nonnegative *slack* when given."""
         bound = float(self.bound)  # no-float: allow -- the solver's bound
         give = 0 if slack is None else slack
         if self.sense is Sense.LE:
-            return [self.expression <= bound + give]
-        if self.sense is Sense.GE:
-            return [self.expression >= bound - give]
-        return (
-            [self.expression == bound]
-            if slack is None
-            else [self.expression <= bound + give, self.expression >= bound - give]
-        )
+            main = [self.expression <= bound + give]
+        elif self.sense is Sense.GE:
+            main = [self.expression >= bound - give]
+        elif slack is None:
+            main = [self.expression == bound]
+        else:
+            main = [self.expression <= bound + give, self.expression >= bound - give]
+        return [*main, *self.auxiliary]
+
+    def value(self, weights_found: Array) -> Any:
+        """The row's quantity at *weights_found*: its measure, else its expression's value."""
+        return self.expression.value if self.measure is None else self.measure(weights_found)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -104,6 +121,8 @@ class Context:
     covariance: Array | None = field(default=None, repr=False)
     #: The book's current weights, in asset order.
     current: tuple[Decimal, ...] | None = None
+    #: Monthly return scenarios, one row each, one column per asset in order.
+    scenarios: Array | None = field(default=None, repr=False)
 
     def index(self, label: str, *, what: str) -> int:
         try:
@@ -350,6 +369,55 @@ class TrackingError(Spec):
         )
         active_risk = norm(_root(context.covariance) @ (w - b), 2)
         return [Row(f"{self.name}: annualized <= {self.cap}", active_risk, Sense.LE, self.cap)]
+
+
+# ── CVaR ─────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class CvarLimit(Spec):
+    """The one-month CVaR at *confidence*, over the request's scenarios, at most *cap*.
+
+    A loss is a negative return, so a cap of 0.08 is an average loss of 8%
+    in the worst ``1 - confidence`` of the months. It is the exact
+    Rockafellar-Uryasev program, never a normal approximation: without
+    scenarios it is refused.
+    """
+
+    cap: Decimal
+    confidence: Decimal
+    name: str = "cvar"
+    default: bool = False
+    kind: str = field(default="cvar", init=False)
+
+    def parameters(self) -> tuple[tuple[str, str], ...]:
+        return (
+            ("cap", str(self.cap)),
+            ("confidence", str(self.confidence)),
+            ("horizon", "monthly"),
+        )
+
+    def rows(self, w: Any, context: Context) -> list[Row]:
+        if context.scenarios is None:
+            raise _refuse(
+                f"the constraint {self.name!r} caps CVaR, which is measured over scenarios, "
+                "and none were given",
+                remedy="Name a scenario set: historical, block_bootstrap or monte_carlo. "
+                "CVaR is never approximated from a covariance.",
+            )
+        block = cvar(w, context.scenarios, self.confidence)
+        returns = context.scenarios
+        found = block.tail
+        return [
+            Row(
+                f"{self.name}: monthly CVaR at {self.confidence} <= {self.cap}",
+                block.expression,
+                Sense.LE,
+                self.cap,
+                auxiliary=block.constraints,
+                measure=lambda weights_found: cvar_of(weights_found, returns, found),
+            )
+        ]
 
 
 # ── no-trade band ────────────────────────────────────────────────────────────

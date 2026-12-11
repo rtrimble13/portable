@@ -1,15 +1,18 @@
 """An optimization under constraints, and what it reports. ADR 0061 §4, §6; issues #17, #90.
 
-:func:`optimize` solves minimum variance, mean-variance, risk parity, HRP or
-maximum diversification under a resolved constraint set and returns the
-weights beside everything needed to read them: each constraint with its
-parameters and the rows active at the solution, the turnover, and each
-no-trade band's achieved weights beside its targets.
+:func:`optimize` solves minimum variance, mean-variance, minimum CVaR, risk
+parity, HRP or maximum diversification under a resolved constraint set and
+returns the weights beside everything needed to read them: each constraint
+with its parameters and the rows active at the solution, the turnover, and
+each no-trade band's achieved weights beside its targets.
 
-Risk parity and HRP are exact only for a fully invested, long-only book, so
-they take the default constraints alone; maximum diversification takes any
-set. All three hold cash at its current weight and spread the rest over the
-assets with variance, and refuse an asset other than cash that has none.
+Minimum CVaR minimizes the one-month CVaR over a stated scenario set by the
+exact Rockafellar-Uryasev program (#90, part 2), and a frontier may be drawn
+in CVaR rather than variance. Risk parity and HRP are exact only for a fully
+invested, long-only book, so they take the default constraints alone;
+maximum diversification takes any set. Those three hold cash at its current
+weight and spread the rest over the assets with variance, and refuse an
+asset other than cash that has none.
 
 **An infeasible set is diagnosed, never defaulted.** It is solved again with a
 nonnegative slack on every row, minimizing their sum, to show how far each
@@ -34,7 +37,15 @@ from cvxpy.atoms.affine.sum import sum as total_of
 from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_INFEASIBLE, E_OPT_INPUT, E_OPT_UNCONVERGED
-from portable_core.optimize.blocks import normalized, variance, weights
+from portable_core.optimize.blocks import (
+    Cvar,
+    cvar,
+    cvar_of,
+    normalized,
+    tail,
+    variance,
+    weights,
+)
 from portable_core.optimize.constraints import (
     ACTIVE_TOLERANCE,
     Context,
@@ -45,6 +56,7 @@ from portable_core.optimize.constraints import (
     resolve,
 )
 from portable_core.optimize.convert import Array, _float, to_covariance, to_vector, weights_from
+from portable_core.optimize.estimate import Scenarios
 from portable_core.optimize.methods import Linkage, hrp, maximum_diversification, risk_parity
 from portable_core.optimize.program import (
     FEASIBILITY_TOLERANCE,
@@ -65,8 +77,10 @@ __all__ = [
     "FrontierPoint",
     "Objective",
     "Optimized",
+    "Risk",
     "RowRecord",
     "TurnoverReport",
+    "cvar_at",
     "frontier",
     "optimize",
 ]
@@ -92,6 +106,16 @@ class Objective(enum.StrEnum):
     HRP = "hrp"
     #: The most diversification ratio under the constraints (Dinkelbach).
     MAXIMUM_DIVERSIFICATION = "maximum_diversification"
+    #: The least one-month CVaR over a scenario set (Rockafellar-Uryasev).
+    MINIMUM_CVAR = "minimum_cvar"
+
+
+class Risk(enum.StrEnum):
+    """What a frontier's points minimize for their expected return."""
+
+    VARIANCE = "variance"
+    #: The one-month CVaR over the request's scenario set.
+    CVAR = "cvar"
 
 
 #: The objectives read from risk alone: cash held at its weight, no expected return.
@@ -334,6 +358,7 @@ def _setup(
     covariance: Sequence[Sequence[Decimal]],
     constraints: Sequence[Spec],
     current: Mapping[str, Decimal] | None,
+    scenarios: Scenarios | None = None,
 ) -> _Setup:
     labels = tuple(assets)
     sigma = to_covariance(covariance)
@@ -343,12 +368,19 @@ def _setup(
             code=E_OPT_INPUT,
             remedy="One row and column of the covariance per asset, in the same order.",
         )
+    if scenarios is not None and scenarios.assets != labels:
+        raise ValidationError(
+            "the scenarios are of other assets, or in another order",
+            code=E_OPT_INPUT,
+            remedy="Draw the scenarios from the same history as the covariance.",
+        )
     context = Context(
         assets=labels,
         covariance=sigma,
         current=None
         if current is None
         else Context(labels).aligned(current, what="the current weights"),
+        scenarios=None if scenarios is None else scenarios.values,
     )
     specs = resolve(constraints)
     w = weights(len(labels))
@@ -375,12 +407,24 @@ def _expected_vector(setup: _Setup, expected: Sequence[Decimal]) -> Array:
     return mu
 
 
+def _named(rows: Sequence[tuple[Spec, Row]]) -> dict[str, Any]:
+    """Every constraint of *rows*, named for a refusal.
+
+    A row's own condition is named by its label, and each constraint that
+    defines its expression (CVaR's) by the label and its place. Keyed by the
+    label alone, a definition would replace the condition it defines, and a
+    CVaR limit would silently not be applied.
+    """
+    return {
+        label if i == 0 else f"{label} (definition {i})": c
+        for label, row in ((row.label, row) for _, row in rows)
+        for i, c in enumerate(row.constraint())
+    }
+
+
 def _solve(setup: _Setup, goal: Any, extra: Mapping[str, Any] | None = None) -> Solved:
     """Solve *goal* under the setup's rows, and *extra* rows that are not the owner's."""
-    program = Program(
-        goal,
-        {row.label: c for _, row in setup.rows for c in row.constraint()} | dict(extra or {}),
-    )
+    program = Program(goal, _named(setup.rows) | dict(extra or {}))
     try:
         return solve(program)
     except ValidationError as refused:
@@ -407,7 +451,7 @@ def _finish(
         objective=objective,
         objective_parameters=parameters,
         solved=solved,
-        constraints=_records(setup.specs, setup.rows),
+        constraints=_records(setup.specs, setup.rows, setup.w.value),
         turnover=None
         if setup.context.current is None
         else _turnover(setup.context, found, cash),
@@ -431,6 +475,8 @@ def optimize(
     cash: frozenset[str] = frozenset(),
     risk_budgets: Mapping[str, Decimal] | None = None,
     linkage: Linkage | None = None,
+    scenarios: Scenarios | None = None,
+    confidence: Decimal | None = None,
 ) -> Optimized:
     """The weights that best meet *objective* under *constraints*, with their record.
 
@@ -439,7 +485,9 @@ def optimize(
     from, and at which a risk method holds cash. *cash* names the assets left
     out of the securities bought and sold. *risk_budgets* is risk parity's
     budget per asset with variance (equal without it), and *linkage* HRP's
-    (single without it).
+    (single without it). *scenarios* are monthly returns in the order of
+    *assets*, and *confidence* CVaR's level, for minimum CVaR and for any
+    CVaR limit among *constraints*.
 
     Raises:
         ValidationError: ``PT-E-OPT-INFEASIBLE`` naming the conflict, or any
@@ -449,7 +497,17 @@ def optimize(
         raise _input("risk budgets are risk parity's", "Leave them out for this objective.")
     if linkage is not None and objective is not Objective.HRP:
         raise _input("a linkage is HRP's", "Leave it out for this objective.")
-    setup = _setup(assets, covariance, constraints, current)
+    setup = _setup(assets, covariance, constraints, current, scenarios)
+    if objective is Objective.MINIMUM_CVAR:
+        block = _cvar_block(setup, confidence)
+        solved = _solve(setup, cp.Minimize(block.expression), _cvar_rows(block))
+        return _finish(
+            setup,
+            solved,
+            objective=objective,
+            parameters=(("confidence", str(block.tail.confidence)), ("horizon", "monthly")),
+            cash=cash,
+        )
     if objective in RISK_METHODS:
         return _risk_method(
             setup, objective, cash=cash, risk_budgets=risk_budgets, linkage=linkage
@@ -477,6 +535,41 @@ def optimize(
         parameters = (("risk_aversion", str(risk_aversion)),)
     solved = _solve(setup, goal)
     return _finish(setup, solved, objective=objective, parameters=parameters, cash=cash)
+
+
+# ── CVaR ─────────────────────────────────────────────────────────────────────
+
+
+def _cvar_block(setup: _Setup, confidence: Decimal | None) -> Cvar:
+    """The CVaR of the setup's weights over its scenarios: refused without either."""
+    found = setup.context.scenarios
+    if found is None:
+        raise ValidationError(
+            "minimum CVaR is measured over scenarios, and none were given",
+            code=E_OPT_INPUT,
+            remedy="Name a scenario set: historical, block_bootstrap or monte_carlo. "
+            "CVaR is never approximated from a covariance.",
+        )
+    if confidence is None:
+        raise ValidationError(
+            "CVaR is measured at a confidence level, and none was given",
+            code=E_OPT_INPUT,
+            remedy="State the confidence, a fraction such as 0.95.",
+        )
+    return cvar(setup.w, found, confidence)
+
+
+def _cvar_rows(block: Cvar) -> dict[str, Any]:
+    """The constraints that make CVaR's expression a CVaR, named for a refusal."""
+    return {f"cvar definition {i}": c for i, c in enumerate(block.constraints)}
+
+
+def cvar_at(
+    found: Optimized, scenarios: Scenarios, confidence: Decimal
+) -> float:  # no-float: allow -- a check
+    """The CVaR of *found*'s weights over *scenarios*, exactly: what a solve is checked by."""
+    w = np.array([_float(x, what="a weight") for x in found.weights])
+    return cvar_of(w, scenarios.values, tail(confidence, scenarios.values.shape[0]))
 
 
 # ── the risk methods ─────────────────────────────────────────────────────────
@@ -655,11 +748,7 @@ def _risk_method(
 
 def _checked(setup: _Setup) -> None:
     """Every row of the defaults holds at weights no solver placed."""
-    check_feasibility(
-        Program(
-            cp.Minimize(0), {row.label: c for _, row in setup.rows for c in row.constraint()}
-        )
-    )
+    check_feasibility(Program(cp.Minimize(0), _named(setup.rows)))
 
 
 # ── the frontier ─────────────────────────────────────────────────────────────
@@ -715,8 +804,14 @@ def frontier(
     points: int,
     current: Mapping[str, Decimal] | None = None,
     cash: frozenset[str] = frozenset(),
+    risk: Risk = Risk.VARIANCE,
+    scenarios: Scenarios | None = None,
+    confidence: Decimal | None = None,
 ) -> Frontier:
-    """*points* allocations, evenly spaced in expected return, each of least variance.
+    """*points* allocations, evenly spaced in expected return, each of least *risk*.
+
+    *risk* is variance, or the one-month CVaR over *scenarios* at
+    *confidence*: the mean-CVaR frontier.
 
     The constrained minimum-variance portfolio sets the lowest expected
     return and the constrained maximum-return one the highest. Each point
@@ -738,9 +833,17 @@ def frontier(
             code=E_OPT_INPUT,
             remedy=f"Between {fewest} and {most} points.",
         )
-    setup = _setup(assets, covariance, constraints, current)
+    setup = _setup(assets, covariance, constraints, current, scenarios)
     mu_decimal = tuple(expected)
     mu = _expected_vector(setup, mu_decimal)
+    least: Any = setup.risk
+    defining: dict[str, Any] = {}
+    objective = Objective.MINIMUM_VARIANCE
+    named: tuple[tuple[str, str], ...] = ()
+    if risk is Risk.CVAR:
+        block = _cvar_block(setup, confidence)
+        least, defining, objective = block.expression, _cvar_rows(block), Objective.MINIMUM_CVAR
+        named = (("confidence", str(block.tail.confidence)), ("horizon", "monthly"))
 
     # The highest expected return the constraints allow. Unbounded (no cap on
     # a weight, shorts allowed) is refused by the solve, not capped here.
@@ -748,9 +851,9 @@ def frontier(
     highest = _expected_of(weights_from(setup.w.value), mu_decimal)
     lowest_found = _finish(
         setup,
-        _solve(setup, cp.Minimize(setup.risk)),
-        objective=Objective.MINIMUM_VARIANCE,
-        parameters=(),
+        _solve(setup, cp.Minimize(least), defining),
+        objective=objective,
+        parameters=named,
         cash=cash,
     )
     lowest = _expected_of(lowest_found.weights, mu_decimal)
@@ -772,8 +875,8 @@ def frontier(
         target = _float(floor, what="a frontier point's expected return")
         solved = _solve(
             setup,
-            cp.Minimize(setup.risk),
-            {f"frontier: expected return >= {floor}": mu @ setup.w >= target},
+            cp.Minimize(least),
+            {f"frontier: expected return >= {floor}": mu @ setup.w >= target} | defining,
         )
         found.append(
             FrontierPoint(
@@ -781,8 +884,8 @@ def frontier(
                 _finish(
                     setup,
                     solved,
-                    objective=Objective.MINIMUM_VARIANCE,
-                    parameters=(("expected_return_at_least", str(floor)),),
+                    objective=objective,
+                    parameters=(*named, ("expected_return_at_least", str(floor))),
                     cash=cash,
                 ),
             )
@@ -814,15 +917,16 @@ def conditioning(sigma: Array, *, cash: Sequence[int] = ()) -> Conditioning:
 
 
 def _records(
-    specs: Sequence[Spec], rows: Sequence[tuple[Spec, Row]]
+    specs: Sequence[Spec], rows: Sequence[tuple[Spec, Row]], found: Any
 ) -> tuple[ConstraintRecord, ...]:
     out = []
+    point = np.asarray(found, dtype=float)  # no-float: allow -- the solution, read
     for spec in specs:
         recorded = []
         for owner, row in rows:
             if owner is not spec:
                 continue
-            value = _decimal(row.expression.value)
+            value = _decimal(row.value(point))
             if row.sense is Sense.EQ:
                 active = True
             elif row.sense is Sense.LE:
