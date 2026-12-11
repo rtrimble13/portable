@@ -18,6 +18,52 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-11
+
+### Added
+
+- **Black-Litterman in `po optimize` and `po frontier`** (issue #90, part 3a,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)):
+  `--expected black_litterman`, He and Litterman's posterior, computed in
+  `Decimal`.
+  - **`--views`** names a TOML file of `[[view]]` tables, `absolute` on one
+    asset or `relative` across several. Each states its return (annualized,
+    in excess of the riskless rate), its source and its date, and
+    optionally a `confidence`. Every key must be known, and a view dated
+    after `--as-of`, on an asset the book does not hold, or on cash is
+    refused.
+  - **A view's variance** is He and Litterman's, tau p Sigma p', or
+    Idzorek's (Walters' closed form) where it states a confidence in
+    (0, 1]. A view at a confidence of 1 is met exactly. The output says
+    which variance each view took.
+  - **`--prior`** names the weights the equilibrium pi = delta Sigma w is
+    read from, and has no default. `book` reads the book's own weights. A
+    `.bmk` gives a custom index's declared weights or another index's built
+    composition; its assets extend the book, and its SHA-256 is recorded.
+  - **`--tau`** defaults to one over the months the covariance read, and
+    the output says when the default was used.
+  - **The posterior feeds every method.** Its returns feed mean-variance,
+    the frontier and Monte Carlo scenarios. Its covariance is the risk model
+    of the solve and of every figure, for minimum variance, risk parity,
+    HRP and maximum diversification too. Minimum CVaR over historical or
+    bootstrapped scenarios reads neither, and is refused.
+  - **Checked three ways.** The posterior matches the precision-weighted
+    closed form computed in exact fractions to 1e-26, and skfolio's
+    `BlackLitterman` to 1e-12. Each Idzorek variance matches Idzorek's own
+    numerical search to 1e-6.
+  - **Output schemas** `po-optimize-1.4` and `po-frontier-1.2` add
+    `black_litterman`, which holds:
+    - the prior with its weights;
+    - delta, and tau with whether it was the default;
+    - the equilibrium;
+    - each view with its omega and its portfolio's equilibrium and
+      posterior returns;
+    - the posterior returns and covariance.
+
+    They also add `hashes.views` and `hashes.prior`, and each `po optimize`
+    row's `equilibrium` and `posterior`. The new fields are null without
+    Black-Litterman.
+
 ## [0.26.0] - 2026-12-11
 
 ### Added
