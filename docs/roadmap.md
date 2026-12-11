@@ -326,7 +326,12 @@ checklist, not a dependency.
      the hashes of its inputs. #18 is complete.
 2. **Methods**: Black-Litterman, CVaR and expected shortfall, risk parity,
    HRP, maximum diversification, log utility, robust and resampled
-   mean-variance (#90).
+   mean-variance (#90). *Part 1 done*: `po optimize --objective`
+   `risk_parity` (Spinu, polished by Newton until each risk share equals its
+   budget, `--risk-budgets` from a CSV), `hrp` (`--linkage`, single by
+   default and stated) and `maximum_diversification` (Dinkelbach, under the
+   constraints file), each matching skfolio within a stated tolerance, cash
+   held at its weight, and each asset's share of risk reported in `Decimal`.
 3. **`.port` and tax**:
    - trades from weights, the `Decimal` replay check and the proposal file
      (#15). *Done*: `po propose --target MODEL.bmk` moves each account to a

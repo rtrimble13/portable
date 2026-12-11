@@ -16,7 +16,8 @@ import typer
 
 from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate, scientific
-from portable_core.optimize.problem import FRONTIER_POINTS
+from portable_core.optimize.problem import FRONTIER_POINTS, Optimized
+from portable_core.optimize.program import Solved
 from portable_core.services import optimization
 from portable_core.services.optimization_inputs import DEFAULT_MONTHS
 from portable_po import state
@@ -134,7 +135,7 @@ def _point_json(point: optimization.Point) -> dict[str, Any]:
         "active": list(opt.active),
         "turnover": shared.turnover_json(opt),
         "bands": shared.bands_json(opt),
-        "diagnostics": shared.solve_json(opt.solved),
+        "diagnostics": shared.solve_json(_solved(opt)),
     }
 
 
@@ -205,7 +206,7 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
         f"Constraints: {shared.names(applied)}. Active at one point or more: "
         f"{shared.names(active)}."
     )
-    solves = [p.optimized.solved for p in found.points]
+    solves = [_solved(p.optimized) for p in found.points]
     s = solves[0]
     statuses = shared.names(sorted({x.status for x in solves}))
     counts = sorted(x.iterations for x in solves if x.iterations is not None)
@@ -261,3 +262,9 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
         schema_ref=SCHEMA,
         human_data=False,
     )
+
+
+def _solved(opt: Optimized) -> Solved:
+    """A frontier point's solve: every point is a least-variance program, never HRP."""
+    assert opt.solved is not None
+    return opt.solved

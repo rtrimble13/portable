@@ -113,6 +113,7 @@ def test_solver_diagnostics_are_surfaced(model: IndexRepositories) -> None:
     assert shape.condition is None
     assert any("more than one allocation may reach this optimum" in w for w in found.warnings)
     solved = found.optimized.solved
+    assert solved is not None
     assert solved.solver == "CLARABEL" and solved.solver_version
     assert solved.status == "optimal" and solved.iterations
     assert solved.primal_residual is not None and solved.dual_residual is not None
@@ -124,7 +125,8 @@ def test_a_well_posed_solve_carries_its_diagnostics_too(model: IndexRepositories
     assert not found.optimized.conditioning.degenerate
     assert found.optimized.conditioning.condition is not None
     assert found.warnings == ()
-    assert found.optimized.solved.max_violation <= D("1E-7")
+    solved = found.optimized.solved
+    assert solved is not None and solved.max_violation <= D("1E-7")
 
 
 def test_every_input_is_hashed_and_the_hashes_are_stable(model: IndexRepositories) -> None:

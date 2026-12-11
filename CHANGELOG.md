@@ -18,6 +18,36 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-10
+
+### Added
+
+- **`po optimize --objective risk_parity`, `hrp` and
+  `maximum_diversification`** (issue #90, part 1,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). Each reads risk
+  alone, holds cash at its current weight and spreads the rest over the
+  assets with variance, and reports each asset's share of the target's
+  variance, computed in `Decimal`.
+  - **Risk parity**: Spinu's convex form, polished by Newton's method until
+    each asset's share of risk equals its budget. Budgets are equal unless
+    `--risk-budgets` names a CSV of `symbol,budget`, one per asset with
+    variance, each positive, summing to exactly 1, never rescaled.
+  - **HRP**: López de Prado's hierarchical risk parity, with `--linkage`
+    `single` (the default, stated), `complete`, `average` or `ward`. It
+    solves nothing, so its solver diagnostics are null.
+  - **Maximum diversification**: the diversification ratio maximized by
+    Dinkelbach's method under the constraints file; both sides' ratios are
+    reported.
+  - Risk parity and HRP refuse a constraints file: they are exact only fully
+    invested and long-only, and a constraint they ignored would be reported
+    as held. An asset other than cash with no variance is refused.
+  - Each matches skfolio: HRP to 1e-10 for every linkage, risk parity and
+    maximum diversification to 1e-5.
+  - Output schema `po-optimize-1.2` adds the three objectives,
+    `objective.findings`, `objective.risk_budgets_source`, `risk` and each
+    row's `risk_share`. For HRP the solver fields are null. Nothing changes
+    for minimum variance or mean-variance but the new fields, null or empty.
+
 ## [0.24.0] - 2026-12-09
 
 ### Added

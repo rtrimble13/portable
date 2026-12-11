@@ -1,0 +1,18 @@
+Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)
+
+Asset  Current  Target   Change  Risk share
+-----  -------  ------  -------  ----------
+ALFA    35.00%   7.52%  -27.48%      13.58%
+BRAV    25.00%  73.22%   48.22%      53.57%
+CHAR    20.00%  13.99%   -6.01%      21.02%
+ECHO    20.00%   5.27%  -14.73%      11.83%
+
+  Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
+  Objective: hierarchical risk parity, single linkage (the default) on correlation distance, the leaves in the tree's order (BRAV, CHAR, ALFA, ECHO), each split weighted by inverse cluster variance. Long-only and fully invested; no constraints file is taken.
+  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+  Volatility, ex ante and annualized: 2.73% for the book, 1.61% at the target.
+  Constraints: budget (default), box (default). Active at the target: budget.
+  Turnover, one-way and cash included: 48.22%. Securities bought 48.22%, sold 48.22%; rotation 48.22%.
+  Risk share: each asset's part of the target's variance, w_i (Sigma w)_i / w' Sigma w, computed from the weights in Decimal; the shares sum to 1.
+  Solver: none. HRP is an algorithm, not a program: each step is fixed by the covariance and the assets' order, and its weights are checked against the budget and long-only rows.
+  Covariance of the 4 assets with variance: rank 4, condition number 36.
