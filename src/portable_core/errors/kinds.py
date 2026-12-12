@@ -198,6 +198,14 @@ E_RISK_NO_UP_MONTHS: Final = "PT-E-RISK-NO-UP-MONTHS"
 E_RISK_NO_DOWN_MONTHS: Final = "PT-E-RISK-NO-DOWN-MONTHS"
 #: An information ratio over a tracking error of zero (ADR 0054 §3).
 E_RISK_INFORMATION_RATIO_UNDEFINED: Final = "PT-E-RISK-INFORMATION-RATIO-UNDEFINED"
+#: A beta over a benchmark whose excess returns do not vary (ADR 0065 §2).
+E_RISK_BETA_UNDEFINED: Final = "PT-E-RISK-BETA-UNDEFINED"
+#: A Treynor ratio over a beta of zero or below, where it ranks nothing (ADR 0065 §3).
+E_RISK_TREYNOR_UNDEFINED: Final = "PT-E-RISK-TREYNOR-UNDEFINED"
+#: A Sortino ratio with no month below the risk-free rate (ADR 0065 §5).
+E_RISK_SORTINO_UNDEFINED: Final = "PT-E-RISK-SORTINO-UNDEFINED"
+#: A Calmar ratio over a drawdown of zero (ADR 0065 §6).
+E_RISK_CALMAR_UNDEFINED: Final = "PT-E-RISK-CALMAR-UNDEFINED"
 #: ADR 0053 §4. A dividend in a taxable account whose qualified status is not
 #: recorded: its tax is unknown, and is never assumed.
 E_AFTER_TAX_DIVIDEND_UNDECLARED: Final = "PT-E-AFTER-TAX-DIVIDEND-UNDECLARED"
@@ -365,6 +373,10 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_RISK_NO_UP_MONTHS,
     E_RISK_NO_DOWN_MONTHS,
     E_RISK_INFORMATION_RATIO_UNDEFINED,
+    E_RISK_BETA_UNDEFINED,
+    E_RISK_TREYNOR_UNDEFINED,
+    E_RISK_SORTINO_UNDEFINED,
+    E_RISK_CALMAR_UNDEFINED,
     E_OPT_INPUT,
     E_OPT_INFEASIBLE,
     E_OPT_UNBOUNDED,
