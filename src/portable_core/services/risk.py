@@ -28,7 +28,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from portable_core.domain.dates import month_end
 from portable_core.domain.enums import BenchmarkReturnType, FlowLevel
@@ -40,13 +40,17 @@ from portable_core.errors.kinds import (
     E_GIPS_RISK_PERIODICITY,
     E_RETURN_TOTAL_LOSS,
     E_RISK_BENCHMARK_DEFAULT,
+    E_RISK_BETA_UNDEFINED,
+    E_RISK_CALMAR_UNDEFINED,
     E_RISK_FREE_ASSIGNMENT,
     E_RISK_INFORMATION_RATIO_UNDEFINED,
     E_RISK_NO_DOWN_MONTHS,
     E_RISK_NO_RISK_FREE,
     E_RISK_NO_UP_MONTHS,
     E_RISK_SHARPE_UNDEFINED,
+    E_RISK_SORTINO_UNDEFINED,
     E_RISK_TOO_FEW_MONTHS,
+    E_RISK_TREYNOR_UNDEFINED,
 )
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import benchmarks, returns
@@ -73,16 +77,24 @@ __all__ = [
     "Side",
     "active_returns",
     "annualized_deviation",
+    "annualized_return",
     "annualized_sharpe",
     "assign_risk_free",
+    "beta",
+    "calmar",
     "capture",
+    "downside_deviation",
     "information_ratio",
+    "jensens_alpha",
+    "m_squared",
     "max_drawdown",
     "risk_free_history",
     "risk_free_return",
     "risk_report",
+    "sortino",
     "too_few_months",
     "tracking_error",
+    "treynor",
 ]
 
 #: The run a three-year figure is computed from (PORT-GIPS-F01).
@@ -316,6 +328,164 @@ def capture(portfolio: Series, benchmark: Series, *, up: bool) -> tuple[Decimal,
         mine = _annualized_mean([value for value, _ in pairs])
         theirs = _annualized_mean([value for _, value in pairs])
         return mine / theirs, len(pairs)
+
+
+# ── risk-adjusted figures (ADR 0065) ─────────────────────────────────────────
+
+
+def _mean(values: Sequence[Decimal]) -> Decimal:
+    with decimal.localcontext(RETURN_CONTEXT):
+        return sum(values, _ZERO) / Decimal(len(values))
+
+
+def beta(portfolio_excess: Sequence[Decimal], benchmark_excess: Sequence[Decimal]) -> Decimal:
+    """The least-squares slope of the portfolio's monthly excess returns on the benchmark's.
+
+    ADR 0065 §2: the CAPM regression, each side less the same month's
+    risk-free return, over the row's 36 months, so both sides share one
+    periodicity and one method (``PORT-GIPS-F03``). The benchmark's beta on
+    itself is exactly 1.
+
+    Raises:
+        ValidationError: the benchmark's excess returns do not vary.
+    """
+    with decimal.localcontext(RETURN_CONTEXT):
+        mine, theirs = _mean(portfolio_excess), _mean(benchmark_excess)
+        spread = sum(((b - theirs) ** 2 for b in benchmark_excess), _ZERO)
+        if not spread:
+            raise ValidationError(
+                "the benchmark's excess return is the same every month, so no beta is defined",
+                code=E_RISK_BETA_UNDEFINED,
+                remedy="A slope over a regressor that does not vary is 0/0.",
+            )
+        moved = sum(
+            (
+                (p - mine) * (b - theirs)
+                for p, b in zip(portfolio_excess, benchmark_excess, strict=True)
+            ),
+            _ZERO,
+        )
+        return moved / spread
+
+
+def jensens_alpha(
+    portfolio_excess: Sequence[Decimal], benchmark_excess: Sequence[Decimal], slope: Decimal
+) -> Decimal:
+    """The regression's intercept, annualized x 12: arithmetic, as the Sharpe ratio's mean is.
+
+    ADR 0065 §2. ``12 x (mean portfolio excess - beta x mean benchmark excess)``.
+    """
+    with decimal.localcontext(RETURN_CONTEXT):
+        return _TWELVE * (_mean(portfolio_excess) - slope * _mean(benchmark_excess))
+
+
+def treynor(excess: Sequence[Decimal], slope: Decimal) -> Decimal:
+    """The mean monthly excess return x 12, over beta. ADR 0065 §3.
+
+    Raises:
+        ValidationError: beta is zero or below. A negative beta turns the
+            ratio's ranking upside down, so it is refused, not shown.
+    """
+    if slope <= 0:
+        raise ValidationError(
+            f"beta is {slope}, and a Treynor ratio over a beta of zero or below ranks nothing",
+            code=E_RISK_TREYNOR_UNDEFINED,
+            remedy=(
+                "Treynor's ratio is reward per unit of market risk; with no market risk, "
+                "or the opposite of it, there is no such unit."
+            ),
+            beta=str(slope),
+        )
+    with decimal.localcontext(RETURN_CONTEXT):
+        return _TWELVE * _mean(excess) / slope
+
+
+def m_squared(
+    portfolio_excess: Sequence[Decimal],
+    benchmark_excess: Sequence[Decimal],
+    rates: Sequence[Decimal],
+) -> tuple[Decimal, Decimal]:
+    """Modigliani's M², and the benchmark's own figure by the same formula. ADR 0065 §4.
+
+    The portfolio's return levered or delevered to the benchmark's risk:
+    the mean risk-free return x 12, plus the portfolio's Sharpe ratio times
+    the benchmark's risk. The risk is the deviation the Sharpe ratio divides
+    by, the sample deviation of the excess returns x sqrt(12), so the
+    benchmark's own M² is its mean monthly return x 12 and the difference of
+    the two is ``(Sharpe - benchmark Sharpe) x benchmark risk``. Arithmetic
+    and annualized, like the Sharpe ratio's mean; not a compounded return.
+
+    Raises:
+        ValidationError: the portfolio's Sharpe ratio is undefined.
+    """
+    ratio = annualized_sharpe(portfolio_excess)
+    risk = annualized_deviation(benchmark_excess)
+    with decimal.localcontext(RETURN_CONTEXT):
+        riskless = _TWELVE * _mean(rates)
+        return riskless + ratio * risk, riskless + _TWELVE * _mean(benchmark_excess)
+
+
+def downside_deviation(excess: Sequence[Decimal]) -> Decimal:
+    """Each month's shortfall below the risk-free return, as a deviation. ADR 0065 §5.
+
+    ``sqrt(sum of min(e, 0)^2 / n) x sqrt(12)``, over every month of the
+    row, n of them, as Sortino and Price define the target semideviation:
+    a month at or above the rate counts as no shortfall, not as a missing
+    month.
+    """
+    with decimal.localcontext(RETURN_CONTEXT):
+        shortfall = sum((min(value, _ZERO) ** 2 for value in excess), _ZERO)
+        deviation = (shortfall / Decimal(len(excess))).sqrt() * _TWELVE.sqrt()
+    return deviation if deviation else _ZERO
+
+
+def sortino(excess: Sequence[Decimal]) -> tuple[Decimal, Decimal]:
+    """The downside deviation, and the mean excess return x 12 over it. ADR 0065 §5.
+
+    The numerator is the Sharpe ratio's, so the two differ only in what
+    counts as risk.
+
+    Raises:
+        ValidationError: no month fell below the risk-free return.
+    """
+    deviation = downside_deviation(excess)
+    if not deviation:
+        raise ValidationError(
+            f"no month of the {len(excess)} fell below the risk-free return, so the "
+            "downside deviation is zero and no Sortino ratio is defined",
+            code=E_RISK_SORTINO_UNDEFINED,
+            remedy="A ratio over a deviation of zero would be infinite.",
+            months=len(excess),
+        )
+    with decimal.localcontext(RETURN_CONTEXT):
+        return deviation, _TWELVE * _mean(excess) / deviation
+
+
+def annualized_return(series: Series) -> Decimal:
+    """The series' returns linked, annualized by anniversary (``PORT-GIPS-B07``)."""
+    with decimal.localcontext(RETURN_CONTEXT):
+        return annualize(
+            _linked(series.values), after=series.after, through=series.points[-1][0]
+        )
+
+
+def calmar(rate: Decimal, drawdown: Drawdown) -> Decimal:
+    """The annualized return over the maximum drawdown's size. ADR 0065 §6.
+
+    Over the same months as the drawdown, at its periodicity.
+
+    Raises:
+        ValidationError: there was no fall from a peak.
+    """
+    if not drawdown.depth:
+        raise ValidationError(
+            f"the cumulative return never fell from a peak over the {drawdown.points} "
+            f"{drawdown.periodicity} periods, so no Calmar ratio is defined",
+            code=E_RISK_CALMAR_UNDEFINED,
+            remedy="A ratio over a drawdown of zero would be infinite.",
+        )
+    with decimal.localcontext(RETURN_CONTEXT):
+        return rate / -drawdown.depth
 
 
 def _linked(values: Sequence[Decimal]) -> Decimal:
@@ -553,6 +723,22 @@ class Side:
     drawdown_refusal: PortableError | None
     sharpe: Decimal | None = None
     sharpe_refusal: PortableError | None = None
+    #: The shortfall below the risk-free return, as a deviation (ADR 0065 §5).
+    downside_deviation: Decimal | None = None
+    downside_deviation_refusal: PortableError | None = None
+    sortino: Decimal | None = None
+    sortino_refusal: PortableError | None = None
+    #: The row's return annualized: the Calmar ratio's numerator (ADR 0065 §6).
+    annualized_return: Decimal | None = None
+    calmar: Decimal | None = None
+    calmar_refusal: PortableError | None = None
+
+    @classmethod
+    def refused(cls, why: PortableError | None) -> Side:
+        return cls(
+            None, why, None, why, None, why,
+            downside_deviation_refusal=why, sortino_refusal=why, calmar_refusal=why,
+        )  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -576,10 +762,25 @@ class Relative:
     up_months: int | None
     down_months: int | None
     flat_months: int | None
+    #: The CAPM figures, over excess returns (ADR 0065 §2 to §4).
+    beta: Decimal | None = None
+    beta_refusal: PortableError | None = None
+    jensens_alpha: Decimal | None = None
+    jensens_alpha_refusal: PortableError | None = None
+    treynor: Decimal | None = None
+    treynor_refusal: PortableError | None = None
+    m_squared: Decimal | None = None
+    m_squared_refusal: PortableError | None = None
+    #: The benchmark's own M², its mean monthly return x 12, beside the portfolio's.
+    benchmark_m_squared: Decimal | None = None
 
     @classmethod
     def refused(cls, why: PortableError | None) -> Relative:
-        return cls(None, why, None, None, why, None, why, None, why, None, None, None)
+        return cls(
+            None, why, None, None, why, None, why, None, why, None, None, None,
+            beta_refusal=why, jensens_alpha_refusal=why, treynor_refusal=why,
+            m_squared_refusal=why,
+        )  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -793,7 +994,7 @@ class _Context:
         run.reverse()
         if len(run) < MONTHS:
             why = self._too_few(end, window, run)
-            refused = Side(None, why, None, why, None, why)
+            refused = Side.refused(why)
             return RiskRow(
                 label, end, annual, first, len(run), False, refused, refused,
                 self._f02(end, why), Relative.refused(why),
@@ -806,8 +1007,12 @@ class _Context:
         portfolio_drawdown, portfolio_dd_refusal, bench_dd, bench_dd_refusal = self._drawdowns(
             portfolio, benchmark, missing, first, end
         )
-        sharpe, sharpe_refusal, bench_sharpe, bench_sharpe_refusal = self._sharpes(
-            run, portfolio, benchmark, missing
+        rates, rates_refusal = self._rates(run)
+        mine = self._adjusted(portfolio, rates, rates_refusal, portfolio_drawdown)
+        theirs = (
+            self._adjusted(benchmark, rates, rates_refusal, bench_dd)
+            if benchmark is not None
+            else _Adjusted.refused(missing)
         )
         return RiskRow(
             label=label,
@@ -821,19 +1026,19 @@ class _Context:
                 None,
                 portfolio_drawdown,
                 portfolio_dd_refusal,
-                sharpe,
-                sharpe_refusal,
+                **mine.figures(portfolio_dd_refusal),
             ),
             benchmark=Side(
                 annualized_deviation(benchmark.values) if benchmark is not None else None,
                 missing,
                 bench_dd,
                 bench_dd_refusal,
-                bench_sharpe,
-                bench_sharpe_refusal,
+                **theirs.figures(bench_dd_refusal),
             ),
             disclosure=None,
-            relative=self._relative(run, portfolio, benchmark, missing),
+            relative=self._relative(
+                run, portfolio, benchmark, missing, rates=rates, rates_refusal=rates_refusal
+            ),
         )
 
     def since_inception(self) -> SinceInception | None:
@@ -864,6 +1069,9 @@ class _Context:
         portfolio: Series,
         benchmark: Series | None,
         missing: PortableError | None,
+        *,
+        rates: Sequence[Decimal] | None,
+        rates_refusal: PortableError | None,
     ) -> Relative:
         """ADR 0054: refused outright unless every month has a real benchmark beside it."""
         if benchmark is None:
@@ -921,6 +1129,7 @@ class _Context:
             active, ratio, ratio_refusal = None, None, refusal
         up = self._capture(portfolio, benchmark, up=True)
         down = self._capture(portfolio, benchmark, up=False)
+        capm = _capm(portfolio, benchmark, rates, rates_refusal)
         return Relative(
             tracking_error=error,
             tracking_error_refusal=None,
@@ -934,6 +1143,7 @@ class _Context:
             up_months=sum(1 for value in values if value > 0),
             down_months=sum(1 for value in values if value < 0),
             flat_months=sum(1 for value in values if not value),
+            **capm,
         )
 
     @staticmethod
@@ -947,14 +1157,8 @@ class _Context:
 
     # ── the Sharpe ratio ────────────────────────────────────────────────────
 
-    def _sharpes(
-        self,
-        run: Sequence[Month],
-        portfolio: Series,
-        benchmark: Series | None,
-        missing: PortableError | None,
-    ) -> tuple[Decimal | None, PortableError | None, Decimal | None, PortableError | None]:
-        """Each side's ratio over the same months and the same rate (PORT-GIPS-F03)."""
+    def _rates(self, run: Sequence[Month]) -> tuple[list[Decimal] | None, PortableError | None]:
+        """Each month's risk-free return, read once for every figure over it (F03, F05)."""
         rates: list[Decimal] = []
         for month in run:
             assert month.result is not None
@@ -967,22 +1171,43 @@ class _Context:
             )
             if rate.value is None:
                 assert rate.refusal is not None
-                return None, rate.refusal, None, rate.refusal
+                return None, rate.refusal
             rates.append(rate.value)
+        return rates, None
 
-        def ratio(series: Series) -> tuple[Decimal | None, PortableError | None]:
-            with decimal.localcontext(RETURN_CONTEXT):
-                excess = [
-                    value - rate for value, rate in zip(series.values, rates, strict=True)
-                ]
+    @staticmethod
+    def _adjusted(
+        series: Series,
+        rates: Sequence[Decimal] | None,
+        rates_refusal: PortableError | None,
+        drawdown: Drawdown | None,
+    ) -> _Adjusted:
+        """One side's Sharpe, Sortino and Calmar, by the function the other side's use.
+
+        ``PORT-GIPS-F03``: the portfolio and the benchmark go through this
+        same code over the same months and the same rates.
+        """
+        found = _Adjusted()
+        found.annualized_return = annualized_return(series)
+        if drawdown is not None:
             try:
-                return annualized_sharpe(excess), None
+                found.calmar = calmar(found.annualized_return, drawdown)
             except PortableError as refusal:
-                return None, refusal
-
-        mine = ratio(portfolio)
-        theirs = ratio(benchmark) if benchmark is not None else (None, missing)
-        return (*mine, *theirs)
+                found.calmar_refusal = refusal
+        if rates is None:
+            found.sharpe_refusal = found.sortino_refusal = rates_refusal
+            return found
+        excess = _excess(series, rates)
+        try:
+            found.sharpe = annualized_sharpe(excess)
+        except PortableError as refusal:
+            found.sharpe_refusal = refusal
+        found.downside_deviation = downside_deviation(excess)
+        try:
+            found.sortino = sortino(excess)[1]
+        except PortableError as refusal:
+            found.sortino_refusal = refusal
+        return found
 
     # ── the series ──────────────────────────────────────────────────────────
 
@@ -1107,6 +1332,89 @@ class _Context:
             f"{end.isoformat()} is not presented because 36 monthly returns are not "
             f"available: {why.message}."
         )
+
+
+@dataclass(slots=True)
+class _Adjusted:
+    """One side's risk-adjusted figures, gathered before they are frozen into a Side."""
+
+    sharpe: Decimal | None = None
+    sharpe_refusal: PortableError | None = None
+    downside_deviation: Decimal | None = None
+    sortino: Decimal | None = None
+    sortino_refusal: PortableError | None = None
+    annualized_return: Decimal | None = None
+    calmar: Decimal | None = None
+    calmar_refusal: PortableError | None = None
+
+    @classmethod
+    def refused(cls, why: PortableError | None) -> _Adjusted:
+        return cls(sharpe_refusal=why, sortino_refusal=why, calmar_refusal=why)
+
+    def figures(self, drawdown_refusal: PortableError | None) -> dict[str, Any]:
+        """Side's fields from ``sharpe`` on, each a value or its reason."""
+        calmar_refusal = self.calmar_refusal
+        if self.calmar is None and calmar_refusal is None:
+            calmar_refusal = drawdown_refusal
+        return {
+            "sharpe": self.sharpe,
+            "sharpe_refusal": self.sharpe_refusal,
+            "downside_deviation": self.downside_deviation,
+            "downside_deviation_refusal": (
+                None if self.downside_deviation is not None else self.sortino_refusal
+            ),
+            "sortino": self.sortino,
+            "sortino_refusal": self.sortino_refusal,
+            "annualized_return": self.annualized_return,
+            "calmar": self.calmar,
+            "calmar_refusal": calmar_refusal,
+        }
+
+
+def _excess(series: Series, rates: Sequence[Decimal]) -> list[Decimal]:
+    with decimal.localcontext(RETURN_CONTEXT):
+        return [value - rate for value, rate in zip(series.values, rates, strict=True)]
+
+
+def _capm(
+    portfolio: Series,
+    benchmark: Series,
+    rates: Sequence[Decimal] | None,
+    rates_refusal: PortableError | None,
+) -> dict[str, Any]:
+    """Beta, Jensen's alpha, Treynor and M², each a value or its reason. ADR 0065 §2 to §4.
+
+    Raises:
+        GipsRefusalError: the two series are read at different dates
+            (``PORT-GIPS-F03``); a beta across periodicities is prohibited.
+    """
+    require_parity(portfolio, benchmark)
+    if rates is None:
+        return {
+            "beta_refusal": rates_refusal,
+            "jensens_alpha_refusal": rates_refusal,
+            "treynor_refusal": rates_refusal,
+            "m_squared_refusal": rates_refusal,
+        }
+    mine, theirs = _excess(portfolio, rates), _excess(benchmark, rates)
+    found: dict[str, Any] = {}
+    try:
+        slope = beta(mine, theirs)
+    except PortableError as refusal:
+        found["beta_refusal"] = found["jensens_alpha_refusal"] = refusal
+        found["treynor_refusal"] = refusal
+    else:
+        found["beta"] = slope
+        found["jensens_alpha"] = jensens_alpha(mine, theirs, slope)
+        try:
+            found["treynor"] = treynor(mine, slope)
+        except PortableError as refusal:
+            found["treynor_refusal"] = refusal
+    try:
+        found["m_squared"], found["benchmark_m_squared"] = m_squared(mine, theirs, rates)
+    except PortableError as refusal:
+        found["m_squared_refusal"] = refusal
+    return found
 
 
 def too_few_months(message: str, **context: object) -> ValidationError:

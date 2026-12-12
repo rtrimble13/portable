@@ -58,8 +58,8 @@ def repos(sample: str) -> Iterator[Repositories]:
 
 def _risk(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", "2025-12-31", "risk", *args).json()
-    assert payload["$schema"] == "risk-1.1.json"
-    errors = sorted(_validator("risk-1.1.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "risk-1.2.json"
+    errors = sorted(_validator("risk-1.2.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     data: dict[str, Any] = payload["data"]
     return data
@@ -351,7 +351,10 @@ def test_port_gips_g02_a_month_at_cash_refuses_every_relative_figure(
         refusal = relative["tracking_error_refusal"]
         assert refusal["code"] == "PT-E-RISK-BENCHMARK-DEFAULT"
         assert refusal["context"]["benchmark_from"] == "2025-01-03"
-        for figure in ("information_ratio", "up_capture", "down_capture"):
+        for figure in (
+            "information_ratio", "up_capture", "down_capture",
+            "beta", "jensens_alpha", "treynor", "m_squared",
+        ):  # fmt: skip
             assert relative[figure] is None
             assert relative[f"{figure}_refusal"]["code"] == "PT-E-RISK-BENCHMARK-DEFAULT"
     assert rows[1]["relative"]["tracking_error_refusal"]["context"]["months"] == 25
@@ -417,3 +420,102 @@ def test_relative_figures_by_hand_against_the_two_files(
     active_annual = annualized_mean(mine) - annualized_mean(theirs)
     assert abs(float(relative["active_annualized"]) - active_annual) < 1e-12
     assert abs(float(relative["information_ratio"]) - active_annual / float(error)) < 1e-10
+
+
+# ── ADR 0065: Sortino, Calmar, beta, Jensen's alpha, Treynor and M² ──────────
+
+
+def test_sortino_and_calmar_by_hand_from_the_reported_months(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """2025's row: each month's return as reported, less the rate's month read from its file."""
+    data = _risk(run_pert, sample)
+    months = {m["to"]: m for m in data["months"]}
+    row = next(r for r in data["rows"] if r["label"] == "2025")
+    window = _months(date(2025, 12, 31), 36)
+    with localcontext(RETURN_CONTEXT):
+        mine = [Decimal(months[last.isoformat()]["return"]) for _, last in window]
+        rates = [_rf(last) / _rf(first - timedelta(days=1)) - 1 for first, last in window]
+        excess = [p - r for p, r in zip(mine, rates, strict=True)]
+        shortfall = sum((e * e for e in excess if e < 0), Decimal(0)) / 36
+        downside = (shortfall * 12).sqrt()
+        sortino = 12 * statistics.mean(excess) / downside
+        growth = Decimal(1)
+        for value in mine:
+            growth *= 1 + value
+        rate = growth ** (Decimal(1) / 3) - 1
+    side = row["portfolio"]
+    assert abs(Decimal(side["downside_deviation"]) - downside) < Decimal("1e-30")
+    assert abs(Decimal(side["sortino"]) - sortino) < Decimal("1e-28")
+    assert abs(Decimal(side["annualized_return"]) - rate) < Decimal("1e-30")
+    depth = -Decimal(side["drawdown"]["depth"])
+    assert depth > 0
+    assert abs(Decimal(side["calmar"]) - rate / depth) < Decimal("1e-28")
+    assert data["risk_adjusted"]["calmar"].endswith("at drawdown_periodicity")
+
+
+def test_a_benchmark_that_never_fell_has_no_calmar_ratio(
+    run_pert: CliRunner, sample: str
+) -> None:
+    """The sample's 2025 benchmark is Cash (0%) and then an index that rose month on month."""
+    row = next(r for r in _risk(run_pert, sample)["rows"] if r["label"] == "2025")
+    assert row["benchmark"]["drawdown"]["depth"] == "0"
+    assert row["benchmark"]["calmar"] is None
+    assert row["benchmark"]["calmar_refusal"]["code"] == "PT-E-RISK-CALMAR-UNDEFINED"
+    assert row["benchmark"]["sortino"] is not None
+
+
+def test_sortino_and_calmar_at_account_level_and_no_capm(
+    run_pert: CliRunner, sample: str
+) -> None:
+    rows = [
+        r
+        for r in _risk(run_pert, sample, "--account", "Rollover IRA")["rows"]
+        if r["months_counted"] == 36
+    ]
+    assert rows
+    for row in rows:
+        assert row["portfolio"]["sortino"] is not None
+        assert row["portfolio"]["calmar"] is not None or row["portfolio"]["calmar_refusal"]
+        for figure in ("beta", "jensens_alpha", "treynor", "m_squared"):
+            assert row["relative"][figure] is None
+            refusal = row["relative"][f"{figure}_refusal"]
+            assert refusal["code"] == "PT-E-BENCHMARK-PORTFOLIO-ONLY"
+
+
+def test_the_risk_free_index_as_benchmark_has_no_beta(
+    run_pert: CliRunner, bills_from_inception: str
+) -> None:
+    """Benchmark and rate are one index: its excess return is zero every month.
+
+    The regression has nothing to regress on, so beta, alpha and Treynor are
+    refused; M² levers to a benchmark risk of zero, which is the rate itself.
+    """
+    data = _risk(run_pert, bills_from_inception)
+    row = next(r for r in data["rows"] if r["label"] == "2024")
+    relative = row["relative"]
+    for figure in ("beta", "jensens_alpha", "treynor"):
+        assert relative[figure] is None
+        assert relative[f"{figure}_refusal"]["code"] == "PT-E-RISK-BETA-UNDEFINED"
+    window = _months(date(2024, 12, 31), 36)
+    with localcontext(RETURN_CONTEXT):
+        rates = [_rf(last) / _rf(first - timedelta(days=1)) - 1 for first, last in window]
+        riskless = 12 * sum(rates, Decimal(0)) / 36
+    assert abs(Decimal(relative["m_squared"]) - riskless) < Decimal("1e-30")
+    assert abs(Decimal(relative["benchmark_m_squared"]) - riskless) < Decimal("1e-30")
+    assert relative["tracking_error"] is not None
+
+
+def test_no_rate_no_capm_figures(run_pert: CliRunner, bills_from_inception: str) -> None:
+    """With a real benchmark beside every month but no rate, only the rate's figures go."""
+    with closing(sqlite3.connect(bills_from_inception)) as con:
+        con.execute("DELETE FROM risk_free_assignment")
+        con.commit()
+    row = next(r for r in _risk(run_pert, bills_from_inception)["rows"] if r["label"] == "2024")
+    assert row["relative"]["tracking_error"] is not None
+    for figure in ("beta", "jensens_alpha", "treynor", "m_squared"):
+        assert row["relative"][f"{figure}_refusal"]["code"] == "PT-E-RISK-NO-RISK-FREE"
+    for figure in ("sortino", "downside_deviation"):
+        assert row["portfolio"][figure] is None
+        assert row["portfolio"][f"{figure}_refusal"]["code"] == "PT-E-RISK-NO-RISK-FREE"
+    assert row["portfolio"]["calmar"] is not None

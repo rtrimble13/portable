@@ -1,5 +1,5 @@
 {
-  "$schema": "summary-1.2.json",
+  "$schema": "summary-1.3.json",
   "as_of": "2025-12-31",
   "command": "summary",
   "data": {
@@ -244,17 +244,21 @@
       "Maximum drawdown: from month-end closes, the largest fall of the cumulative return from a peak to a later trough, over each row's 36 months and since inception. The benchmark's is read at the same closes.",
       "Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free rate, over the sample deviation of those excess returns, from the same 36 months, for the portfolio and for the benchmark against the same rate (PORT-GIPS-F03, F05).",
       "Risk-free rate from 2021-01-04: Example T-bills (BILL), total return: A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested. A total-return index built by `bmk`, every distribution reinvested. A fund's return is net of its expenses, so the rate is understated by them and every Sharpe ratio over it overstated. Levels from bmk:e2d6794668d850bb6991330bfb3d75c81e3a5d9501641dd4c6442ad06a0dc796. Assigned: T-bills: what holding nothing at risk would have earned.",
+      "Sortino ratio: the Sharpe ratio's numerator, 12 x the mean monthly excess return, over the downside deviation, sqrt(12) x the root mean square of each month's shortfall below the risk-free return over all 36 months, a month at or above it counting as none. Calmar ratio: the row's 36-month return annualized, over the size of its maximum drawdown at the drawdown's periodicity. Each is computed for the portfolio and for the benchmark the same way (ADR 0065, PORT-GIPS-F03).",
       "Relative to the benchmark, over the same 36 months, and only when a benchmark, not Cash (0%), stands beside every one of them (ADR 0054). Active return: the portfolio's monthly return less the benchmark's, arithmetic. Tracking error: the sample deviation of the active returns, annualized by sqrt(12). Information ratio: the portfolio's annualized return less the benchmark's, over the tracking error. Up and down capture: over the months the benchmark rose, or fell, each side's geometric mean monthly return annualized, the portfolio's over the benchmark's (Morningstar's method); a flat month is in neither.",
+      "Beta and Jensen's alpha: the least-squares regression of the portfolio's monthly excess returns on the benchmark's, over the same 36 months and the same risk-free rate; alpha is the intercept x 12, arithmetic. Treynor ratio: 12 x the mean monthly excess return over beta, refused at a beta of zero or below. M2: 12 x the mean risk-free return plus the Sharpe ratio x the benchmark's risk, the deviation its own Sharpe ratio divides by; the benchmark's own M2, its mean monthly return x 12, is in --format json. Alpha and M2 are arithmetic annualized figures, not compounded returns. Each needs a benchmark beside every month, as the relative figures do (ADR 0065).",
       "The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
       "Every month's return, and why each month did or did not count, is in --format json.",
       "[1] 2021: 11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
       "[2] 2022: 23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
       "[3] 2023: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.",
-      "[4] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.",
-      "[5] 2024, no relative figures: January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.",
-      "[6] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.",
-      "[7] 2025, no relative figures: January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.",
-      "[8] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.",
+      "[4] 2024, no benchmark Calmar ratio: the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined.",
+      "[5] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.",
+      "[6] 2024, no relative figures: January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.",
+      "[7] 2025, no benchmark Calmar ratio: the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined.",
+      "[8] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.",
+      "[9] 2025, no relative figures: January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.",
+      "[10] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.",
       "Outside its band: cash.",
       "Level 5: valued on unobservable inputs, or at zero for want of a market price (ADR 0028). Shown even at 0%, which is information, where a missing row is not (PORT-GIPS-H05).",
       "Money-weighted: the one rate at which the money paid in, compounded to the end, comes to what was taken out and what is left. It counts when the deposits and withdrawals were made, so it is the owner's own result. The time-weighted return removes that timing and measures the investments. Neither replaces the other, and the money-weighted return is never shown alone (PORT-GIPS-C01).",
@@ -4847,6 +4851,16 @@
         "requires": "a benchmark beside every month, never Cash (0%)",
         "tracking_error": "sample deviation of the active returns, annualized by sqrt(12)"
       },
+      "risk_adjusted": {
+        "beta": "least-squares slope of portfolio excess returns on benchmark excess",
+        "calmar": "the row's return annualized by anniversary, over the size of the row's maximum drawdown at drawdown_periodicity",
+        "downside_deviation": "sqrt(12) x sqrt(sum of min(excess, 0)^2 / months), over every month",
+        "excess_over": "risk_free_rate, month by month",
+        "jensens_alpha": "the regression's intercept x 12, arithmetic",
+        "m_squared": "12 x the mean risk-free return + Sharpe x the benchmark's excess-return deviation x sqrt(12); arithmetic, annualized",
+        "sortino": "12 x the mean monthly excess return over the downside deviation; the minimum acceptable return is the risk-free rate",
+        "treynor": "12 x the mean monthly excess return over beta; refused at beta <= 0"
+      },
       "risk_free": [
         {
           "description": "A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested",
@@ -4863,8 +4877,31 @@
         {
           "as_of": "2021-12-31",
           "benchmark": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2021-12-31",
@@ -4887,6 +4924,17 @@
             },
             "sharpe": null,
             "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2021-12-31",
@@ -4904,8 +4952,31 @@
           "label": "2021",
           "months_counted": 11,
           "portfolio": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2021-12-31",
@@ -4936,10 +5007,33 @@
               "exit_code": 4,
               "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             }
           },
           "relative": {
             "active_annualized": null,
+            "benchmark_m_squared": null,
+            "beta": null,
+            "beta_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "down_capture": null,
             "down_capture_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
@@ -4964,8 +5058,41 @@
               "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             },
+            "jensens_alpha": null,
+            "jensens_alpha_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "m_squared": null,
+            "m_squared_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "tracking_error": null,
             "tracking_error_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2021-12-31",
+                "counted": 11
+              },
+              "exit_code": 4,
+              "message": "11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "treynor": null,
+            "treynor_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2021-12-31",
@@ -4992,8 +5119,31 @@
         {
           "as_of": "2022-12-31",
           "benchmark": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2022-12-31",
@@ -5016,6 +5166,17 @@
             },
             "sharpe": null,
             "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2022-12-31",
@@ -5033,8 +5194,31 @@
           "label": "2022",
           "months_counted": 23,
           "portfolio": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2022-12-31",
@@ -5065,10 +5249,33 @@
               "exit_code": 4,
               "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             }
           },
           "relative": {
             "active_annualized": null,
+            "benchmark_m_squared": null,
+            "beta": null,
+            "beta_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "down_capture": null,
             "down_capture_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
@@ -5093,8 +5300,41 @@
               "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             },
+            "jensens_alpha": null,
+            "jensens_alpha_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "m_squared": null,
+            "m_squared_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "tracking_error": null,
             "tracking_error_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2022-12-31",
+                "counted": 23
+              },
+              "exit_code": 4,
+              "message": "23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "treynor": null,
+            "treynor_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2022-12-31",
@@ -5121,8 +5361,31 @@
         {
           "as_of": "2023-12-31",
           "benchmark": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2023-12-31",
@@ -5145,6 +5408,17 @@
             },
             "sharpe": null,
             "sharpe_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2023-12-31",
@@ -5162,8 +5436,31 @@
           "label": "2023",
           "months_counted": 35,
           "portfolio": {
+            "annualized_return": null,
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "deviation": null,
             "deviation_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "downside_deviation": null,
+            "downside_deviation_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2023-12-31",
@@ -5194,10 +5491,33 @@
               "exit_code": 4,
               "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "sortino": null,
+            "sortino_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             }
           },
           "relative": {
             "active_annualized": null,
+            "benchmark_m_squared": null,
+            "beta": null,
+            "beta_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "down_capture": null,
             "down_capture_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
@@ -5222,8 +5542,41 @@
               "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
               "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
             },
+            "jensens_alpha": null,
+            "jensens_alpha_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "m_squared": null,
+            "m_squared_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
             "tracking_error": null,
             "tracking_error_refusal": {
+              "code": "PT-E-RISK-TOO-FEW-MONTHS",
+              "context": {
+                "as_of": "2023-12-31",
+                "counted": 35
+              },
+              "exit_code": 4,
+              "message": "35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it",
+              "remedy": "A three-year figure is computed from 36 consecutive whole, measured calendar months (PORT-GIPS-F01). A partial month, an unmeasured one, or an estimate without --estimate ends the run. Nothing is shortened or filled in."
+            },
+            "treynor": null,
+            "treynor_refusal": {
               "code": "PT-E-RISK-TOO-FEW-MONTHS",
               "context": {
                 "as_of": "2023-12-31",
@@ -5250,8 +5603,19 @@
         {
           "as_of": "2024-12-31",
           "benchmark": {
+            "annualized_return": "0",
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-CALMAR-UNDEFINED",
+              "context": {},
+              "exit_code": 4,
+              "message": "the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined",
+              "remedy": "A ratio over a drawdown of zero would be infinite."
+            },
             "deviation": "0",
             "deviation_refusal": null,
+            "downside_deviation": "0.01247680520005021157178912590532625",
+            "downside_deviation_refusal": null,
             "drawdown": {
               "depth": "0",
               "peak": null,
@@ -5262,7 +5626,9 @@
             },
             "drawdown_refusal": null,
             "sharpe": "-9.491945011804273280489025115943761",
-            "sharpe_refusal": null
+            "sharpe_refusal": null,
+            "sortino": "-3.259488254239661926558445630347059",
+            "sortino_refusal": null
           },
           "disclosure": null,
           "from": "2022-01-01",
@@ -5271,8 +5637,13 @@
           "label": "2024",
           "months_counted": 36,
           "portfolio": {
+            "annualized_return": "0.058077957116370320968464735987431",
+            "calmar": "0.4700237759460840673817246707691174",
+            "calmar_refusal": null,
             "deviation": "0.03978926765999979874436607188572577",
             "deviation_refusal": null,
+            "downside_deviation": "0.02545676677747454843146425197522544",
+            "downside_deviation_refusal": null,
             "drawdown": {
               "depth": "-0.1235638707839162210800664742262929",
               "peak": "2021-12-31",
@@ -5283,10 +5654,25 @@
             },
             "drawdown_refusal": null,
             "sharpe": "0.4687520725436799877502711711205882",
-            "sharpe_refusal": null
+            "sharpe_refusal": null,
+            "sortino": "0.6555720289139319244232357798895901",
+            "sortino_refusal": null
           },
           "relative": {
             "active_annualized": null,
+            "benchmark_m_squared": null,
+            "beta": null,
+            "beta_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2022-01-01",
+                "months": 36
+              },
+              "exit_code": 4,
+              "message": "January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
             "down_capture": null,
             "down_capture_refusal": {
               "code": "PT-E-RISK-BENCHMARK-DEFAULT",
@@ -5313,8 +5699,44 @@
               "message": "January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
               "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
             },
+            "jensens_alpha": null,
+            "jensens_alpha_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2022-01-01",
+                "months": 36
+              },
+              "exit_code": 4,
+              "message": "January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
+            "m_squared": null,
+            "m_squared_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2022-01-01",
+                "months": 36
+              },
+              "exit_code": 4,
+              "message": "January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
             "tracking_error": null,
             "tracking_error_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2022-01-01",
+                "months": 36
+              },
+              "exit_code": 4,
+              "message": "January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
+            "treynor": null,
+            "treynor_refusal": {
               "code": "PT-E-RISK-BENCHMARK-DEFAULT",
               "context": {
                 "benchmark_from": "2025-01-03",
@@ -5343,8 +5765,19 @@
         {
           "as_of": "2025-12-31",
           "benchmark": {
+            "annualized_return": "0.045755411274322799890617449442199",
+            "calmar": null,
+            "calmar_refusal": {
+              "code": "PT-E-RISK-CALMAR-UNDEFINED",
+              "context": {},
+              "exit_code": 4,
+              "message": "the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined",
+              "remedy": "A ratio over a drawdown of zero would be infinite."
+            },
             "deviation": "0.02275629664263776212553403383914559",
             "deviation_refusal": null,
+            "downside_deviation": "0.01205058366284015145540743627944658",
+            "downside_deviation_refusal": null,
             "drawdown": {
               "depth": "0",
               "peak": null,
@@ -5355,7 +5788,9 @@
             },
             "drawdown_refusal": null,
             "sharpe": "-0.1377110597420090584758921469685820",
-            "sharpe_refusal": null
+            "sharpe_refusal": null,
+            "sortino": "-0.2705157264019102138811775670858000",
+            "sortino_refusal": null
           },
           "disclosure": null,
           "from": "2023-01-01",
@@ -5364,8 +5799,13 @@
           "label": "2025",
           "months_counted": 36,
           "portfolio": {
+            "annualized_return": "0.111176005115939459472254064278815",
+            "calmar": "3.746614426887900574688900318991758",
+            "calmar_refusal": null,
             "deviation": "0.02364217614539573308205497883498307",
             "deviation_refusal": null,
+            "downside_deviation": "0.01240053557372833076624249255299267",
+            "downside_deviation_refusal": null,
             "drawdown": {
               "depth": "-0.0296737247147919197823614246639322",
               "peak": "2024-12-31",
@@ -5376,10 +5816,25 @@
             },
             "drawdown_refusal": null,
             "sharpe": "2.539272556423978925397361847602533",
-            "sharpe_refusal": null
+            "sharpe_refusal": null,
+            "sortino": "4.662878694031437829137398913447448",
+            "sortino_refusal": null
           },
           "relative": {
             "active_annualized": null,
+            "benchmark_m_squared": null,
+            "beta": null,
+            "beta_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2023-01-01",
+                "months": 25
+              },
+              "exit_code": 4,
+              "message": "January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
             "down_capture": null,
             "down_capture_refusal": {
               "code": "PT-E-RISK-BENCHMARK-DEFAULT",
@@ -5406,8 +5861,44 @@
               "message": "January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
               "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
             },
+            "jensens_alpha": null,
+            "jensens_alpha_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2023-01-01",
+                "months": 25
+              },
+              "exit_code": 4,
+              "message": "January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
+            "m_squared": null,
+            "m_squared_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2023-01-01",
+                "months": 25
+              },
+              "exit_code": 4,
+              "message": "January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
             "tracking_error": null,
             "tracking_error_refusal": {
+              "code": "PT-E-RISK-BENCHMARK-DEFAULT",
+              "context": {
+                "benchmark_from": "2025-01-03",
+                "first": "2023-01-01",
+                "months": 25
+              },
+              "exit_code": 4,
+              "message": "January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03",
+              "remedy": "Against 0%, the tracking error is the portfolio's own volatility and capture divides by zero. Each is shown once a benchmark has stood beside all 36 months, or when one is assigned from earlier with `pt benchmark assign`."
+            },
+            "treynor": null,
+            "treynor_refusal": {
               "code": "PT-E-RISK-BENCHMARK-DEFAULT",
               "context": {
                 "benchmark_from": "2025-01-03",

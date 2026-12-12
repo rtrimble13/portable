@@ -32,31 +32,35 @@
 
 ### Risk figures, portfolio, gross-of-fees, through 2025-12-31
 
-| Period | As of | Months | Std dev, 3 yr | Benchmark std dev | Sharpe | Benchmark Sharpe | Max drawdown | Benchmark max drawdown | Tracking error | Info ratio | Up capture | Down capture |
-|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2021 [1] | 2021-12-31 | 11 | — | — | — | — | — | — | — | — | — | — |
-| 2022 [2] | 2022-12-31 | 23 | — | — | — | — | — | — | — | — | — | — |
-| 2023 [3] | 2023-12-31 | 35 | — | — | — | — | — | — | — | — | — | — |
-| 2024 [4] [5] | 2024-12-31 | 36 | 3.98% | 0.00% | 0.47 | -9.49 | -12.36% | 0.00% | — | — | — | — |
-| 2025 [6] [7] | 2025-12-31 | 36 | 2.36% | 2.28% | 2.54 | -0.14 | -2.97% | 0.00% | — | — | — | — |
-| Since inception [8] | 2025-12-31 | — | — | — | — | — | -12.36% | 0.00% | — | — | — | — |
+| Period | As of | Months | Std dev, 3 yr | Benchmark std dev | Sharpe | Benchmark Sharpe | Max drawdown | Benchmark max drawdown | Tracking error | Info ratio | Up capture | Down capture | Sortino | Benchmark Sortino | Downside dev | Calmar | Benchmark Calmar | Beta | Jensen's alpha | Treynor | M2 |
+|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2021 [1] | 2021-12-31 | 11 | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| 2022 [2] | 2022-12-31 | 23 | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| 2023 [3] | 2023-12-31 | 35 | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| 2024 [4] [5] [6] | 2024-12-31 | 36 | 3.98% | 0.00% | 0.47 | -9.49 | -12.36% | 0.00% | — | — | — | — | 0.66 | -3.26 | 2.55% | 0.47 | — | — | — | — | — |
+| 2025 [7] [8] [9] | 2025-12-31 | 36 | 2.36% | 2.28% | 2.54 | -0.14 | -2.97% | 0.00% | — | — | — | — | 4.66 | -0.27 | 1.24% | 3.75 | — | — | — | — | — |
+| Since inception [10] | 2025-12-31 | — | — | — | — | — | -12.36% | 0.00% | — | — | — | — | — | — | — | — | — | — | — | — | — |
 
 > Every figure is computed at gross-of-fees (PORT-GIPS-F04).
 > Standard deviation: the sample deviation (n - 1) of 36 consecutive calendar-month time-weighted returns, annualized by sqrt(12), for the portfolio and for the benchmark over the same months (PORT-GIPS-F01, F03). A month counts only if it is whole and measured: the first month of a track record is partial and never counts.
 > Maximum drawdown: from month-end closes, the largest fall of the cumulative return from a peak to a later trough, over each row's 36 months and since inception. The benchmark's is read at the same closes.
 > Sharpe ratio: sqrt(12) x the mean monthly return in excess of the risk-free rate, over the sample deviation of those excess returns, from the same 36 months, for the portfolio and for the benchmark against the same rate (PORT-GIPS-F03, F05).
 > Risk-free rate from 2021-01-04: Example T-bills (BILL), total return: A generated demonstration risk-free rate: a fictional T-bill fund held alone, every monthly distribution reinvested. A total-return index built by `bmk`, every distribution reinvested. A fund's return is net of its expenses, so the rate is understated by them and every Sharpe ratio over it overstated. Levels from bmk:e2d6794668d850bb6991330bfb3d75c81e3a5d9501641dd4c6442ad06a0dc796. Assigned: T-bills: what holding nothing at risk would have earned.
+> Sortino ratio: the Sharpe ratio's numerator, 12 x the mean monthly excess return, over the downside deviation, sqrt(12) x the root mean square of each month's shortfall below the risk-free return over all 36 months, a month at or above it counting as none. Calmar ratio: the row's 36-month return annualized, over the size of its maximum drawdown at the drawdown's periodicity. Each is computed for the portfolio and for the benchmark the same way (ADR 0065, PORT-GIPS-F03).
 > Relative to the benchmark, over the same 36 months, and only when a benchmark, not Cash (0%), stands beside every one of them (ADR 0054). Active return: the portfolio's monthly return less the benchmark's, arithmetic. Tracking error: the sample deviation of the active returns, annualized by sqrt(12). Information ratio: the portfolio's annualized return less the benchmark's, over the tracking error. Up and down capture: over the months the benchmark rose, or fell, each side's geometric mean monthly return annualized, the portfolio's over the benchmark's (Morningstar's method); a flat month is in neither.
+> Beta and Jensen's alpha: the least-squares regression of the portfolio's monthly excess returns on the benchmark's, over the same 36 months and the same risk-free rate; alpha is the intercept x 12, arithmetic. Treynor ratio: 12 x the mean monthly excess return over beta, refused at a beta of zero or below. M2: 12 x the mean risk-free return plus the Sharpe ratio x the benchmark's risk, the deviation its own Sharpe ratio divides by; the benchmark's own M2, its mean monthly return x 12, is in --format json. Alpha and M2 are arithmetic annualized figures, not compounded returns. Each needs a benchmark beside every month, as the relative figures do (ADR 0065).
 > The three-year annualized ex-post standard deviation as of 2023-12-31 is not presented because 36 monthly returns are not available: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
 > Every month's return, and why each month did or did not count, is in --format json.
 > [1] 2021: 11 consecutive month(s) to 2021-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
 > [2] 2022: 23 consecutive month(s) to 2022-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
 > [3] 2023: 35 consecutive month(s) to 2023-12-31 count, not 36: January 2021 does not count: it is partial: the track record began inside it.
-> [4] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.
-> [5] 2024, no relative figures: January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.
-> [6] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.
-> [7] 2025, no relative figures: January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.
-> [8] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.
+> [4] 2024, no benchmark Calmar ratio: the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined.
+> [5] 2024: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30.
+> [6] 2024, no relative figures: January 2022 and 35 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.
+> [7] 2025, no benchmark Calmar ratio: the cumulative return never fell from a peak over the 36 monthly periods, so no Calmar ratio is defined.
+> [8] 2025: the largest fall ran from the 2024-12-31 peak to the 2025-05-31 trough, recovered 2025-10-31.
+> [9] 2025, no relative figures: January 2023 and 24 later month(s) are set beside Cash (0%), not a benchmark: none was assigned until 2025-01-03.
+> [10] Since inception, 2021-01-04 to 2025-12-31: the largest fall ran from the 2021-12-31 peak to the 2022-12-31 trough, recovered 2023-11-30. The standard deviation and the Sharpe ratio are three-year figures only.
 
 ### Allocation on 2025-12-31, against the policy from 2021-01-04, of 819,681.51 at market value
 

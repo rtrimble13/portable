@@ -18,6 +18,36 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-12
+
+### Added
+
+- **Risk-adjusted figures in `pert risk` and `pert summary`**
+  ([ADR 0065](docs/adr/0065-risk-adjusted-figures.md)). alpha-tango's
+  `portfolio-analytics` skill requested them. Each is computed in `Decimal`
+  over the row's 36 months, and the portfolio and the benchmark go through
+  the same function (PORT-GIPS-F03).
+  - **The Sortino ratio and downside deviation.** The minimum acceptable
+    return is the assigned risk-free rate, month by month. The deviation is
+    over every month, and the numerator is the Sharpe ratio's. Computed for
+    the portfolio, the benchmark and an account.
+  - **The Calmar ratio**: the row's return annualized, over the size of the
+    row's own maximum drawdown, at `--drawdown`'s periodicity. Computed for
+    the portfolio, the benchmark and an account.
+  - **Beta and Jensen's alpha**, regressed on excess returns over the
+    risk-free rate. Alpha is the intercept times 12, arithmetic.
+  - **The Treynor ratio**, refused at a beta of zero or below.
+  - **M²**, levered by the benchmark's excess-return deviation, so it
+    agrees with `pert`'s Sharpe ratio. The benchmark's own M² is reported
+    beside it.
+  - **Refusals.** Beta, alpha, Treynor and M² need a benchmark beside
+    every month, as tracking error does, and are the portfolio's only.
+    Every figure that reads a rate is refused without one; nothing is
+    computed over 0%.
+  - **Output schemas** `risk-1.2` and `summary-1.3` add the figures, each
+    with its refusal, and a `risk_adjusted` object stating every
+    definition. Nothing in `risk-1.1` changed.
+
 ## [0.28.0] - 2026-12-12
 
 ### Added
