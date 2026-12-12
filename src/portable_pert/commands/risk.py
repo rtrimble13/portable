@@ -69,6 +69,29 @@ RELATIVE_NOTE = (
 )
 
 
+ADJUSTED_NOTE = (
+    "Sortino ratio: the Sharpe ratio's numerator, 12 x the mean monthly excess return, "
+    "over the downside deviation, sqrt(12) x the root mean square of each month's "
+    "shortfall below the risk-free return over all 36 months, a month at or above it "
+    "counting as none. Calmar ratio: the row's 36-month return annualized, over the size "
+    "of its maximum drawdown at the drawdown's periodicity. Each is computed for the "
+    "portfolio and for the benchmark the same way (ADR 0065, PORT-GIPS-F03)."
+)
+
+
+CAPM_NOTE = (
+    "Beta and Jensen's alpha: the least-squares regression of the portfolio's monthly "
+    "excess returns on the benchmark's, over the same 36 months and the same risk-free "
+    "rate; alpha is the intercept x 12, arithmetic. Treynor ratio: 12 x the mean monthly "
+    "excess return over beta, refused at a beta of zero or below. M2: 12 x the mean "
+    "risk-free return plus the Sharpe ratio x the benchmark's risk, the deviation its own "
+    "Sharpe ratio divides by; the benchmark's own M2, its mean monthly return x 12, is in "
+    "--format json. Alpha and M2 are arithmetic annualized figures, not compounded "
+    "returns. Each needs a benchmark beside every month, as the relative figures do "
+    "(ADR 0065)."
+)
+
+
 def risk(
     basis: Annotated[
         str,
@@ -173,6 +196,13 @@ def _side(side: Side) -> dict[str, Any]:
         "drawdown_refusal": _refusal(side.drawdown_refusal),
         "sharpe": side.sharpe,
         "sharpe_refusal": _refusal(side.sharpe_refusal),
+        "downside_deviation": side.downside_deviation,
+        "downside_deviation_refusal": _refusal(side.downside_deviation_refusal),
+        "sortino": side.sortino,
+        "sortino_refusal": _refusal(side.sortino_refusal),
+        "annualized_return": side.annualized_return,
+        "calmar": side.calmar,
+        "calmar_refusal": _refusal(side.calmar_refusal),
     }
 
 
@@ -190,6 +220,15 @@ def _relative(found: Relative) -> dict[str, Any]:
         "up_months": found.up_months,
         "down_months": found.down_months,
         "flat_months": found.flat_months,
+        "beta": found.beta,
+        "beta_refusal": _refusal(found.beta_refusal),
+        "jensens_alpha": found.jensens_alpha,
+        "jensens_alpha_refusal": _refusal(found.jensens_alpha_refusal),
+        "treynor": found.treynor,
+        "treynor_refusal": _refusal(found.treynor_refusal),
+        "m_squared": found.m_squared,
+        "m_squared_refusal": _refusal(found.m_squared_refusal),
+        "benchmark_m_squared": found.benchmark_m_squared,
     }
 
 
@@ -238,6 +277,27 @@ def _data(report: RiskReport) -> dict[str, Any]:
             "capture": (
                 "annualized geometric mean over the benchmark's up or down months, "
                 "portfolio over benchmark (Morningstar)"
+            ),
+        },
+        "risk_adjusted": {
+            "excess_over": "risk_free_rate, month by month",
+            "sortino": (
+                "12 x the mean monthly excess return over the downside deviation; the "
+                "minimum acceptable return is the risk-free rate"
+            ),
+            "downside_deviation": (
+                "sqrt(12) x sqrt(sum of min(excess, 0)^2 / months), over every month"
+            ),
+            "calmar": (
+                "the row's return annualized by anniversary, over the size of the row's "
+                "maximum drawdown at drawdown_periodicity"
+            ),
+            "beta": "least-squares slope of portfolio excess returns on benchmark excess",
+            "jensens_alpha": "the regression's intercept x 12, arithmetic",
+            "treynor": "12 x the mean monthly excess return over beta; refused at beta <= 0",
+            "m_squared": (
+                "12 x the mean risk-free return + Sharpe x the benchmark's excess-return "
+                "deviation x sqrt(12); arithmetic, annualized"
             ),
         },
         "risk_free": [
@@ -313,6 +373,8 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
         sharpe = row.portfolio.sharpe_refusal
         if why is None and sharpe is not None and sharpe.code != "PT-E-RISK-NO-RISK-FREE":
             label += mark(f"{row.label}, no Sharpe ratio: {sharpe.message}.")
+        if why is None:
+            label += "".join(mark(text) for text in _adjusted_marks(row))
         if row.portfolio.drawdown is not None:
             label += mark(f"{row.label}: {_drawdown_text(row.portfolio.drawdown)}")
         if why is None:
@@ -332,6 +394,15 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "information_ratio": row.relative.information_ratio,
                 "up_capture": row.relative.up_capture,
                 "down_capture": row.relative.down_capture,
+                "sortino": row.portfolio.sortino,
+                "benchmark_sortino": row.benchmark.sortino,
+                "downside_deviation": row.portfolio.downside_deviation,
+                "calmar": row.portfolio.calmar,
+                "benchmark_calmar": row.benchmark.calmar,
+                "beta": row.relative.beta,
+                "jensens_alpha": row.relative.jensens_alpha,
+                "treynor": row.relative.treynor,
+                "m_squared": row.relative.m_squared,
             }
         )
     since = report.since_inception
@@ -360,6 +431,7 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 "information_ratio": None,
                 "up_capture": None,
                 "down_capture": None,
+                **dict.fromkeys(_ADJUSTED_COLUMNS),
             }
         )
 
@@ -381,6 +453,15 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
                 Column("information_ratio", "Info ratio", ColumnKind.RATIO),
                 Column("up_capture", "Up capture", ColumnKind.RATIO),
                 Column("down_capture", "Down capture", ColumnKind.RATIO),
+                Column("sortino", "Sortino", ColumnKind.RATIO),
+                Column("benchmark_sortino", "Benchmark Sortino", ColumnKind.RATIO),
+                Column("downside_deviation", "Downside dev", ColumnKind.RATE),
+                Column("calmar", "Calmar", ColumnKind.RATIO),
+                Column("benchmark_calmar", "Benchmark Calmar", ColumnKind.RATIO),
+                Column("beta", "Beta", ColumnKind.RATIO),
+                Column("jensens_alpha", "Jensen's alpha", ColumnKind.RATE),
+                Column("treynor", "Treynor", ColumnKind.RATE),
+                Column("m_squared", "M2", ColumnKind.RATE),
             ),
             rows=tuple(rows),
             title=(
@@ -402,7 +483,7 @@ def _render(report: RiskReport, *, portfolio: str | None) -> CommandResult:
         as_of=report.through,
         portfolio=portfolio,
         disclaimer=GIPS_DISCLAIMER,
-        schema_ref="risk-1.1.json",
+        schema_ref="risk-1.2.json",
         human_data=False,
     )
 
@@ -415,16 +496,46 @@ def _relative_marks(row: RiskRow) -> list[str]:
         ("no information ratio", found.information_ratio_refusal),
         ("no up capture", found.up_capture_refusal),
         ("no down capture", found.down_capture_refusal),
+        ("no beta or alpha", found.beta_refusal),
+        ("no Treynor ratio", found.treynor_refusal),
+        ("no M2", found.m_squared_refusal),
     ]
     marks: list[str] = []
     seen: set[str] = set()
     for what, refusal in reasons:
-        if refusal is None or refusal.code == "PT-E-BENCHMARK-PORTFOLIO-ONLY":
+        if refusal is None or refusal.code in _SAID_ELSEWHERE:
             continue
         if refusal.message in seen:
             continue
         seen.add(refusal.message)
         marks.append(f"{row.label}, {what}: {refusal.message}.")
+    return marks
+
+
+#: Refusals a general note already explains, so no row marks them.
+_SAID_ELSEWHERE = frozenset({"PT-E-BENCHMARK-PORTFOLIO-ONLY", "PT-E-RISK-NO-RISK-FREE"})
+
+#: The ADR 0065 columns, empty on the since-inception row.
+_ADJUSTED_COLUMNS = (
+    "sortino", "benchmark_sortino", "downside_deviation", "calmar", "benchmark_calmar",
+    "beta", "jensens_alpha", "treynor", "m_squared",
+)  # fmt: skip
+
+
+def _adjusted_marks(row: RiskRow) -> list[str]:
+    """Why a side's Sortino or Calmar ratio is missing, for a reason of its own."""
+    marks: list[str] = []
+    for what, refusal in (
+        ("no Sortino ratio", row.portfolio.sortino_refusal),
+        ("no Calmar ratio", row.portfolio.calmar_refusal),
+        ("no benchmark Sortino ratio", row.benchmark.sortino_refusal),
+        ("no benchmark Calmar ratio", row.benchmark.calmar_refusal),
+    ):
+        if refusal is not None and refusal.code in {
+            "PT-E-RISK-SORTINO-UNDEFINED",
+            "PT-E-RISK-CALMAR-UNDEFINED",
+        }:
+            marks.append(f"{row.label}, {what}: {refusal.message}.")
     return marks
 
 
@@ -474,7 +585,9 @@ def _general_notes(report: RiskReport) -> list[str]:
         )
     notes.append(SHARPE_NOTE)
     notes.extend(report.risk_free_disclosures)
+    notes.append(ADJUSTED_NOTE)
     notes.append(RELATIVE_NOTE)
+    notes.append(CAPM_NOTE)
     refused = [
         side.deviation_refusal
         for row in report.rows

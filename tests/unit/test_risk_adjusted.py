@@ -205,3 +205,20 @@ def test_no_drawdown_refuses_the_calmar_ratio() -> None:
     with pytest.raises(ValidationError) as refused:
         calmar(annualized_return(series), max_drawdown(series))
     assert refused.value.code == "PT-E-RISK-CALMAR-UNDEFINED"
+
+
+def test_the_report_wiring_computes_each_capm_figure_from_excess_returns() -> None:
+    """The private path `pert risk` takes, on a benchmark that varies (ADR 0065 §7)."""
+    from portable_core.services.risk import _capm
+
+    mine, theirs = _series(PORTFOLIO), _series(BENCHMARK)
+    rates = [Decimal(RATES[i % 12]) for i in range(36)]
+    found = _capm(mine, theirs, rates, None)
+    p = [v - r for v, r in zip(mine.values, rates, strict=True)]
+    b = [v - r for v, r in zip(theirs.values, rates, strict=True)]
+    slope = beta(p, b)
+    assert found["beta"] == slope
+    assert found["jensens_alpha"] == jensens_alpha(p, b, slope)
+    assert found["treynor"] == treynor(p, slope)
+    assert (found["m_squared"], found["benchmark_m_squared"]) == m_squared(p, b, rates)
+    assert not any(key.endswith("_refusal") for key in found)

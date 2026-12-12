@@ -36,8 +36,8 @@ def sample(tmp_path: Path) -> str:
 
 def _summary(run_pert: CliRunner, sample: str, *args: str) -> dict[str, Any]:
     payload = run_pert("--port", sample, "--as-of", AS_OF, "summary", *args).json()
-    assert payload["$schema"] == "summary-1.2.json"
-    errors = sorted(_validator("summary-1.2.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "summary-1.3.json"
+    errors = sorted(_validator("summary-1.3.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     assert payload["disclaimer"]
     data: dict[str, Any] = payload["data"]
