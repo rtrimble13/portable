@@ -166,6 +166,17 @@ PriorOption = Annotated[
         ),
     ),
 ]
+RobustConfidenceOption = Annotated[
+    str | None,
+    typer.Option(
+        "--robust-confidence",
+        help=(
+            "Robust mean-variance's: the probability that the ellipsoid around the "
+            "expected returns holds the true mean, strictly between 0 and 1; kappa is "
+            "the root of chi-square's quantile there. No default."
+        ),
+    ),
+]
 TauOption = Annotated[
     str | None,
     typer.Option(
@@ -259,6 +270,7 @@ def estimation(
     views: Path | None = None,
     prior: str | None = None,
     tau: str | None = None,
+    robust_confidence: str | None = None,
 ) -> dict[str, Any]:
     """The shared fields of a request, read from the flags: keywords for its class."""
     method = choice(ReturnsMethod, expected, "--expected")
@@ -295,6 +307,7 @@ def estimation(
         "prior": None if prior is None or prior == optimization.PRIOR_BOOK else Path(prior),
         "prior_book": prior == optimization.PRIOR_BOOK,
         "tau": number(tau, "--tau"),
+        "robust_confidence": number(robust_confidence, "--robust-confidence"),
     }
 
 
@@ -525,6 +538,40 @@ def black_litterman_json(found: optimization.ViewsReport | None) -> dict[str, An
             "matrix": [list(row) for row in covariance.matrix],
         },
     }
+
+
+def robust_json(found: optimization.RobustReport | None) -> dict[str, Any] | None:
+    """The ellipsoid around the expected returns, and the worst expected return within it."""
+    if found is None:
+        return None
+    setting = found.setting
+    return {
+        "basis": "annualized",
+        "confidence": setting.uncertainty.confidence,
+        "kappa": setting.kappa,
+        "kappa_method": "sqrt of the chi-square quantile at the confidence",
+        "dof": setting.dof,
+        "omega_source": str(setting.source),
+        "omega_method": setting.described,
+        "observations": setting.observations,
+        "omega": [list(row) for row in setting.uncertainty.matrix],
+        "worst_case_expected_return": {"current": found.current, "target": found.target},
+    }
+
+
+def robust_notes(found: optimization.RobustReport, where: str | None) -> list[str]:
+    setting = found.setting
+    figures = f"{rate(found.current)} for the book"
+    if found.target is not None and where is not None:
+        figures += f", {rate(found.target)} {where}"
+    return [
+        "Robust: the worst expected return within the ellipsoid (m - mu)' Omega^-1 "
+        f"(m - mu) <= kappa^2, mu'w - kappa sqrt(w' Omega w). Omega is "
+        f"{setting.described}; kappa {setting.kappa}, the root of chi-square's quantile "
+        f"at a confidence of {setting.uncertainty.confidence} with {setting.dof} degrees "
+        "of freedom, one per asset whose expected return is uncertain.",
+        f"Worst-case expected return, ex ante and in Decimal: {figures}.",
+    ]
 
 
 def tail_figures_json(found: TailFigures | None) -> dict[str, Any] | None:

@@ -8,7 +8,12 @@ each no-trade band's achieved weights beside its targets.
 
 Minimum CVaR minimizes the one-month CVaR over a stated scenario set by the
 exact Rockafellar-Uryasev program (#90, part 2), and a frontier may be drawn
-in CVaR rather than variance. Risk parity and HRP are exact only for a fully
+in CVaR rather than variance. Log utility (Kelly) maximizes the mean monthly
+log growth over a stated scenario set, exactly, on the exponential cone.
+Robust mean-variance takes the worst expected return within a stated
+ellipsoid (:mod:`.robust`), and a frontier may be drawn in it; resampled
+mean-variance averages mean-variance over seeded draws (:mod:`.resample`)
+(#90, part 3b). Risk parity and HRP are exact only for a fully
 invested, long-only book, so they take the default constraints alone;
 maximum diversification takes any set. Those three hold cash at its current
 weight and spread the rest over the assets with variance, and refuse an
@@ -26,17 +31,25 @@ from __future__ import annotations
 import enum
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from typing import Any, Final
 
 import cvxpy as cp
 import numpy as np
 from cvxpy.atoms.affine.sum import sum as total_of
+from cvxpy.atoms.elementwise.log import log
+from cvxpy.atoms.norm import norm
+from cvxpy.atoms.sum_squares import sum_squares
 
 from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.errors import ValidationError
-from portable_core.errors.kinds import E_OPT_INFEASIBLE, E_OPT_INPUT, E_OPT_UNCONVERGED
+from portable_core.errors.kinds import (
+    E_OPT_CONSTRAINT_VIOLATED,
+    E_OPT_INFEASIBLE,
+    E_OPT_INPUT,
+    E_OPT_UNCONVERGED,
+)
 from portable_core.optimize.blocks import (
     Cvar,
     cvar,
@@ -65,6 +78,14 @@ from portable_core.optimize.program import (
     check_feasibility,
     solve,
 )
+from portable_core.optimize.resample import Resample, Resampling, draws
+from portable_core.optimize.robust import (
+    Ellipsoid,
+    Uncertainty,
+    ellipsoid,
+    square_root,
+    worst_case,
+)
 
 __all__ = [
     "FRONTIER_POINTS",
@@ -82,12 +103,18 @@ __all__ = [
     "TurnoverReport",
     "cvar_at",
     "frontier",
+    "log_growth",
     "optimize",
 ]
 
 #: An eigenvalue of the risky assets' covariance below this share of the
 #: largest is read as zero: the covariance is singular in that direction.
 RANK_TOLERANCE: Final = Decimal("1E-10")
+
+#: Clarabel's gap and feasibility tolerance for log utility. Log growth is
+#: flat at its optimum, so the default 1e-8 pins the weights only to about
+#: 1e-4; at 1e-12 they agree with the closed form to 1e-9.
+LOG_UTILITY_TOLERANCE: Final = Decimal("1E-12")
 
 #: Slack below this is read as none: the row held without giving.
 _SLACK_TOLERANCE: Final = FEASIBILITY_TOLERANCE
@@ -108,6 +135,12 @@ class Objective(enum.StrEnum):
     MAXIMUM_DIVERSIFICATION = "maximum_diversification"
     #: The least one-month CVaR over a scenario set (Rockafellar-Uryasev).
     MINIMUM_CVAR = "minimum_cvar"
+    #: The most mean monthly log growth over a scenario set (Kelly).
+    LOG_UTILITY = "log_utility"
+    #: Mean-variance on the worst expected return within an ellipsoid.
+    ROBUST_MEAN_VARIANCE = "robust_mean_variance"
+    #: Mean-variance averaged over seeded draws of the estimates (Michaud).
+    RESAMPLED_MEAN_VARIANCE = "resampled_mean_variance"
 
 
 class Risk(enum.StrEnum):
@@ -116,6 +149,9 @@ class Risk(enum.StrEnum):
     VARIANCE = "variance"
     #: The one-month CVaR over the request's scenario set.
     CVAR = "cvar"
+    #: Variance, each point holding a floor on the worst expected return
+    #: within the request's ellipsoid.
+    ROBUST = "robust"
 
 
 #: The objectives read from risk alone: cash held at its weight, no expected return.
@@ -224,6 +260,8 @@ class Optimized:
     conditioning: Conditioning
     #: What the method found on the way: HRP's leaf order, Dinkelbach's steps.
     findings: tuple[tuple[str, str], ...] = ()
+    #: Resampled mean-variance's draws: each weight's spread, and their solves.
+    resampling: Resampling | None = None
 
     @property
     def active(self) -> tuple[str, ...]:
@@ -422,11 +460,17 @@ def _named(rows: Sequence[tuple[Spec, Row]]) -> dict[str, Any]:
     }
 
 
-def _solve(setup: _Setup, goal: Any, extra: Mapping[str, Any] | None = None) -> Solved:
+def _solve(
+    setup: _Setup,
+    goal: Any,
+    extra: Mapping[str, Any] | None = None,
+    *,
+    tolerance: Decimal | None = None,
+) -> Solved:
     """Solve *goal* under the setup's rows, and *extra* rows that are not the owner's."""
     program = Program(goal, _named(setup.rows) | dict(extra or {}))
     try:
-        return solve(program)
+        return solve(program, tolerance=tolerance)
     except ValidationError as refused:
         if refused.code != E_OPT_INFEASIBLE:
             raise
@@ -441,6 +485,7 @@ def _finish(
     parameters: tuple[tuple[str, str], ...],
     cash: frozenset[str],
     findings: tuple[tuple[str, str], ...] = (),
+    resampling: Resampling | None = None,
 ) -> Optimized:
     """The solution just found, with its record: read before the next solve moves it."""
     found = weights_from(setup.w.value)
@@ -460,6 +505,7 @@ def _finish(
             setup.sigma, cash=[labels.index(a) for a in cash if a in labels]
         ),
         findings=findings,
+        resampling=resampling,
     )
 
 
@@ -477,6 +523,8 @@ def optimize(
     linkage: Linkage | None = None,
     scenarios: Scenarios | None = None,
     confidence: Decimal | None = None,
+    uncertainty: Uncertainty | None = None,
+    resample: Resample | None = None,
 ) -> Optimized:
     """The weights that best meet *objective* under *constraints*, with their record.
 
@@ -487,7 +535,9 @@ def optimize(
     budget per asset with variance (equal without it), and *linkage* HRP's
     (single without it). *scenarios* are monthly returns in the order of
     *assets*, and *confidence* CVaR's level, for minimum CVaR and for any
-    CVaR limit among *constraints*.
+    CVaR limit among *constraints*; log utility is measured over the same
+    scenarios. *uncertainty* is robust mean-variance's ellipsoid, and
+    *resample* resampled mean-variance's draws.
 
     Raises:
         ValidationError: ``PT-E-OPT-INFEASIBLE`` naming the conflict, or any
@@ -497,6 +547,13 @@ def optimize(
         raise _input("risk budgets are risk parity's", "Leave them out for this objective.")
     if linkage is not None and objective is not Objective.HRP:
         raise _input("a linkage is HRP's", "Leave it out for this objective.")
+    if uncertainty is not None and objective is not Objective.ROBUST_MEAN_VARIANCE:
+        raise _input(
+            "an uncertainty in expected returns is robust mean-variance's",
+            "Leave it out for this objective.",
+        )
+    if resample is not None and objective is not Objective.RESAMPLED_MEAN_VARIANCE:
+        raise _input("resamples are resampled mean-variance's", "Leave them out.")
     setup = _setup(assets, covariance, constraints, current, scenarios)
     if objective is Objective.MINIMUM_CVAR:
         block = _cvar_block(setup, confidence)
@@ -508,33 +565,235 @@ def optimize(
             parameters=(("confidence", str(block.tail.confidence)), ("horizon", "monthly")),
             cash=cash,
         )
+    if objective is Objective.LOG_UTILITY:
+        return _log_utility(setup, risk_aversion, cash=cash)
     if objective in RISK_METHODS:
         return _risk_method(
             setup, objective, cash=cash, risk_budgets=risk_budgets, linkage=linkage
         )
-    parameters: tuple[tuple[str, str], ...] = ()
     if objective is Objective.MINIMUM_VARIANCE:
-        goal = cp.Minimize(setup.risk)
-    else:
-        if expected is None or risk_aversion is None:
-            raise ValidationError(
-                "mean-variance needs expected returns and a risk aversion",
-                code=E_OPT_INPUT,
-                remedy="Estimate the expected returns, and state delta: neither has a default.",
+        return _finish(
+            setup,
+            _solve(setup, cp.Minimize(setup.risk)),
+            objective=objective,
+            parameters=(),
+            cash=cash,
+        )
+    mu, delta = _mean_variance_inputs(setup, objective, expected, risk_aversion)
+    parameters: tuple[tuple[str, str], ...] = (("risk_aversion", str(risk_aversion)),)
+    if objective is Objective.RESAMPLED_MEAN_VARIANCE:
+        if resample is None:
+            raise _input(
+                "resampled mean-variance draws a stated number of times from a stated seed, "
+                "and neither was given",
+                "State the count of draws and the seed: neither has a default.",
             )
-        if risk_aversion <= 0:
-            raise ValidationError(
-                f"a risk aversion of {risk_aversion} is not positive",
-                code=E_OPT_INPUT,
-                remedy="delta is a positive number.",
+        return _resampled(setup, mu, delta, resample, parameters=parameters, cash=cash)
+    # mu'w - delta/2 x w'Σw, divided through by the scale Σ was normalized by.
+    gain: Any = mu @ setup.w
+    if objective is Objective.ROBUST_MEAN_VARIANCE:
+        if uncertainty is None:
+            raise _input(
+                "robust mean-variance needs the uncertainty in the expected returns",
+                "State Omega and the confidence the ellipsoid holds the true mean at.",
             )
-        mu = _expected_vector(setup, expected)
-        delta = _float(risk_aversion, what="the risk aversion")
-        # mu'w - delta/2 x w'Σw, divided through by the scale Σ was normalized by.
-        goal = cp.Maximize(mu @ setup.w / setup.scale - delta / 2 * setup.risk)
-        parameters = (("risk_aversion", str(risk_aversion)),)
+        found = ellipsoid(uncertainty, len(setup.labels))
+        gain = _worst_expression(setup, mu, found)
+        parameters += found.parameters()
+    goal = cp.Maximize(gain / setup.scale - delta / 2 * setup.risk)
     solved = _solve(setup, goal)
     return _finish(setup, solved, objective=objective, parameters=parameters, cash=cash)
+
+
+def _mean_variance_inputs(
+    setup: _Setup,
+    objective: Objective,
+    expected: Sequence[Decimal] | None,
+    risk_aversion: Decimal | None,
+) -> tuple[Array, float]:  # no-float: allow -- delta, for the solver
+    if expected is None or risk_aversion is None:
+        raise ValidationError(
+            f"{objective} needs expected returns and a risk aversion",
+            code=E_OPT_INPUT,
+            remedy="Estimate the expected returns, and state delta: neither has a default.",
+        )
+    if risk_aversion <= 0:
+        raise ValidationError(
+            f"a risk aversion of {risk_aversion} is not positive",
+            code=E_OPT_INPUT,
+            remedy="delta is a positive number.",
+        )
+    return _expected_vector(setup, expected), _float(risk_aversion, what="the risk aversion")
+
+
+def _worst_expression(setup: _Setup, mu: Array, found: Ellipsoid) -> Any:
+    """mu'w - kappa ||F w||: the worst expected return within the ellipsoid, for a solve."""
+    radius = _float(found.kappa, what="kappa")
+    return mu @ setup.w - radius * norm(found.factor @ setup.w, 2)
+
+
+# ── log utility ──────────────────────────────────────────────────────────────
+
+
+def _log_utility(
+    setup: _Setup, risk_aversion: Decimal | None, *, cash: frozenset[str]
+) -> Optimized:
+    """The most mean monthly log growth, (1/T) sum log(1 + R_t w), over the scenarios."""
+    if risk_aversion is not None:
+        raise _input(
+            "log utility takes no risk aversion",
+            "Its risk aversion is one, by definition; no fractional Kelly is offered. "
+            "Use mean-variance to state delta.",
+        )
+    found = setup.context.scenarios
+    if found is None:
+        raise _input(
+            "log utility is measured over scenarios, and none were given",
+            "Name a scenario set: historical, block_bootstrap or monte_carlo. Log growth "
+            "is never approximated from a mean and a covariance.",
+        )
+    count = found.shape[0]
+    growth = total_of(log(1 + found @ setup.w)) / count
+    solved = _solve(setup, cp.Maximize(growth), tolerance=LOG_UTILITY_TOLERANCE)
+    return _finish(
+        setup,
+        solved,
+        objective=Objective.LOG_UTILITY,
+        parameters=(("horizon", "monthly"), ("scenarios", str(count))),
+        cash=cash,
+    )
+
+
+def log_growth(found: Sequence[Decimal], scenarios: Scenarios) -> Decimal:
+    """The mean monthly log growth of the weights *found* over *scenarios*, in `Decimal`.
+
+    Each scenario's return is read as the `Decimal` its repr gives, and its
+    growth 1 + R_t w is refused if not positive: the log of a loss of the
+    whole book or more has no value.
+    """
+    values = scenarios.values
+    with _context():
+        total = Decimal(0)
+        for t in range(values.shape[0]):
+            gross = 1 + sum(
+                (_decimal(values[t, i]) * w for i, w in enumerate(found)), Decimal(0)
+            )
+            if gross <= 0:
+                raise _input(
+                    f"scenario {t + 1} loses the whole book or more: its growth is {gross}",
+                    "Log growth is defined only where every scenario leaves something.",
+                    scenario=t + 1,
+                )
+            total += gross.ln()
+        mean: Decimal = total / values.shape[0]
+        return mean
+
+
+# ── resampling ───────────────────────────────────────────────────────────────
+
+
+def _resampled(
+    setup: _Setup,
+    mu: Array,
+    delta: float,  # no-float: allow -- delta, for the solver
+    resample: Resample,
+    *,
+    parameters: tuple[tuple[str, str], ...],
+    cash: frozenset[str],
+) -> Optimized:
+    """Mean-variance on each draw, under the same constraints, and the average weights.
+
+    One program is compiled, its expected returns and covariance root
+    parameters set anew for each draw. The rows are held under the stated
+    model, not the draw's: a draw's estimates move the objective only. The
+    risk term is divided by the stated covariance's scale throughout, so
+    every draw is weighed on the same footing.
+    """
+    n = len(setup.labels)
+    mu_draw = cp.Parameter(n, name="mu_draw")
+    root = cp.Parameter((n, n), name="sigma_root")
+    goal = cp.Maximize(
+        (mu_draw @ setup.w - delta / 2 * sum_squares(root @ setup.w)) / setup.scale
+    )
+    program = Program(goal, _named(setup.rows))
+    found: list[Array] = []
+    solves: list[Solved] = []
+    for k, (drawn_mu, drawn_sigma) in enumerate(draws(mu, setup.sigma, resample)):
+        mu_draw.value = drawn_mu
+        root.value = square_root(drawn_sigma)
+        try:
+            solves.append(solve(program))
+        except ValidationError as refused:
+            if refused.code == E_OPT_INFEASIBLE:
+                # The rows are the same in every draw: they conflict, whatever was drawn.
+                raise _diagnose(setup.rows, n) from refused
+            raise ValidationError(
+                f"draw {k + 1} of {resample.count}: {refused.message}",
+                code=refused.code,
+                remedy="Every draw must solve for the average to be reported; none is skipped.",
+                draw=k + 1,
+                **refused.context,
+            ) from refused
+        found.append(np.array(setup.w.value, copy=True))
+    stacked = np.vstack(found)
+    setup.w.value = stacked.mean(axis=0)
+    average_violation = _held(setup)
+    counts = [s.iterations for s in solves]
+    first = solves[0]
+    record = Resampling(
+        resample=resample,
+        spread=weights_from(stacked.std(axis=0, ddof=1), what="a weight's spread"),
+        solver=first.solver,
+        solver_version=first.solver_version,
+        modeller=first.modeller,
+        iterations=None
+        if any(c is None for c in counts)
+        else (min(c for c in counts if c is not None), max(c for c in counts if c is not None)),
+        max_violation=max(s.max_violation for s in solves),
+        average_violation=average_violation,
+    )
+    return _finish(
+        setup,
+        None,
+        objective=Objective.RESAMPLED_MEAN_VARIANCE,
+        parameters=parameters + resample.parameters(),
+        cash=cash,
+        resampling=record,
+    )
+
+
+def _held(setup: _Setup) -> Decimal:
+    """Every row holds at the weights set, by its own measure: the largest violation.
+
+    Weights no solver returned (an average) are checked row by row, each by
+    its value at the weights: a CVaR limit by the exact CVaR, since its
+    defining variables belong to no single solve.
+
+    Raises:
+        ValidationError: ``PT-E-OPT-CONSTRAINT-VIOLATED`` naming the row.
+    """
+    point = np.asarray(setup.w.value, dtype=float)  # no-float: allow -- the weights, read
+    worst = Decimal(0)
+    for _, row in setup.rows:
+        value = _decimal(row.value(point))
+        with _context():
+            if row.sense is Sense.LE:
+                amount = value - row.bound
+            elif row.sense is Sense.GE:
+                amount = row.bound - value
+            else:
+                amount = abs(value - row.bound)
+        if amount > FEASIBILITY_TOLERANCE:
+            raise ValidationError(
+                f"the average of the draws breaks {row.label!r} by {amount}",
+                code=E_OPT_CONSTRAINT_VIOLATED,
+                remedy="A point that violates a constraint it was given is not reported.",
+                constraint=row.label,
+                violation=str(amount),
+                tolerance=str(FEASIBILITY_TOLERANCE),
+            )
+        worst = max(worst, amount)
+    return Decimal(0) if worst <= 0 else Decimal(f"{worst:.1e}")
 
 
 # ── CVaR ─────────────────────────────────────────────────────────────────────
@@ -807,11 +1066,15 @@ def frontier(
     risk: Risk = Risk.VARIANCE,
     scenarios: Scenarios | None = None,
     confidence: Decimal | None = None,
+    uncertainty: Uncertainty | None = None,
 ) -> Frontier:
     """*points* allocations, evenly spaced in expected return, each of least *risk*.
 
     *risk* is variance, or the one-month CVaR over *scenarios* at
-    *confidence*: the mean-CVaR frontier.
+    *confidence*: the mean-CVaR frontier. Robust is variance again, with each
+    point's floor, and *lowest* and *highest*, read as the worst expected
+    return within *uncertainty*'s ellipsoid rather than the expected return:
+    the least variance for at least that worst case.
 
     The constrained minimum-variance portfolio sets the lowest expected
     return and the constrained maximum-return one the highest. Each point
@@ -833,6 +1096,11 @@ def frontier(
             code=E_OPT_INPUT,
             remedy=f"Between {fewest} and {most} points.",
         )
+    if uncertainty is not None and risk is not Risk.ROBUST:
+        raise _input(
+            "an uncertainty in expected returns is the robust frontier's",
+            "Leave it out, or draw the frontier with robust risk.",
+        )
     setup = _setup(assets, covariance, constraints, current, scenarios)
     mu_decimal = tuple(expected)
     mu = _expected_vector(setup, mu_decimal)
@@ -840,15 +1108,51 @@ def frontier(
     defining: dict[str, Any] = {}
     objective = Objective.MINIMUM_VARIANCE
     named: tuple[tuple[str, str], ...] = ()
+    gain: Any = mu @ setup.w
+    floor_name = "expected_return_at_least"
+
+    def return_of(found_weights: Sequence[Decimal]) -> Decimal:
+        return _expected_of(found_weights, mu_decimal)
+
     if risk is Risk.CVAR:
         block = _cvar_block(setup, confidence)
         least, defining, objective = block.expression, _cvar_rows(block), Objective.MINIMUM_CVAR
         named = (("confidence", str(block.tail.confidence)), ("horizon", "monthly"))
+    elif risk is Risk.ROBUST:
+        if uncertainty is None:
+            raise _input(
+                "a robust frontier needs the uncertainty in the expected returns",
+                "State Omega and the confidence the ellipsoid holds the true mean at.",
+            )
+        found_set = ellipsoid(uncertainty, len(setup.labels))
+        gain = _worst_expression(setup, mu, found_set)
+        named = found_set.parameters()
+        floor_name = "worst_case_expected_return_at_least"
 
-    # The highest expected return the constraints allow. Unbounded (no cap on
-    # a weight, shorts allowed) is refused by the solve, not capped here.
-    maximum = _solve(setup, cp.Maximize(mu @ setup.w))
-    highest = _expected_of(weights_from(setup.w.value), mu_decimal)
+        def return_of(found_weights: Sequence[Decimal]) -> Decimal:
+            return worst_case(found_weights, mu_decimal, uncertainty.matrix, found_set.kappa)
+
+    # The highest expected return the constraints allow (the highest worst
+    # case, robust). Unbounded (no cap on a weight, shorts allowed) is
+    # refused by the solve, not capped here.
+    maximum = _solve(setup, cp.Maximize(gain))
+    highest = return_of(weights_from(setup.w.value))
+    # Robust, the floor at the highest worst case leaves one allocation, the
+    # one just found: a cone with no interior, which an interior-point solve
+    # cannot be trusted on. So the top point is that solve, read now, and the
+    # bottom the minimum-variance one (whose worst case is the floor itself).
+    top = (
+        _finish(
+            setup,
+            maximum,
+            objective=objective,
+            parameters=named,
+            cash=cash,
+            findings=(("solved_as", "the highest worst-case expected return"),),
+        )
+        if risk is Risk.ROBUST
+        else None
+    )
     lowest_found = _finish(
         setup,
         _solve(setup, cp.Minimize(least), defining),
@@ -856,7 +1160,7 @@ def frontier(
         parameters=named,
         cash=cash,
     )
-    lowest = _expected_of(lowest_found.weights, mu_decimal)
+    lowest = return_of(lowest_found.weights)
 
     with _context():
         span = highest - lowest
@@ -872,11 +1176,19 @@ def frontier(
     for k in range(points):
         with _context():
             floor = lowest + span * k / (points - 1)
+        recorded = (*named, (floor_name, str(floor)))
+        ends = {0: lowest_found, points - 1: top}
+        if top is not None and k in ends:
+            end = ends[k]
+            assert end is not None
+            found.append(FrontierPoint(floor, replace(end, objective_parameters=recorded)))
+            continue
         target = _float(floor, what="a frontier point's expected return")
+        what = floor_name.removesuffix("_at_least").replace("_", " ")
         solved = _solve(
             setup,
             cp.Minimize(least),
-            {f"frontier: expected return >= {floor}": mu @ setup.w >= target} | defining,
+            {f"frontier: {what} >= {floor}": gain >= target} | defining,
         )
         found.append(
             FrontierPoint(
@@ -885,7 +1197,7 @@ def frontier(
                     setup,
                     solved,
                     objective=objective,
-                    parameters=(*named, ("expected_return_at_least", str(floor))),
+                    parameters=recorded,
                     cash=cash,
                 ),
             )

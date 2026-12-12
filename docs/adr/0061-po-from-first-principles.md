@@ -1216,8 +1216,108 @@ minimum trade size, minimum position size and cardinality.
   parameter hash of a request without it is what it was. A target written
   back with `--write-to` records the views' and prior's hashes in its note.
 - **What part 3a leaves.** Log utility (Kelly) and robust and resampled
-  mean-variance are part 3b, which the posterior's returns and covariance
-  will feed as they feed the methods here.
+  mean-variance are part 3b. The posterior's returns and covariance feed
+  them as they feed the methods here.
+
+## As built: #90, part 3b, log utility, robust and resampled mean-variance (2026-12-12)
+
+- **Log utility (Kelly)** maximizes the mean of `ln(1 + R_t w)` over monthly
+  scenarios, the exact objective, never a mean-variance approximation of it.
+  - **Scenarios are required** (the owner), as minimum CVaR's are, and
+    expected returns and a risk aversion are refused. Log utility's risk
+    aversion is one, and no fractional Kelly is offered.
+  - **Clarabel's tolerance is 1e-12** for this objective. Gap and
+    feasibility tolerances at the default 1e-8 left the weights 3e-5 from
+    the closed form, and at 1e-12 they agree within 1e-9. The tolerance is
+    recorded in the solve's options, and a tolerance given to HiGHS is
+    refused.
+  - **Growth is reported in `Decimal`**, monthly and never annualized, for
+    the book and the target. A scenario in which the book loses everything
+    or more leaves its growth undefined. The book's figure is then null,
+    with a warning, and is never shown as a large negative number.
+  - **Oracle.** The coin with p = 0.7 at even odds has f* = 0.4, matched
+    within 1e-8. SciPy's SLSQP on six assets, three of them held, matches
+    within 1e-6.
+- **Robust mean-variance** maximizes the worst expected return in an
+  ellipsoid, less the variance term:
+  `mu'w - kappa ||F w|| - delta/2 w' Sigma w`, with `F` the symmetric root
+  of `Omega`.
+  - **`kappa` comes from a stated `--robust-confidence`** (the owner), with
+    no default: `kappa = sqrt(chi2.ppf(p, dof))`, where dof counts the
+    assets whose expected return is uncertain (`Omega_ii > 0`). Cash has no
+    dof.
+  - **Omega is read from the expected returns' source** (the owner), and is
+    never invented:
+    - **Historical:** the sample mean's sampling covariance, in annual
+      units. The annual mean is `12 m_bar`, and
+      `Var(12 m_bar) = 144 Sigma_m / T = 12 Sigma / T` in the annualized
+      `Sigma`, so `Omega = 12 Sigma / T`, not `Sigma / T`. A pairwise
+      history reads a different `T` for each pair and is refused.
+    - **Black-Litterman:** the posterior covariance less the estimate. This
+      is exactly the posterior's uncertainty in its mean, computed in
+      `Decimal`.
+    - **Equilibrium and supplied** returns state no error, so robust
+      mean-variance refuses them.
+  - **The worst case is reported in `Decimal`** for the book and the target,
+    and a negative quadratic form, from rounding, is clamped to 0.
+  - **Precision.** Tightening the tolerance on this second-order cone
+    program gives "optimal_inaccurate", so the default is kept. The
+    objective agrees with SLSQP within 1e-10, and the weights within 1e-4.
+    The same bound applies to maximum diversification in part 1. Omega near
+    zero reproduces mean-variance.
+- **The robust frontier** (`po frontier --risk robust`, the owner) spaces
+  its floors evenly in the worst-case expected return.
+  - **The bottom is the minimum-variance solve**, as in the variance
+    frontier.
+  - **The top reuses the maximum worst-case solve**, and the frontier's
+    note says so. At that floor the cone constraint has no interior, and
+    solving it again as a floor gave "optimal_inaccurate".
+  - **Interior points** hold `gain >= floor`, recorded as
+    `worst_case_expected_return_at_least`.
+  - **Each point reports its worst case beside its expected return**, and
+    the ends are given in the worst case. The expected-return ends are
+    null, because the floors are not in expected return.
+- **Resampled mean-variance** (Michaud) averages mean-variance targets
+  solved on simulated histories.
+  - **`--resamples` (2 to 10,000) and `--resample-seed` are both stated**
+    (the owner), and neither has a default.
+  - **The seed is its own flag, not `--seed`.** A shared seed would draw
+    the first resample from the same PCG64 stream as Monte Carlo scenarios,
+    so the two would read the same months.
+  - **Each draw** has T months, T being the months the covariance read. It
+    is drawn from the multivariate normal at the stated expected returns and
+    covariance, both de-annualized, over the assets with variance. Cash
+    keeps its expected return and has no variance.
+  - **Each draw is estimated by the same estimators** (the owner): the
+    sample mean, and the requested covariance method with its lambda,
+    annualized. This holds whatever the source of the stated returns: the
+    draws are centred on them, then estimated again.
+  - **The target is the average of the draws' solves.** Each solve is
+    under the same constraints, through one compiled problem with
+    parameters for the draw. An infeasible draw is diagnosed as a single
+    solve is. The average is checked against every constraint row by row.
+    Each weight's spread is its standard deviation across the draws
+    (ddof = 1).
+  - **The solver fields of `diagnostics` are null.** The fewest and most
+    iterations and the worst violation are in `resampling` instead.
+  - **Oracle.** A hand-written replication of the draws and solves matches
+    within 1e-6. With T = 1,000,000 the average converges to the single
+    solve within 0.01.
+- **Output.** `po-optimize-1.5` adds:
+  - `robust`: kappa, dof, the Omega source and method, Omega itself, and
+    the worst case for the book and the target;
+  - `log_utility`: the scenario count, and the growth of the book and the
+    target;
+  - `resampling`: the count, seed, generator, observations and estimators,
+    each weight's spread, and the solves' diagnostics;
+  - each row's `spread`.
+
+  `po-frontier-1.3` adds `robust`, each point's
+  `worst_case_expected_return`, and the frontier's worst-case ends. Every
+  new field is null where it does not apply. The parameter hash of a
+  request that states none of the new flags is unchanged.
+- **#90 is complete** with this part. What remains of `po` waits on fafnir:
+  a factor covariance (ADR 0058) and forecast inputs (ADR 0063).
 
 ## Consequences
 

@@ -45,6 +45,7 @@ from portable_core.errors.kinds import E_OPT_CONSTRAINT_VIOLATED, E_OPT_INPUT
 from portable_core.optimize.black_litterman import Posterior, black_litterman
 from portable_core.optimize.constraints import CvarLimit, Spec
 from portable_core.optimize.estimate import (
+    PERIODS_PER_YEAR,
     CovarianceEstimate,
     CovarianceMethod,
     ExpectedReturns,
@@ -64,9 +65,12 @@ from portable_core.optimize.problem import (
     Optimized,
     Risk,
     frontier,
+    log_growth,
     optimize,
 )
 from portable_core.optimize.program import FEASIBILITY_TOLERANCE
+from portable_core.optimize.resample import Resample
+from portable_core.optimize.robust import Uncertainty, kappa, worst_case
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import tail_risk
@@ -103,11 +107,14 @@ __all__ = [
     "Figures",
     "FrontierRequest",
     "FrontierResult",
+    "GrowthReport",
     "Line",
     "Optimization",
     "Point",
     "Request",
     "RiskShares",
+    "RobustReport",
+    "RobustSetting",
     "TailReport",
     "ViewsReport",
     "draw_frontier",
@@ -159,6 +166,9 @@ class Estimation:
     prior_book: bool = False
     #: Black-Litterman's tau; one over the months the covariance read when not stated.
     tau: Decimal | None = None
+    #: Robust mean-variance's, and the robust frontier's: the probability that
+    #: the ellipsoid holds the true mean. No default.
+    robust_confidence: Decimal | None = None
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
         """Every parameter as text, in a fixed order: what the parameter hash reads.
@@ -187,6 +197,8 @@ class Estimation:
                 ("prior", BOOK if self.prior_book else "index"),
                 ("tau", text(self.tau)),
             )
+        if self.robust_confidence is not None:
+            tail = (*tail, ("robust_confidence", str(self.robust_confidence)))
         return (
             ("covariance", str(self.covariance)),
             ("months", str(self.months)),
@@ -218,6 +230,9 @@ class Request(Estimation):
     #: Where the risk budgets came from: the file and its SHA-256.
     risk_budgets_source: str | None = None
     linkage: Linkage | None = None
+    #: Resampled mean-variance's draws and their seed: neither has a default.
+    resamples: int | None = None
+    resample_seed: int | None = None
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
         # Each of #90's parameters is hashed only when stated, so the hash of
@@ -232,6 +247,10 @@ class Request(Estimation):
             )
         if self.linkage is not None:
             extra.append(("linkage", str(self.linkage)))
+        if self.resamples is not None:
+            extra.append(("resamples", str(self.resamples)))
+        if self.resample_seed is not None:
+            extra.append(("resample_seed", str(self.resample_seed)))
         return (("objective", str(self.objective)), *Estimation.parameters(self), *extra)
 
 
@@ -323,6 +342,42 @@ class ViewsReport:
 
 
 @dataclass(frozen=True, slots=True)
+class RobustSetting:
+    """Omega, where it came from, and the confidence the ellipsoid is sized at."""
+
+    uncertainty: Uncertainty
+    #: The expected returns' source, which Omega is the uncertainty of.
+    source: ReturnsMethod
+    #: Omega's construction, in words.
+    described: str
+    #: The months a historical mean read: Omega is Sigma x 12 over them.
+    observations: int | None
+    #: The assets with an uncertain expected return: chi-square's degrees of freedom.
+    dof: int
+    kappa: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class RobustReport:
+    """The ellipsoid, and the worst expected return within it, in ``Decimal``."""
+
+    setting: RobustSetting
+    #: mu'w - kappa sqrt(w' Omega w) for the book, and for the target (None on a frontier).
+    current: Decimal
+    target: Decimal | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GrowthReport:
+    """Log utility's figure: the mean monthly log growth over the scenarios, in ``Decimal``."""
+
+    scenarios: int
+    #: None when a scenario loses the whole book or more: its log has no value.
+    current: Decimal | None
+    target: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Optimization:
     """A target, beside the book it starts from, and everything that produced it."""
 
@@ -344,6 +399,10 @@ class Optimization:
     tail: TailReport | None = None
     #: Black-Litterman's posterior, prior and views, when it was named.
     black_litterman: ViewsReport | None = None
+    #: Robust mean-variance's ellipsoid and worst cases.
+    robust: RobustReport | None = None
+    #: Log utility's growth.
+    growth: GrowthReport | None = None
 
 
 def _refuse(message: str, remedy: str, **context: object) -> ValidationError:
@@ -563,6 +622,81 @@ def _checked_black_litterman(request: Estimation) -> None:
         )
 
 
+#: Where an Omega is read from, by the source of the expected returns.
+_OMEGA_SOURCES: Final = (ReturnsMethod.HISTORICAL, ReturnsMethod.BLACK_LITTERMAN)
+
+
+def _checked_robust(request: Estimation, *, robust: bool, flag: str) -> None:
+    """A robust confidence is stated for robust, and only then, over an Omega it can read.
+
+    Omega is the uncertainty in the expected returns' estimate, and only two
+    sources state one: a historical mean's sampling error, and
+    Black-Litterman's posterior. Equilibrium returns are a model's output and
+    supplied ones a statement; neither comes with an error, and none is
+    invented for them.
+    """
+    if not robust:
+        if request.robust_confidence is not None:
+            raise _refuse(
+                "--robust-confidence is read only by robust mean-variance and the robust "
+                "frontier",
+                f"Drop it, or choose {flag}.",
+            )
+        return
+    if request.robust_confidence is None:
+        raise _refuse(
+            "robust mean-variance's ellipsoid is sized by a confidence, and it has no default",
+            "State the probability that the ellipsoid holds the true mean with "
+            "--robust-confidence, such as 0.95.",
+        )
+    if request.expected is not None and request.expected not in _OMEGA_SOURCES:
+        raise _refuse(
+            f"{request.expected} expected returns state no uncertainty, so robust "
+            "mean-variance has no Omega to read",
+            "Use --expected historical, whose Omega is the mean's sampling error, or "
+            "black_litterman, whose Omega is the posterior's own uncertainty. None is "
+            "invented.",
+            expected=str(request.expected),
+        )
+    if request.expected is ReturnsMethod.HISTORICAL and request.ragged is Ragged.PAIRWISE:
+        raise _refuse(
+            "a historical mean's Omega is Sigma over the months read, and a pairwise "
+            "history reads a different number for each pair",
+            "Use --ragged common.",
+        )
+
+
+def _checked_resampling(request: Request) -> None:
+    """The draws are stated for resampled mean-variance, both of them, and only then."""
+    stated = {
+        "--resamples": request.resamples,
+        "--resample-seed": request.resample_seed,
+    }
+    if request.objective is not Objective.RESAMPLED_MEAN_VARIANCE:
+        given = [flag for flag, value in stated.items() if value is not None]
+        if given:
+            raise _refuse(
+                f"{', '.join(given)} {'is' if len(given) == 1 else 'are'} read only by "
+                "resampled mean-variance",
+                "Drop them, or choose --objective resampled_mean_variance.",
+            )
+        return
+    missing = [flag for flag, value in stated.items() if value is None]
+    if missing:
+        raise _refuse(
+            f"resampled mean-variance needs {', '.join(missing)}, and neither has a default",
+            "State how many draws and their seed, so the same request draws the same "
+            "histories. The seed is its own: one shared with Monte Carlo scenarios would "
+            "draw the same months for both.",
+        )
+    if request.ragged is Ragged.PAIRWISE:
+        raise _refuse(
+            "each draw is one window of months for every asset, and a pairwise history "
+            "has none",
+            "Use --ragged common.",
+        )
+
+
 def _reads_expected(request: Estimation) -> bool:
     """Monte Carlo scenarios read expected returns whatever the objective."""
     return request.scenarios is ScenarioMethod.MONTE_CARLO
@@ -572,6 +706,12 @@ def _checked_for_optimize(request: Request) -> None:
     _checked_scenarios(request)
     _checked_black_litterman(request)
     objective = request.objective
+    _checked_robust(
+        request,
+        robust=objective is Objective.ROBUST_MEAN_VARIANCE,
+        flag="--objective robust_mean_variance",
+    )
+    _checked_resampling(request)
     if request.risk_budgets is not None and objective is not Objective.RISK_PARITY:
         raise _refuse(
             "risk budgets are read only by risk parity",
@@ -621,43 +761,61 @@ def _checked_for_optimize(request: Request) -> None:
                 "scenarios alone read expected returns.",
             )
         return
-    if objective is Objective.MINIMUM_CVAR:
+    if objective in (Objective.MINIMUM_CVAR, Objective.LOG_UTILITY):
+        name = "minimum CVaR" if objective is Objective.MINIMUM_CVAR else "log utility"
         if request.scenarios is None:
             raise _refuse(
-                "minimum CVaR is measured over scenarios, and none were named",
+                f"{name} is measured over scenarios, and none were named",
                 "Name them with --scenarios historical, block_bootstrap or monte_carlo. "
-                "CVaR is never approximated from a covariance.",
+                + (
+                    "CVaR is never approximated from a covariance."
+                    if objective is Objective.MINIMUM_CVAR
+                    else "Log growth is never approximated from a mean and a covariance."
+                ),
             )
         if posterior and not _reads_expected(request):
             raise _refuse(
-                f"minimum CVaR over {request.scenarios} scenarios reads neither the "
+                f"{name} over {request.scenarios} scenarios reads neither the "
                 "Black-Litterman posterior's returns nor its covariance",
                 "Drop --expected black_litterman, or draw Monte Carlo scenarios from the "
                 "posterior with --scenarios monte_carlo.",
             )
         if surplus_expected or surplus_delta:
             raise _refuse(
-                "minimum CVaR reads no expected returns and no risk aversion",
+                f"{name} reads no expected returns and no risk aversion",
                 "Drop --expected and --risk-aversion; Monte Carlo scenarios alone read "
-                "expected returns.",
+                "expected returns."
+                + (
+                    " Log utility's risk aversion is one: no fractional Kelly is offered."
+                    if objective is Objective.LOG_UTILITY
+                    else ""
+                ),
             )
         return
     if request.expected is None:
         raise _refuse(
-            "mean-variance needs expected returns, and they have no default",
+            f"{_described(objective)} needs expected returns, and they have no default",
             "Name them: --expected historical, equilibrium, supplied (with --expected-file) "
             "or black_litterman.",
         )
     if request.risk_aversion is None:
         raise _refuse(
-            "mean-variance needs a risk aversion, and it has no default",
+            f"{_described(objective)} needs a risk aversion, and it has no default",
             "State delta with --risk-aversion.",
         )
+
+
+def _described(objective: Objective) -> str:
+    return {
+        Objective.ROBUST_MEAN_VARIANCE: "robust mean-variance",
+        Objective.RESAMPLED_MEAN_VARIANCE: "resampled mean-variance",
+    }.get(objective, "mean-variance")
 
 
 def _checked_for_frontier(request: FrontierRequest) -> None:
     _checked_scenarios(request)
     _checked_black_litterman(request)
+    _checked_robust(request, robust=request.risk is Risk.ROBUST, flag="--risk robust")
     if request.risk is Risk.CVAR and request.scenarios is None:
         raise _refuse(
             "a CVaR frontier is measured over scenarios, and none were named",
@@ -724,6 +882,7 @@ class _Inputs:
     #: The scenarios and confidence, when scenarios were named.
     tail: TailSetting | None = None
     black_litterman: ViewsReport | None = None
+    robust: RobustSetting | None = None
 
     @property
     def cash(self) -> frozenset[str]:
@@ -826,6 +985,99 @@ def _inputs(
         model=model,
         tail=setting,
         black_litterman=report,
+        robust=None
+        if request.robust_confidence is None
+        else _robust_setting(request.robust_confidence, covariance, model, report),
+    )
+
+
+def _robust_setting(
+    confidence: Decimal,
+    covariance: CovarianceEstimate,
+    model: CovarianceEstimate,
+    views: ViewsReport | None,
+) -> RobustSetting:
+    """Omega by the expected returns' source: never assumed.
+
+    A historical mean of T monthly returns has the sampling covariance
+    Sigma_m / T; annualized (x12), its covariance is 144 Sigma_m / T, which
+    is 12 Sigma / T in the annualized Sigma. Black-Litterman's posterior
+    covariance is Sigma plus the posterior's uncertainty in its mean, so that
+    uncertainty is the difference, computed exactly.
+    """
+    with decimal.localcontext(PORTABLE_CONTEXT):
+        if views is None:
+            observations = len(covariance.provenance.months)
+            omega = tuple(
+                tuple(v * PERIODS_PER_YEAR / observations for v in row)
+                for row in covariance.matrix
+            )
+            source = ReturnsMethod.HISTORICAL
+            described = (
+                f"the historical mean's sampling error: the {covariance.provenance.method} "
+                f"covariance x {PERIODS_PER_YEAR} / {observations} months"
+            )
+        else:
+            observations = None
+            omega = tuple(
+                tuple(b - a for a, b in zip(prior, post, strict=True))
+                for prior, post in zip(covariance.matrix, model.matrix, strict=True)
+            )
+            source = ReturnsMethod.BLACK_LITTERMAN
+            described = (
+                "the Black-Litterman posterior's own uncertainty in its mean: the posterior "
+                "covariance less the estimate"
+            )
+    dof = sum(1 for i, row in enumerate(omega) if row[i] > 0)
+    return RobustSetting(
+        uncertainty=Uncertainty(matrix=omega, confidence=confidence),
+        source=source,
+        described=described,
+        observations=observations,
+        dof=dof,
+        kappa=kappa(confidence, dof),
+    )
+
+
+def _worst(found: _Inputs, weights: Mapping[str, Decimal], setting: RobustSetting) -> Decimal:
+    assert found.expected is not None
+    assets = found.model.assets
+    return worst_case(
+        [weights[a] for a in assets],
+        [found.expected.of(a) for a in assets],
+        setting.uncertainty.matrix,
+        setting.kappa,
+    )
+
+
+def _growth(
+    found: _Inputs, current: Mapping[str, Decimal], target: Mapping[str, Decimal]
+) -> GrowthReport:
+    assert found.tail is not None
+    drawn = found.tail.scenarios
+    assets = drawn.assets
+    try:
+        book: Decimal | None = log_growth([current[a] for a in assets], drawn)
+    except ValidationError:
+        book = None
+    return GrowthReport(
+        scenarios=found.tail.count,
+        current=book,
+        target=log_growth([target[a] for a in assets], drawn),
+    )
+
+
+def _resample(request: Request, found: _Inputs) -> Resample | None:
+    if request.objective is not Objective.RESAMPLED_MEAN_VARIANCE:
+        return None
+    assert request.resamples is not None
+    assert request.resample_seed is not None
+    return Resample(
+        count=request.resamples,
+        seed=request.resample_seed,
+        observations=len(found.covariance.provenance.months),
+        method=request.covariance,
+        ewma_lambda=request.ewma_lambda,
     )
 
 
@@ -898,12 +1150,17 @@ def run(
         objective=request.objective,
         current=book.weights,
         expected=found.expected_vector(),
-        risk_aversion=request.risk_aversion,
+        # Log utility's risk aversion is one; a delta stated is equilibrium's.
+        risk_aversion=None
+        if request.objective is Objective.LOG_UTILITY
+        else request.risk_aversion,
         cash=found.cash,
         risk_budgets=request.risk_budgets,
         linkage=request.linkage,
         scenarios=None if found.tail is None else found.tail.scenarios,
         confidence=None if found.tail is None else found.tail.confidence,
+        uncertainty=None if found.robust is None else found.robust.uncertainty,
+        resample=_resample(request, found),
     )
 
     current = book.weights
@@ -923,6 +1180,24 @@ def run(
         if request.objective in RISK_METHODS
         else None
     )
+    robust = (
+        None
+        if found.robust is None
+        else RobustReport(
+            setting=found.robust,
+            current=_worst(found, current, found.robust),
+            target=_worst(found, target, found.robust),
+        )
+    )
+    growth = (
+        _growth(found, current, target) if request.objective is Objective.LOG_UTILITY else None
+    )
+    warnings = list(_warnings(optimized, covariance, found.added, found.tail))
+    if growth is not None and growth.current is None:
+        warnings.append(
+            "A scenario loses the whole book or more at its current weights: its log "
+            "growth has no value, and none is reported for the book."
+        )
     return Optimization(
         book=book,
         request=request,
@@ -934,10 +1209,12 @@ def run(
         target=_figures(target, model, expected, what="target"),
         hashes=_hashes(found, request, optimized),
         added=found.added,
-        warnings=_warnings(optimized, covariance, found.added, found.tail),
+        warnings=tuple(warnings),
         risk=risk,
         tail=tail,
         black_litterman=found.black_litterman,
+        robust=robust,
+        growth=growth,
     )
 
 
@@ -1001,6 +1278,8 @@ class Point:
     figures: Figures
     #: Its monthly CVaR and VaR, when scenarios were named.
     tail: TailFigures | None = None
+    #: Its worst expected return within the ellipsoid, on a robust frontier.
+    worst_case: Decimal | None = None
 
     def weight(self, asset: str) -> Decimal:
         return self.optimized.weight(asset)
@@ -1025,6 +1304,8 @@ class FrontierResult:
     tail: TailReport | None = None
     #: Black-Litterman's posterior, prior and views, when it was named.
     black_litterman: ViewsReport | None = None
+    #: The ellipsoid and the book's worst case, on a robust frontier.
+    robust: RobustReport | None = None
 
 
 def draw_frontier(
@@ -1057,6 +1338,7 @@ def draw_frontier(
         risk=request.risk,
         scenarios=None if found.tail is None else found.tail.scenarios,
         confidence=None if found.tail is None else found.tail.confidence,
+        uncertainty=None if found.robust is None else found.robust.uncertainty,
     )
     points = []
     for n, point in enumerate(drawn.points, start=1):
@@ -1078,6 +1360,9 @@ def draw_frontier(
                     command="po frontier",
                 ),
                 tail=figures,
+                worst_case=None
+                if found.robust is None
+                else _worst(found, weights, found.robust),
             )
         )
     warnings = list(_warnings(drawn.points[0].optimized, covariance, found.added, found.tail))
@@ -1103,6 +1388,11 @@ def draw_frontier(
             setting=found.tail, current=tail_risk.figures(book.weights, found.tail)
         ),
         black_litterman=found.black_litterman,
+        robust=None
+        if found.robust is None
+        else RobustReport(
+            setting=found.robust, current=_worst(found, book.weights, found.robust)
+        ),
     )
 
 

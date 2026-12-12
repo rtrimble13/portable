@@ -169,6 +169,14 @@ def test_no_solve_sets_a_time_limit() -> None:
     for solver in SolverName:
         for cap in (None, 100):
             assert not [k for k in _options(solver, cap) if "time" in k.lower()]
+    tightened = _options(SolverName.CLARABEL, None, D("1E-12"))
+    assert not [k for k in tightened if "time" in k.lower()]
+    assert tightened == {"tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12}
+
+
+def test_a_tolerance_is_clarabels_alone() -> None:
+    with pytest.raises(ValidationError, match="Clarabel only"):
+        _options(SolverName.HIGHS, None, D("1E-12"))
 
 
 def test_integer_programs_go_to_highs_on_one_thread() -> None:

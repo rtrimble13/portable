@@ -1,0 +1,21 @@
+Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)
+
+Asset  Current   Target   Change
+-----  -------  -------  -------
+ALFA    35.00%  0.0 bps  -35.00%
+BRAV    25.00%   84.02%   59.02%
+CHAR    20.00%  0.0 bps  -20.00%
+ECHO    20.00%   15.98%   -4.02%
+
+  Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
+  Objective: robust mean-variance, the worst expected return within the ellipsoid less delta / 2 x variance, delta 3, kappa 3.080215745168048 at a confidence of 0.95.
+  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+  Expected returns: historical, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.
+  Expected return, ex ante: 16.99% for the book, 20.17% at the target.
+  Volatility, ex ante and annualized: 2.73% for the book, 1.60% at the target.
+  Robust: the worst expected return within the ellipsoid (m - mu)' Omega^-1 (m - mu) <= kappa^2, mu'w - kappa sqrt(w' Omega w). Omega is the historical mean's sampling error: the ledoit_wolf covariance x 12 / 11 months; kappa 3.080215745168048, the root of chi-square's quantile at a confidence of 0.95 with 4 degrees of freedom, one per asset whose expected return is uncertain.
+  Worst-case expected return, ex ante and in Decimal: 8.20% for the book, 15.03% at the target.
+  Constraints: budget (default), box (default). Active at the target: budget, box.
+  Turnover, one-way and cash included: 59.02%. Securities bought 59.02%, sold 59.02%; rotation 59.02%.
+  Solver: CLARABEL 0.11.1 through cvxpy 1.9.4, optimal in 9 iterations; primal residual 3.4E-11, dual residual 1.1E-9, duality gap 3.8E-8; worst constraint violation 2.2E-16 (tolerance 1.0E-7).
+  Covariance of the 4 assets with variance: rank 4, condition number 36.

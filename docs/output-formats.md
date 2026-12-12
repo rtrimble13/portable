@@ -341,7 +341,7 @@ addition.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
-`po optimize` (`po-optimize-1.4`, ADR 0061) is a target allocation beside
+`po optimize` (`po-optimize-1.5`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
 
@@ -432,8 +432,47 @@ and change.
   otherwise. A view's `posterior_value` need not lie between its
   `prior_value` and its `return`: other views on correlated assets move it
   too.
+- **Log utility, robust and resampled mean-variance** (new in 1.5, issue
+  #90). `objective.name` may be `log_utility`, `robust_mean_variance` or
+  `resampled_mean_variance`.
+  - `log_utility` is null unless the objective is log utility. It gives:
+    - `measure`, the mean of ln(1 + R_t w) over the scenarios, with
+      `horizon` fixed `monthly` and `annualized` fixed `false`;
+    - the scenario count;
+    - the `current` and `target` growth in `Decimal`. `current` is null
+      when a scenario loses the whole book or more, and a warning says so.
 
-`po frontier` (`po-frontier-1.2`, ADR 0061) is the constrained efficient
+    `tail_risk` gives the scenarios.
+  - `robust` is null unless the objective is robust mean-variance. It
+    gives:
+    - the `confidence`;
+    - `kappa`, the root of the chi-square quantile, and `dof`, the assets
+      whose expected return is uncertain;
+    - `omega_source` (`historical` or `black_litterman`), with
+      `omega_method` describing it, and `observations`, the months behind
+      a historical Omega (null otherwise);
+    - `omega` itself, annualized;
+    - `worst_case_expected_return` for the `current` book and the `target`,
+      in `Decimal`.
+
+    `objective.parameters` repeats the confidence, kappa and dof.
+  - `resampling` is null unless the objective is resampled mean-variance.
+    It gives:
+    - the `count` and `seed`, the `generator` (PCG64), the `observations`
+      in each draw, and the `distribution`;
+    - the `covariance` method, its `ewma_lambda`, and `expected`, fixed
+      `sample mean`: the estimators applied to each draw;
+    - each asset's `spread`, its weight's standard deviation across the
+      draws;
+    - the solver, its version and modeller, the `fewest` and `most`
+      iterations, and the worst violation over the draws and at the
+      average.
+
+    Each row then carries `spread`. Many solves stand behind the target,
+    so every solver field of `diagnostics` is null and `conditioning` is
+    given.
+
+`po frontier` (`po-frontier-1.3`, ADR 0061) is the constrained efficient
 frontier for the book's assets, with the book beside it.
 
 - **`rows`** hold one point each: `point`, `expected_return`, `volatility`
@@ -460,6 +499,18 @@ frontier for the book's assets, with the book beside it.
   `po optimize`'s shape, and is null without `--expected black_litterman`.
   With it, every point is solved and measured on the posterior's
   covariance. `hashes` adds `views` and `prior`.
+- **Robust** (new in 1.3, issue #90). `risk` may be `robust`: each point
+  then has the least variance for at least its floor in the worst-case
+  expected return.
+  - `frontier.spacing` is `even_in_worst_case_expected_return`, and its
+    ends are `lowest_worst_case_expected_return` and
+    `highest_worst_case_expected_return`. `lowest_expected_return` and
+    `highest_expected_return` are null.
+  - Each point's `worst_case_expected_return`, and each row's `worst_case`,
+    are that point's.
+  - `robust` has `po optimize`'s shape and gives the book's worst case; its
+    `target` is null.
+  - Each of these is null or absent without `--risk robust`.
 
 `po propose` (`po-propose-1.2`, ADR 0061, issues #15, #16 and #36) is the trades that move
 each account of a `.port` to a target, a custom `.bmk`'s membership on

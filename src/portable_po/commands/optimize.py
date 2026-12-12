@@ -6,8 +6,10 @@ table is the weights; every estimate, constraint and solver diagnostic is a
 footnote in `table` and `markdown`, and a field in `json`. For risk parity,
 HRP and maximum diversification, each asset's share of the target's risk is
 a column. With ``--scenarios``, the book's and the target's monthly CVaR
-and VaR are footnotes and a field, and minimum CVaR and a ``[cvar]`` cap
-can be solved. With
+and VaR are footnotes and a field, and minimum CVaR, log utility and a
+``[cvar]`` cap can be solved. Robust mean-variance reports the worst
+expected return within its ellipsoid, and resampled mean-variance each
+weight's spread across its draws, as a column. With
 ``--write-to``, the target is written into a custom `.bmk` as a dated
 reconstitution by
 :func:`portable_core.services.optimization_writeback.write_back`, and the
@@ -25,7 +27,14 @@ import typer
 
 from portable_core.cli.context import parse_date
 from portable_core.errors import UsageError
-from portable_core.formatters import Column, ColumnKind, CommandResult, Table, rate
+from portable_core.formatters import (
+    Column,
+    ColumnKind,
+    CommandResult,
+    Table,
+    rate,
+    scientific,
+)
 from portable_core.optimize.methods import Linkage
 from portable_core.optimize.problem import Objective, Optimized
 from portable_core.services import optimization
@@ -47,6 +56,7 @@ from portable_po.commands._shared import (
     PriorOption,
     RaggedOption,
     RisklessOption,
+    RobustConfidenceOption,
     ScenarioCountOption,
     ScenariosOption,
     SeedOption,
@@ -56,7 +66,7 @@ from portable_po.commands._shared import (
 
 __all__ = ["DEFAULT_COVARIANCE", "SCHEMA", "optimize_command"]
 
-SCHEMA = "po-optimize-1.4.json"
+SCHEMA = "po-optimize-1.5.json"
 
 
 def optimize_command(
@@ -65,7 +75,9 @@ def optimize_command(
         typer.Option(
             "--objective",
             help=(
-                "minimum_variance, mean_variance, minimum_cvar (with --scenarios), "
+                "minimum_variance, mean_variance, robust_mean_variance (with "
+                "--robust-confidence), resampled_mean_variance (with --resamples and "
+                "--resample-seed), minimum_cvar or log_utility (each with --scenarios), "
                 "risk_parity, hrp or maximum_diversification. Required: there is no "
                 "default."
             ),
@@ -106,6 +118,27 @@ def optimize_command(
     views: ViewsOption = None,
     prior: PriorOption = None,
     tau: TauOption = None,
+    robust_confidence: RobustConfidenceOption = None,
+    resamples: Annotated[
+        int | None,
+        typer.Option(
+            "--resamples",
+            help=(
+                "Resampled mean-variance's draws, each a history as long as the one read, "
+                "estimated as it was. No default."
+            ),
+        ),
+    ] = None,
+    resample_seed: Annotated[
+        int | None,
+        typer.Option(
+            "--resample-seed",
+            help=(
+                "The draws' seed, PCG64: the same seed, the same draws. Its own, not "
+                "--seed's. No default."
+            ),
+        ),
+    ] = None,
     risk_budgets: Annotated[
         Path | None,
         typer.Option(
@@ -188,6 +221,15 @@ def optimize_command(
     and covariance are what every objective then reads. tau defaults to one
     over the months the covariance read, stated on the output.
 
+    Log utility (Kelly) is the most mean monthly log growth over --scenarios,
+    solved exactly, with no fractional Kelly. Robust mean-variance takes the
+    worst expected return within an ellipsoid sized by --robust-confidence;
+    its Omega is a historical mean's sampling error, or Black-Litterman's
+    posterior uncertainty, and is refused for equilibrium or supplied
+    returns. Resampled mean-variance averages mean-variance over --resamples
+    draws from --resample-seed, each re-estimated the same way, and reports
+    each weight's spread.
+
     Theoretical: an allocation no assets earned a return on. It is never
     linked to a track record (PORT-GIPS-J04).
 
@@ -212,6 +254,8 @@ def optimize_command(
             risk_budgets=budgets,
             risk_budgets_source=source,
             linkage=shared.choice(Linkage, linkage, "--linkage"),
+            resamples=resamples,
+            resample_seed=resample_seed,
             **shared.estimation(
                 command="optimize",
                 covariance=covariance,
@@ -232,6 +276,7 @@ def optimize_command(
                 views=views,
                 prior=prior,
                 tau=tau,
+                robust_confidence=robust_confidence,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -344,6 +389,9 @@ def _data(
             "conditioning": shared.conditioning_json(opt.conditioning),
         },
         "black_litterman": shared.black_litterman_json(found.black_litterman),
+        "robust": shared.robust_json(found.robust),
+        "log_utility": _growth_json(found.growth),
+        "resampling": _resampling_json(found),
         "hashes": shared.hashes_json(found.hashes),
         "write_back": None
         if path is None or written is None
@@ -351,8 +399,51 @@ def _data(
     }
 
 
+def _growth_json(found: optimization.GrowthReport | None) -> dict[str, Any] | None:
+    if found is None:
+        return None
+    return {
+        "horizon": "monthly",
+        "annualized": False,
+        "measure": "mean of ln(1 + R_t w) over the scenarios",
+        "scenarios": found.scenarios,
+        "current": found.current,
+        "target": found.target,
+    }
+
+
+def _resampling_json(found: optimization.Optimization) -> dict[str, Any] | None:
+    record = found.optimized.resampling
+    if record is None:
+        return None
+    asked = record.resample
+    return {
+        "count": asked.count,
+        "seed": asked.seed,
+        "generator": "PCG64",
+        "observations": asked.observations,
+        "distribution": "multivariate normal at the stated expected returns and covariance",
+        "covariance": str(asked.method),
+        "ewma_lambda": asked.ewma_lambda,
+        "expected": "sample mean",
+        "spread": [
+            {"asset": a, "sd": sd}
+            for a, sd in zip(found.optimized.assets, record.spread, strict=True)
+        ],
+        "solver": record.solver,
+        "solver_version": record.solver_version,
+        "modeller": record.modeller,
+        "iterations": None
+        if record.iterations is None
+        else {"fewest": record.iterations[0], "most": record.iterations[1]},
+        "max_violation": record.max_violation,
+        "average_violation": record.average_violation,
+    }
+
+
 def _solve_json(opt: Optimized) -> dict[str, Any]:
-    """The solve's diagnostics; for HRP, which solves nothing, each is null."""
+    """The solve's diagnostics; null for HRP, which solves nothing, and for
+    resampling, whose many solves are recorded under ``resampling``."""
     if opt.solved is not None:
         return shared.solve_json(opt.solved)
     return {
@@ -416,6 +507,48 @@ def _objective_note(found: optimization.Optimization) -> str:
             return (
                 "Objective: mean-variance, expected return less delta / 2 x variance, delta "
                 f"{parameters['risk_aversion']}."
+            )
+        case Objective.ROBUST_MEAN_VARIANCE:
+            return (
+                "Objective: robust mean-variance, the worst expected return within the "
+                "ellipsoid less delta / 2 x variance, delta "
+                f"{parameters['risk_aversion']}, kappa {parameters['kappa']} at a "
+                f"confidence of {parameters['robust_confidence']}."
+            )
+        case Objective.RESAMPLED_MEAN_VARIANCE:
+            record = opt.resampling
+            assert record is not None
+            took = (
+                f", in {record.iterations[0]} to {record.iterations[1]} iterations"
+                if record.iterations is not None
+                else ""
+            )
+            return (
+                "Objective: resampled mean-variance (Michaud), mean-variance at delta "
+                f"{parameters['risk_aversion']} averaged over {parameters['resamples']} "
+                f"draws, seed {parameters['seed']} (PCG64), each "
+                f"{parameters['observations']} months from the multivariate normal at the "
+                "stated expected returns and covariance, estimated by the sample mean and "
+                f"the {parameters['covariance']} covariance, and solved under the same "
+                f"constraints by {record.solver} {record.solver_version}{took}; worst "
+                f"violation {scientific(record.max_violation)} over the draws and "
+                f"{scientific(record.average_violation)} at the average. Spread: each "
+                "weight's standard deviation across the draws."
+            )
+        case Objective.LOG_UTILITY:
+            growth = found.growth
+            assert growth is not None
+            book = (
+                "none (a scenario loses it all)"
+                if growth.current is None
+                else rate(growth.current)
+            )
+            return (
+                "Objective: log utility (Kelly), the most mean monthly log growth, "
+                f"ln(1 + R_t w) averaged over the {parameters['scenarios']} scenarios, "
+                "solved exactly on the exponential cone; its risk aversion is one, and no "
+                f"fractional Kelly is offered. Monthly log growth: {book} for the book, "
+                f"{rate(growth.target)} at the target, never annualized."
             )
         case Objective.RISK_PARITY:
             budgets = (
@@ -492,6 +625,8 @@ def _notes(
         f"Volatility, ex ante and annualized: {rate(found.current.volatility)} for the "
         f"book, {rate(found.target.volatility)} at the target."
     )
+    if found.robust is not None:
+        notes.extend(shared.robust_notes(found.robust, "at the target"))
     if found.tail is not None:
         notes.extend(shared.tail_notes(found.tail, "at the target"))
     notes.append(shared.constraints_note(opt, "at the target"))
@@ -512,13 +647,14 @@ def _notes(
             "Risk share: each asset's part of the target's variance, w_i (Sigma w)_i / "
             "w' Sigma w, computed from the weights in Decimal; the shares sum to 1."
         )
-    notes.append(
-        shared.solver_note(opt.solved)
-        if opt.solved is not None
-        else "Solver: none. HRP is an algorithm, not a program: each step is fixed by the "
-        "covariance and the assets' order, and its weights are checked against the "
-        "budget and long-only rows."
-    )
+    if opt.solved is not None:
+        notes.append(shared.solver_note(opt.solved))
+    elif opt.resampling is None:
+        notes.append(
+            "Solver: none. HRP is an algorithm, not a program: each step is fixed by the "
+            "covariance and the assets' order, and its weights are checked against the "
+            "budget and long-only rows."
+        )
     notes.append(shared.conditioning_note(opt.conditioning, "the target"))
     if path is not None and written is not None:
         notes.append(_write_back_note(path, written))
@@ -543,6 +679,12 @@ def _render(
             for a in bl.posterior.expected.assets
         }
     )
+    record = found.optimized.resampling
+    spread = (
+        None
+        if record is None
+        else dict(zip(found.optimized.assets, record.spread, strict=True))
+    )
     table = Table(
         title=(
             f"Target beside the book: {book.name}, {book.as_of.isoformat()} "
@@ -559,6 +701,7 @@ def _render(
                 if found.risk is None
                 else (Column("risk_share", "Risk share", ColumnKind.RATE),)
             ),
+            *(() if spread is None else (Column("spread", "Spread", ColumnKind.RATE),)),
             *(
                 ()
                 if bl is None
@@ -576,6 +719,7 @@ def _render(
                 "change": line.change,
                 **({} if written is None else {"written": shares[line.asset]}),
                 **({} if found.risk is None else {"risk_share": found.risk.shares[line.asset]}),
+                **({} if spread is None else {"spread": spread[line.asset]}),
                 **(
                     {}
                     if bl is None

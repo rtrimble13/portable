@@ -54,6 +54,7 @@ __all__ = [
     "ReturnsMethod",
     "ScenarioMethod",
     "Scenarios",
+    "covariance_of",
     "estimate_covariance",
     "expected_returns",
     "ledoit_wolf",
@@ -432,6 +433,35 @@ def _pairwise(history: History, assets: Sequence[str]) -> Array:
     return out
 
 
+def _monthly(
+    x: Array, method: CovarianceMethod, ewma_lambda: Decimal | None
+) -> tuple[Array, tuple[tuple[str, str], ...]]:
+    """*x*'s monthly covariance by *method*, and what the method found on the way."""
+    if method is CovarianceMethod.SAMPLE:
+        return np.atleast_2d(np.cov(x, rowvar=False, ddof=1)), ()
+    if method is CovarianceMethod.LEDOIT_WOLF:
+        monthly, shrinkage = ledoit_wolf(x)
+        return monthly, (("shrinkage", str(shrinkage)),)
+    if method is CovarianceMethod.OAS:
+        monthly, shrinkage = oas(x)
+        return monthly, (("shrinkage", str(shrinkage)),)
+    if ewma_lambda is None:
+        raise _refuse("EWMA has no default lambda", remedy="State it, between 0 and 1.")
+    return _ewma(x, ewma_lambda), (("lambda", str(ewma_lambda)),)
+
+
+def covariance_of(
+    x: Array, method: CovarianceMethod, ewma_lambda: Decimal | None = None
+) -> Array:
+    """The monthly covariance of the returns *x* (one row a month), by *method*.
+
+    What :func:`estimate_covariance` computes on a whole window, for returns
+    that are not a :class:`History`: resampling's draws (#90, part 3b), each
+    estimated exactly as the history was.
+    """
+    return _monthly(x, method, ewma_lambda)[0]
+
+
 def estimate_covariance(
     history: History,
     method: CovarianceMethod,
@@ -476,19 +506,8 @@ def estimate_covariance(
     if window.ragged is Ragged.PAIRWISE:
         monthly = _pairwise(history, risky)
     else:
-        x = _matrix(history, risky, window.months)
-        if method is CovarianceMethod.SAMPLE:
-            monthly = np.atleast_2d(np.cov(x, rowvar=False, ddof=1))
-        elif method is CovarianceMethod.LEDOIT_WOLF:
-            monthly, shrinkage = ledoit_wolf(x)
-            parameters.append(("shrinkage", str(shrinkage)))
-        elif method is CovarianceMethod.OAS:
-            monthly, shrinkage = oas(x)
-            parameters.append(("shrinkage", str(shrinkage)))
-        else:
-            assert ewma_lambda is not None
-            monthly = _ewma(x, ewma_lambda)
-            parameters.append(("lambda", str(ewma_lambda)))
+        monthly, found = _monthly(_matrix(history, risky, window.months), method, ewma_lambda)
+        parameters.extend(found)
     parameters.append(("numpy", _version("numpy")))
 
     annual = monthly * PERIODS_PER_YEAR

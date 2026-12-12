@@ -1,0 +1,356 @@
+{
+  "$schema": "po-optimize-1.5.json",
+  "as_of": "2025-12-31",
+  "command": "optimize",
+  "data": {
+    "active": [
+      "budget",
+      "box"
+    ],
+    "bands": [],
+    "black_litterman": null,
+    "book": {
+      "added": [],
+      "as_of": "2025-12-31",
+      "name": "Example model portfolio, custom weights",
+      "source": "bmk",
+      "total_market_value": null
+    },
+    "columns": [
+      {
+        "header": "Asset",
+        "key": "asset",
+        "kind": "text"
+      },
+      {
+        "header": "Current",
+        "key": "current",
+        "kind": "rate"
+      },
+      {
+        "header": "Target",
+        "key": "target",
+        "kind": "rate"
+      },
+      {
+        "header": "Change",
+        "key": "change",
+        "kind": "rate"
+      },
+      {
+        "header": "Spread",
+        "key": "spread",
+        "kind": "rate"
+      }
+    ],
+    "constraints": [
+      {
+        "active": true,
+        "default": true,
+        "kind": "budget",
+        "name": "budget",
+        "parameters": {
+          "total": "1"
+        },
+        "rows": [
+          {
+            "active": true,
+            "bound": "1",
+            "label": "budget: sum = 1",
+            "sense": "==",
+            "value": "0.9999999999999971"
+          }
+        ]
+      },
+      {
+        "active": true,
+        "default": true,
+        "kind": "box",
+        "name": "box",
+        "parameters": {
+          "default_lower": "0",
+          "default_upper": "none"
+        },
+        "rows": [
+          {
+            "active": false,
+            "bound": "0",
+            "label": "box: ALFA >= 0",
+            "sense": ">=",
+            "value": "0.14623683493623377"
+          },
+          {
+            "active": false,
+            "bound": "0",
+            "label": "box: BRAV >= 0",
+            "sense": ">=",
+            "value": "0.2449708317638407"
+          },
+          {
+            "active": true,
+            "bound": "0",
+            "label": "box: CHAR >= 0",
+            "sense": ">=",
+            "value": "0.00000000031074104834969013"
+          },
+          {
+            "active": false,
+            "bound": "0",
+            "label": "box: ECHO >= 0",
+            "sense": ">=",
+            "value": "0.6087923329891817"
+          }
+        ]
+      }
+    ],
+    "covariance": {
+      "annualized_by": "x12",
+      "coverage": [
+        {
+          "asset": "ALFA",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "BRAV",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "CHAR",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        },
+        {
+          "asset": "ECHO",
+          "first_month": "2025-02-28",
+          "observations": 11,
+          "riskless": false
+        }
+      ],
+      "input_hash": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "is_default": true,
+      "method": "ledoit_wolf",
+      "months": [
+        "2025-02-28",
+        "2025-03-31",
+        "2025-04-30",
+        "2025-05-31",
+        "2025-06-30",
+        "2025-07-31",
+        "2025-08-31",
+        "2025-09-30",
+        "2025-10-31",
+        "2025-11-30",
+        "2025-12-31"
+      ],
+      "observations": 11,
+      "parameters": {
+        "annualization": "12",
+        "fewer_observations_than_assets": "false",
+        "frequency": "monthly",
+        "numpy": "2.5.5",
+        "ragged": "none",
+        "shrinkage": "0.09683943848678508"
+      },
+      "short": [],
+      "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "current": {
+      "expected_return": "0.1699077434089202094804008905239199",
+      "expected_return_source": "po optimize: the current allocation's expected return, ex ante",
+      "volatility": "0.02732803315129992948281955270058827"
+    },
+    "diagnostics": {
+      "conditioning": {
+        "condition_number": "36.2",
+        "degenerate": false,
+        "rank": 4,
+        "risky_assets": 4
+      },
+      "dual_residual": null,
+      "duality_gap": null,
+      "feasibility_tolerance": null,
+      "iterations": null,
+      "max_violation": null,
+      "modeller": null,
+      "options": null,
+      "primal_residual": null,
+      "solver": null,
+      "solver_version": null,
+      "status": null
+    },
+    "expected_returns": {
+      "input_hash": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "method": "historical",
+      "months": [
+        "2025-02-28",
+        "2025-03-31",
+        "2025-04-30",
+        "2025-05-31",
+        "2025-06-30",
+        "2025-07-31",
+        "2025-08-31",
+        "2025-09-30",
+        "2025-10-31",
+        "2025-11-30",
+        "2025-12-31"
+      ],
+      "observations": 11,
+      "parameters": {
+        "annualization": "12",
+        "frequency": "monthly",
+        "mean": "arithmetic",
+        "ragged": "none"
+      },
+      "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close",
+      "values": [
+        {
+          "asset": "ALFA",
+          "value": "0.2248621394522255813615398366830437"
+        },
+        {
+          "asset": "BRAV",
+          "value": "0.1898523386633866488508635509676448"
+        },
+        {
+          "asset": "CHAR",
+          "value": "-0.04517496827941985195349180933866072"
+        },
+        {
+          "asset": "ECHO",
+          "value": "0.2638895179533928209092221090533774"
+        }
+      ]
+    },
+    "footnotes": [
+      "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
+      "Objective: resampled mean-variance (Michaud), mean-variance at delta 100 averaged over 50 draws, seed 7 (PCG64), each 11 months from the multivariate normal at the stated expected returns and covariance, estimated by the sample mean and the ledoit_wolf covariance, and solved under the same constraints by CLARABEL 0.11.1, in 6 to 10 iterations; worst violation 2.4E-14 over the draws and 2.9E-15 at the average. Spread: each weight's standard deviation across the draws.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Expected returns: historical, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.",
+      "Expected return, ex ante: 16.99% for the book, 24.00% at the target.",
+      "Volatility, ex ante and annualized: 2.73% for the book, 3.20% at the target.",
+      "Constraints: budget (default), box (default). Active at the target: budget, box.",
+      "Turnover, one-way and cash included: 40.88%. Securities bought 40.88%, sold 40.88%; rotation 40.88%.",
+      "Covariance of the 4 assets with variance: rank 4, condition number 36."
+    ],
+    "hashes": {
+      "book": "4600606457740624799e0d830ac36480ecc0416a91db2c3f41894469acf42876",
+      "constraints": null,
+      "expected_returns": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "parameters": "9446743f6eb014c9667d4ffd1f77d358d3358e640b5fdebdf295cce2066e6cf4",
+      "prior": null,
+      "scenarios": null,
+      "views": null
+    },
+    "log_utility": null,
+    "objective": {
+      "findings": {},
+      "name": "resampled_mean_variance",
+      "parameters": {
+        "covariance": "ledoit_wolf",
+        "generator": "PCG64",
+        "observations": "11",
+        "resamples": "50",
+        "risk_aversion": "100",
+        "seed": "7"
+      },
+      "risk_budgets_source": null
+    },
+    "resampling": {
+      "average_violation": "0.0000000000000029",
+      "count": 50,
+      "covariance": "ledoit_wolf",
+      "distribution": "multivariate normal at the stated expected returns and covariance",
+      "ewma_lambda": null,
+      "expected": "sample mean",
+      "generator": "PCG64",
+      "iterations": {
+        "fewest": 6,
+        "most": 10
+      },
+      "max_violation": "0.000000000000024",
+      "modeller": "cvxpy 1.9.4",
+      "observations": 11,
+      "seed": 7,
+      "solver": "CLARABEL",
+      "solver_version": "0.11.1",
+      "spread": [
+        {
+          "asset": "ALFA",
+          "sd": "0.2274489714"
+        },
+        {
+          "asset": "BRAV",
+          "sd": "0.2861186028"
+        },
+        {
+          "asset": "CHAR",
+          "sd": "0.0000000004"
+        },
+        {
+          "asset": "ECHO",
+          "sd": "0.2831278215"
+        }
+      ]
+    },
+    "risk": null,
+    "robust": null,
+    "rows": [
+      {
+        "asset": "ALFA",
+        "change": "-0.2037631651",
+        "current": "0.35",
+        "spread": "0.2274489714",
+        "target": "0.1462368349"
+      },
+      {
+        "asset": "BRAV",
+        "change": "-0.0050291682",
+        "current": "0.25",
+        "spread": "0.2861186028",
+        "target": "0.2449708318"
+      },
+      {
+        "asset": "CHAR",
+        "change": "-0.1999999997",
+        "current": "0.20",
+        "spread": "0.0000000004",
+        "target": "0.0000000003"
+      },
+      {
+        "asset": "ECHO",
+        "change": "0.4087923330",
+        "current": "0.20",
+        "spread": "0.2831278215",
+        "target": "0.6087923330"
+      }
+    ],
+    "tail_risk": null,
+    "target": {
+      "expected_return": "0.2400453281594199265760851299353753",
+      "expected_return_source": "po optimize: the target allocation's expected return, ex ante",
+      "volatility": "0.03201453662138169405159687080610483"
+    },
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record."
+    },
+    "title": "Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)",
+    "turnover": {
+      "bought": "0.4087923330",
+      "one_way": "0.4087923330",
+      "rotation": "0.4087923330",
+      "sold": "0.4087923330"
+    },
+    "write_back": null
+  },
+  "disclaimer": null,
+  "portfolio": "Example model portfolio, custom weights",
+  "schema_version": "1.0",
+  "warnings": []
+}

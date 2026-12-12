@@ -1,5 +1,5 @@
 {
-  "$schema": "po-optimize-1.4.json",
+  "$schema": "po-optimize-1.5.json",
   "as_of": "2025-12-31",
   "command": "optimize",
   "data": {
@@ -434,6 +434,7 @@
       "scenarios": null,
       "views": "7b57ec3cd719a58a8639411cf238c3f89e85921a8eededc0c85267fb36c98c50"
     },
+    "log_utility": null,
     "objective": {
       "findings": {},
       "name": "mean_variance",
@@ -442,7 +443,9 @@
       },
       "risk_budgets_source": null
     },
+    "resampling": null,
     "risk": null,
+    "robust": null,
     "rows": [
       {
         "asset": "ALFA",

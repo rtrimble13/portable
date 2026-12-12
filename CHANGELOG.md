@@ -18,6 +18,45 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-12
+
+### Added
+
+- **Log utility, robust and resampled mean-variance in `po optimize`, and a
+  robust `po frontier`** (issue #90, part 3b,
+  [ADR 0061](docs/adr/0061-po-from-first-principles.md)). This completes
+  #90.
+  - **`--objective log_utility`** (Kelly) maximizes the mean log growth over
+    monthly `--scenarios`, which are required. It takes no expected returns
+    and no risk aversion. The book's and target's growth are reported in
+    `Decimal`, monthly and never annualized. The book's growth is null, with
+    a warning, when a scenario loses the whole book. It matches the coin's
+    closed form within 1e-8.
+  - **`--objective robust_mean_variance`** maximizes the worst expected
+    return in an ellipsoid around the estimate, less the variance term.
+    - **`--robust-confidence`** sizes the ellipsoid, as the root of the
+      chi-square quantile with one degree of freedom per uncertain asset.
+      It has no default.
+    - **Omega is read from the expected returns' source.** For historical
+      returns it is the mean's sampling error, 12 Sigma / T. For
+      Black-Litterman it is the posterior's uncertainty in its mean.
+      Equilibrium and supplied returns state no error and are refused.
+    - **The worst case** for the book and the target is reported in
+      `Decimal`.
+  - **`--objective resampled_mean_variance`** (Michaud) averages the
+    mean-variance targets of `--resamples` simulated histories, drawn from
+    `--resample-seed`. Both are required. Each history is estimated again
+    by the same estimators and solved under the same constraints, and each
+    weight's spread across the draws is reported. The seed is separate from
+    `--seed`, so resampling never repeats the Monte Carlo scenarios' draws.
+  - **`po frontier --risk robust`** spaces its points evenly in the
+    worst-case expected return, from minimum variance to the highest worst
+    case, and gives each point's worst case.
+  - **Output schemas** `po-optimize-1.5` and `po-frontier-1.3` add
+    `robust`, `log_utility`, `resampling`, each row's `spread`, and the
+    frontier's worst-case fields. They are null where they do not apply, and
+    a request that states none of the new flags hashes as before.
+
 ## [0.27.0] - 2026-12-11
 
 ### Added

@@ -1,0 +1,1516 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/po-optimize-1.5.json",
+  "title": "po optimize",
+  "description": "A target allocation beside the book it started from (ADR 0061, issue #18): one row per asset with its current weight, the target and the change. Beside them, everything that produced the target: the objective and its parameters, the covariance and expected returns with their provenance, every constraint with its rows and whether each binds, the turnover, the solver's diagnostics with the covariance's conditioning, and a hash of every input. Theoretical: `theoretical.is_supplemental` is always true, the result is estimated ex ante, and it is never linked to a track record (PORT-GIPS-J04, I11). The GIPS disclaimer is null: this is not a performance report. Every decimal is a string at full precision. Version 1.1, from 1.0 (issue #18): `write_back`, null unless the target was written into a custom .bmk with --write-to, records the reconstitution: the file, the index, the date its membership holds from and the one before it, the reason, the precision the weights were stated to by largest remainder, each member's written weight beside the solver's and the move between them, what dropped, the largest move, and the note kept on the row. Each row then carries `written`, the weight written. `dry_run` is true when the write was rolled back. Nothing in 1.0 changed. Version 1.2, from 1.1 (issue #90): `objective.name` adds risk_parity, hrp and maximum_diversification. `objective.findings` records what the method found on the way (HRP's `leaf_order`, maximum diversification's `dinkelbach_steps`), empty for the others, and `objective.risk_budgets_source` names the file risk parity's stated budgets came from and its SHA-256, null otherwise. `risk`, null for minimum variance and mean-variance, gives each asset's share of the target's variance, computed in Decimal and summing to 1, and for maximum diversification each side's diversification ratio; each row then carries `risk_share`. For HRP, which solves no program, every solver field of `diagnostics` is null. Nothing in 1.1 changed for the objectives it had. Version 1.3, from 1.2 (issue #90): `objective.name` adds minimum_cvar, the least mean monthly loss in the worst 1 - confidence of a scenario set, with `objective.parameters` stating its `confidence` and `horizon`. `tail_risk`, null unless --scenarios was named, records the scenario set with its provenance, the confidence and whether it was the default, and the book's and the target's monthly CVaR and VaR in Decimal; a constraint of kind `cvar` caps the target's. `hashes.scenarios` is the scenario set's input hash, null without one. Nothing in 1.2 changed. Version 1.4, from 1.3 (issue #90): `black_litterman`, null unless --expected black_litterman was named, records the prior the equilibrium pi = delta Sigma w was read from (the book's own weights, or a .bmk's with its file and SHA-256) with each asset's weight, delta, tau and whether it was the default (one over the months the covariance read), the equilibrium, each view as written with its variance omega and whether that was He and Litterman's or Idzorek's, the view portfolio's equilibrium and posterior returns, the posterior expected returns, and the posterior covariance with its provenance, which is the risk model the solve and every figure read. Every return is annualized and in excess of the riskless rate. `covariance` remains the estimate the posterior came from, and `expected_returns` the posterior's. Each row then carries `equilibrium` and `posterior`. `hashes.views` is the views file's SHA-256 and `hashes.prior` a prior .bmk's, each null otherwise. Nothing in 1.3 changed. Version 1.5, from 1.4 (issue #90): `objective.name` adds log_utility, robust_mean_variance and resampled_mean_variance. `log_utility`, null otherwise, gives the book's and the target's mean monthly log growth over the scenarios, in Decimal. `robust`, null unless robust mean-variance, gives Omega with its source (a historical mean's sampling error, or the Black-Litterman posterior's own uncertainty), the confidence, kappa, its degrees of freedom, and the book's and the target's worst expected return within the ellipsoid, in Decimal. `resampling`, null unless resampled mean-variance, records the draws, their seed and length, the estimators, each weight's spread across the draws and how they were solved; each row then carries `spread`, and every solver field of `diagnostics` is null, the draws' solves being recorded there. Nothing in 1.4 changed.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "optimize"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "book",
+        "objective",
+        "covariance",
+        "expected_returns",
+        "current",
+        "target",
+        "constraints",
+        "active",
+        "turnover",
+        "bands",
+        "diagnostics",
+        "hashes",
+        "write_back",
+        "risk",
+        "tail_risk",
+        "black_litterman",
+        "robust",
+        "log_utility",
+        "resampling"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "asset",
+              "current",
+              "target",
+              "change"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asset": {
+                "type": "string",
+                "minLength": 1
+              },
+              "current": {
+                "$ref": "#/$defs/decimal"
+              },
+              "target": {
+                "$ref": "#/$defs/decimal"
+              },
+              "change": {
+                "$ref": "#/$defs/decimal"
+              },
+              "written": {
+                "$ref": "#/$defs/decimal"
+              },
+              "risk_share": {
+                "$ref": "#/$defs/decimal"
+              },
+              "equilibrium": {
+                "$ref": "#/$defs/decimal"
+              },
+              "posterior": {
+                "$ref": "#/$defs/decimal"
+              },
+              "spread": {
+                "$ref": "#/$defs/decimal"
+              }
+            }
+          }
+        },
+        "dry_run": {
+          "const": true
+        },
+        "write_back": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "file",
+                "index_name",
+                "effective_date",
+                "previous_membership",
+                "reason",
+                "reconstitution_id",
+                "precision",
+                "apportionment",
+                "members",
+                "dropped",
+                "largest_move",
+                "note",
+                "build_required"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "index_name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effective_date": {
+                  "$ref": "#/$defs/date"
+                },
+                "previous_membership": {
+                  "$ref": "#/$defs/dateOrNull"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reconstitution_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "precision": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "apportionment": {
+                  "const": "largest_remainder"
+                },
+                "members": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "asset",
+                      "symbol",
+                      "security_id",
+                      "weight",
+                      "solver_weight",
+                      "move"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "asset": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "symbol": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "security_id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "weight": {
+                        "$ref": "#/$defs/decimal"
+                      },
+                      "solver_weight": {
+                        "$ref": "#/$defs/decimal"
+                      },
+                      "move": {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    }
+                  }
+                },
+                "dropped": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "largest_move": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "build_required": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "theoretical": {
+          "type": "object",
+          "required": [
+            "is_supplemental",
+            "statement"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "is_supplemental": {
+              "const": true
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "book": {
+          "type": "object",
+          "required": [
+            "source",
+            "name",
+            "as_of",
+            "total_market_value",
+            "added"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "enum": [
+                "bmk",
+                "port"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "as_of": {
+              "$ref": "#/$defs/date"
+            },
+            "total_market_value": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "added": {
+              "description": "Assets a constraints file brought into the universe at a weight of zero.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "objective": {
+          "type": "object",
+          "required": [
+            "name",
+            "parameters",
+            "findings",
+            "risk_budgets_source"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "enum": [
+                "minimum_variance",
+                "mean_variance",
+                "risk_parity",
+                "hrp",
+                "maximum_diversification",
+                "minimum_cvar",
+                "log_utility",
+                "robust_mean_variance",
+                "resampled_mean_variance"
+              ]
+            },
+            "parameters": {
+              "$ref": "#/$defs/textMap"
+            },
+            "findings": {
+              "$ref": "#/$defs/textMap"
+            },
+            "risk_budgets_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "risk": {
+          "description": "Null for minimum variance and mean-variance.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "shares",
+                "diversification_ratio"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "shares": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "asset",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "asset": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "share": {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    }
+                  }
+                },
+                "diversification_ratio": {
+                  "description": "Maximum diversification's: sum(w_i sd_i) / sqrt(w' Sigma w) for the book and the target; null for the other risk methods, and either side null when it has no variance.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "current",
+                        "target"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "current": {
+                          "$ref": "#/$defs/decimalOrNull"
+                        },
+                        "target": {
+                          "$ref": "#/$defs/decimalOrNull"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "covariance": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/provenance"
+            }
+          ],
+          "type": "object",
+          "required": [
+            "is_default",
+            "annualized_by",
+            "short",
+            "coverage"
+          ],
+          "properties": {
+            "is_default": {
+              "description": "Whether the method is the default, Ledoit-Wolf, rather than one named on the command line.",
+              "type": "boolean"
+            },
+            "annualized_by": {
+              "const": "x12"
+            },
+            "short": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "coverage": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "asset",
+                  "observations",
+                  "first_month",
+                  "riskless"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "asset": {
+                    "type": "string"
+                  },
+                  "observations": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "first_month": {
+                    "$ref": "#/$defs/dateOrNull"
+                  },
+                  "riskless": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "expected_returns": {
+          "description": "Null for minimum variance, which reads none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/provenance"
+                }
+              ],
+              "type": "object",
+              "required": [
+                "values"
+              ],
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "asset",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "asset": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "current": {
+          "$ref": "#/$defs/figures"
+        },
+        "target": {
+          "$ref": "#/$defs/figures"
+        },
+        "constraints": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "default",
+              "active",
+              "parameters",
+              "rows"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "parameters": {
+                "$ref": "#/$defs/textMap"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "sense",
+                    "bound",
+                    "value",
+                    "active"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "sense": {
+                      "enum": [
+                        "<=",
+                        ">=",
+                        "=="
+                      ]
+                    },
+                    "bound": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "value": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "active": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "turnover": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "one_way",
+                "bought",
+                "sold",
+                "rotation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "one_way": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "bought": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "sold": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "rotation": {
+                  "$ref": "#/$defs/decimal"
+                }
+              }
+            }
+          ]
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset",
+              "target",
+              "current",
+              "achieved",
+              "width",
+              "held",
+              "distance"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asset": {
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/decimal"
+              },
+              "current": {
+                "$ref": "#/$defs/decimal"
+              },
+              "achieved": {
+                "$ref": "#/$defs/decimal"
+              },
+              "width": {
+                "$ref": "#/$defs/decimal"
+              },
+              "held": {
+                "type": "boolean"
+              },
+              "distance": {
+                "$ref": "#/$defs/decimal"
+              }
+            }
+          }
+        },
+        "diagnostics": {
+          "description": "For HRP, which solves no program, and resampled mean-variance, whose draws are recorded under `resampling`, every field but `conditioning` is null.",
+          "type": "object",
+          "required": [
+            "solver",
+            "solver_version",
+            "modeller",
+            "status",
+            "iterations",
+            "options",
+            "feasibility_tolerance",
+            "max_violation",
+            "primal_residual",
+            "dual_residual",
+            "duality_gap",
+            "conditioning"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "solver": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "solver_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "modeller": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "iterations": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "options": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/textMap"
+                }
+              ]
+            },
+            "feasibility_tolerance": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "max_violation": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "primal_residual": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "dual_residual": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "duality_gap": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "conditioning": {
+              "type": "object",
+              "required": [
+                "risky_assets",
+                "rank",
+                "condition_number",
+                "degenerate"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "risky_assets": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rank": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "condition_number": {
+                  "description": "Null when the covariance is singular: then `degenerate` is true and more than one allocation may reach the optimum.",
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "degenerate": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "tail_risk": {
+          "description": "Null unless --scenarios was named. The scenario set and the one confidence CVaR is measured at, and the book's and the target's monthly CVaR and VaR, computed in Decimal from the weights over the scenarios. Monthly losses, positive a loss, never annualized.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "horizon",
+                "annualized",
+                "confidence",
+                "confidence_default",
+                "scenarios",
+                "current",
+                "target"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "horizon": {
+                  "const": "monthly"
+                },
+                "annualized": {
+                  "const": false
+                },
+                "confidence": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "confidence_default": {
+                  "description": "True when no --confidence was stated and 0.95 was used.",
+                  "type": "boolean"
+                },
+                "scenarios": {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/provenance"
+                    }
+                  ],
+                  "type": "object",
+                  "required": [
+                    "count",
+                    "tail_size"
+                  ],
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "historical",
+                        "block_bootstrap",
+                        "monte_carlo"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "tail_size": {
+                      "description": "(1 - confidence) x count, in Decimal: how many scenarios the tail holds, the last in part.",
+                      "$ref": "#/$defs/decimal"
+                    }
+                  }
+                },
+                "current": {
+                  "$ref": "#/$defs/tailFigures"
+                },
+                "target": {
+                  "description": "Null on a frontier, whose points carry their own.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/tailFigures"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "black_litterman": {
+          "description": "Null unless --expected black_litterman was named: the prior, the views and the posterior, every figure computed in Decimal.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/blackLitterman"
+            }
+          ]
+        },
+        "hashes": {
+          "type": "object",
+          "required": [
+            "book",
+            "history",
+            "expected_returns",
+            "constraints",
+            "scenarios",
+            "views",
+            "prior",
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "book": {
+              "$ref": "#/$defs/sha256"
+            },
+            "history": {
+              "$ref": "#/$defs/sha256"
+            },
+            "expected_returns": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "constraints": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "scenarios": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "views": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "prior": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "parameters": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "robust": {
+          "description": "Null unless robust mean-variance.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/robust"
+            }
+          ]
+        },
+        "log_utility": {
+          "description": "Null unless log utility.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/logUtility"
+            }
+          ]
+        },
+        "resampling": {
+          "description": "Null unless resampled mean-variance.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/resampling"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "$ref": "envelope-1.0.json#/$defs/decimal"
+    },
+    "assetValue": {
+      "type": "object",
+      "required": [
+        "asset",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    },
+    "assetWeight": {
+      "type": "object",
+      "required": [
+        "asset",
+        "weight"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weight": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    },
+    "blackLitterman": {
+      "type": "object",
+      "required": [
+        "basis",
+        "risk_aversion",
+        "tau",
+        "tau_default",
+        "prior",
+        "equilibrium",
+        "views_file",
+        "views",
+        "posterior",
+        "posterior_covariance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "annualized, in excess of the riskless rate"
+        },
+        "risk_aversion": {
+          "$ref": "#/$defs/decimal"
+        },
+        "tau": {
+          "$ref": "#/$defs/decimal"
+        },
+        "tau_default": {
+          "description": "True when no --tau was stated and one over the months the covariance read was used.",
+          "type": "boolean"
+        },
+        "prior": {
+          "type": "object",
+          "required": [
+            "kind",
+            "source",
+            "index",
+            "file",
+            "sha256",
+            "weights"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "book",
+                "index"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "index": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "file": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sha256": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "weights": {
+              "description": "One per asset of the book as extended, 0 where the prior holds none.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/assetWeight"
+              }
+            }
+          }
+        },
+        "equilibrium": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assetValue"
+          }
+        },
+        "views_file": {
+          "type": "object",
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "kind",
+              "weights",
+              "return",
+              "confidence",
+              "omega",
+              "omega_method",
+              "source",
+              "date",
+              "prior_value",
+              "posterior_value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "enum": [
+                  "absolute",
+                  "relative"
+                ]
+              },
+              "weights": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/assetWeight"
+                }
+              },
+              "return": {
+                "$ref": "#/$defs/decimal"
+              },
+              "confidence": {
+                "description": "Idzorek's confidence, in (0, 1]; null when none was stated.",
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "omega": {
+                "$ref": "#/$defs/decimal"
+              },
+              "omega_method": {
+                "enum": [
+                  "he_litterman",
+                  "idzorek"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "date": {
+                "$ref": "#/$defs/date"
+              },
+              "prior_value": {
+                "description": "The view portfolio's equilibrium return, p' pi.",
+                "$ref": "#/$defs/decimal"
+              },
+              "posterior_value": {
+                "description": "The view portfolio's posterior return, p' mu.",
+                "$ref": "#/$defs/decimal"
+              }
+            }
+          }
+        },
+        "posterior": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assetValue"
+          }
+        },
+        "posterior_covariance": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/provenance"
+            }
+          ],
+          "type": "object",
+          "required": [
+            "annualized_by",
+            "assets",
+            "matrix"
+          ],
+          "properties": {
+            "method": {
+              "const": "black_litterman_posterior"
+            },
+            "annualized_by": {
+              "const": "x12"
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "matrix": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/decimal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tailFigures": {
+      "type": "object",
+      "required": [
+        "cvar",
+        "var"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cvar": {
+          "$ref": "#/$defs/decimal"
+        },
+        "var": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    },
+    "decimalOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/decimal"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "dateOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/date"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "textMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source",
+        "method",
+        "parameters",
+        "months",
+        "observations",
+        "input_hash"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/textMap"
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "observations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "figures": {
+      "type": "object",
+      "required": [
+        "expected_return",
+        "expected_return_source",
+        "volatility"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "expected_return": {
+          "description": "Theoretical: an ex ante estimate, never an earned return. Null for minimum variance.",
+          "$ref": "#/$defs/decimalOrNull"
+        },
+        "expected_return_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "volatility": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    },
+    "robust": {
+      "description": "The ellipsoid around the expected returns, (m - mu)' Omega^-1 (m - mu) <= kappa^2, and the worst expected return within it, mu'w - kappa sqrt(w' Omega w), computed in Decimal from the weights reported.",
+      "type": "object",
+      "required": [
+        "basis",
+        "confidence",
+        "kappa",
+        "kappa_method",
+        "dof",
+        "omega_source",
+        "omega_method",
+        "observations",
+        "omega",
+        "worst_case_expected_return"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "annualized"
+        },
+        "confidence": {
+          "$ref": "#/$defs/decimal"
+        },
+        "kappa": {
+          "$ref": "#/$defs/decimal"
+        },
+        "kappa_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dof": {
+          "description": "The assets whose expected return is uncertain (Omega's diagonal positive): chi-square's degrees of freedom.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "omega_source": {
+          "description": "The expected returns' source, which Omega is the uncertainty of: a historical mean's sampling error (the covariance x 12 / the months read), or the Black-Litterman posterior's uncertainty (its covariance less the estimate). No other source states one.",
+          "enum": [
+            "historical",
+            "black_litterman"
+          ]
+        },
+        "omega_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observations": {
+          "description": "The months a historical mean read; null for Black-Litterman.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "omega": {
+          "description": "Omega, one row and column per asset in the covariance's order, annualized.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/decimal"
+            }
+          }
+        },
+        "worst_case_expected_return": {
+          "type": "object",
+          "required": [
+            "current",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "current": {
+              "$ref": "#/$defs/decimal"
+            },
+            "target": {
+              "description": "Null on a frontier, whose points carry their own.",
+              "$ref": "#/$defs/decimalOrNull"
+            }
+          }
+        }
+      }
+    },
+    "logUtility": {
+      "description": "Log utility's figure: the mean monthly log growth, ln(1 + R_t w) averaged over the scenarios, computed in Decimal from the weights reported. Monthly, never annualized.",
+      "type": "object",
+      "required": [
+        "horizon",
+        "annualized",
+        "measure",
+        "scenarios",
+        "current",
+        "target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "horizon": {
+          "const": "monthly"
+        },
+        "annualized": {
+          "const": false
+        },
+        "measure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scenarios": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "current": {
+          "description": "Null when a scenario loses the whole book or more at its current weights: its log has no value.",
+          "$ref": "#/$defs/decimalOrNull"
+        },
+        "target": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    },
+    "resampling": {
+      "description": "Resampled mean-variance's draws: each a history of `observations` months drawn from the multivariate normal at the stated expected returns and covariance (PCG64, `seed`), estimated by the sample mean and the stated covariance method, and solved under the same constraints; the target is their average. `spread` is each weight's standard deviation across the draws (n - 1).",
+      "type": "object",
+      "required": [
+        "count",
+        "seed",
+        "generator",
+        "observations",
+        "distribution",
+        "covariance",
+        "ewma_lambda",
+        "expected",
+        "spread",
+        "solver",
+        "solver_version",
+        "modeller",
+        "iterations",
+        "max_violation",
+        "average_violation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generator": {
+          "const": "PCG64"
+        },
+        "observations": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "distribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "covariance": {
+          "enum": [
+            "sample",
+            "ledoit_wolf",
+            "oas",
+            "ewma"
+          ]
+        },
+        "ewma_lambda": {
+          "$ref": "#/$defs/decimalOrNull"
+        },
+        "expected": {
+          "const": "sample mean"
+        },
+        "spread": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset",
+              "sd"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asset": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sd": {
+                "$ref": "#/$defs/decimal"
+              }
+            }
+          }
+        },
+        "solver": {
+          "type": "string",
+          "minLength": 1
+        },
+        "solver_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modeller": {
+          "type": "string",
+          "minLength": 1
+        },
+        "iterations": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "fewest",
+                "most"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "fewest": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "most": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "max_violation": {
+          "$ref": "#/$defs/decimal"
+        },
+        "average_violation": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    }
+  }
+}

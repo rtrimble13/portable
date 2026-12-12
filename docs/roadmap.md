@@ -347,8 +347,16 @@ checklist, not a dependency.
    (`book`, or a `.bmk` recorded with its hash), and tau is one over the
    months unless stated. The posterior's returns and covariance feed every
    method above, and it matches a closed form in exact fractions, Idzorek's
-   own search and skfolio. Log utility and robust and resampled
-   mean-variance remain (part 3b).
+   own search and skfolio. *Part 3b done*: `--objective log_utility`
+   (Kelly) over required scenarios, its growth in `Decimal`, at a solver
+   tolerance of 1e-12; `robust_mean_variance` with an ellipsoid sized by a
+   stated `--robust-confidence`, its Omega read from the expected returns'
+   source (the historical mean's sampling error, or the Black-Litterman
+   posterior's) and refused for the rest; `resampled_mean_variance`
+   (Michaud) with `--resamples` and `--resample-seed` stated, each draw
+   estimated again by the same estimators, and each weight's spread
+   reported; and `po frontier --risk robust`, spaced in the worst case.
+   #90 is complete.
 3. **`.port` and tax**:
    - trades from weights, the `Decimal` replay check and the proposal file
      (#15). *Done*: `po propose --target MODEL.bmk` moves each account to a
