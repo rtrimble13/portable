@@ -1382,7 +1382,13 @@ def _capm(
     rates: Sequence[Decimal] | None,
     rates_refusal: PortableError | None,
 ) -> dict[str, Any]:
-    """Beta, Jensen's alpha, Treynor and M², each a value or its reason. ADR 0065 §2 to §4."""
+    """Beta, Jensen's alpha, Treynor and M², each a value or its reason. ADR 0065 §2 to §4.
+
+    Raises:
+        GipsRefusalError: the two series are read at different dates
+            (``PORT-GIPS-F03``); a beta across periodicities is prohibited.
+    """
+    require_parity(portfolio, benchmark)
     if rates is None:
         return {
             "beta_refusal": rates_refusal,

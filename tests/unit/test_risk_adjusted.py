@@ -18,7 +18,7 @@ import pytest
 from scipy import stats
 
 from portable_core.domain.dates import month_end
-from portable_core.errors import ValidationError
+from portable_core.errors import GipsRefusalError, ValidationError
 from portable_core.services.risk import (
     Periodicity,
     Series,
@@ -222,3 +222,15 @@ def test_the_report_wiring_computes_each_capm_figure_from_excess_returns() -> No
     assert found["treynor"] == treynor(p, slope)
     assert (found["m_squared"], found["benchmark_m_squared"]) == m_squared(p, b, rates)
     assert not any(key.endswith("_refusal") for key in found)
+
+
+@pytest.mark.gips
+def test_port_gips_f03_beta_across_periodicities_is_refused() -> None:
+    """A monthly portfolio set beside a daily benchmark gives no beta at all."""
+    from portable_core.services.risk import _capm
+
+    mine = _series(PORTFOLIO)
+    daily = Series(Periodicity.DAILY, mine.after, mine.points)
+    with pytest.raises(GipsRefusalError) as refused:
+        _capm(mine, daily, [Decimal("0.003")] * 36, None)
+    assert refused.value.code == "PT-E-GIPS-RISK-PERIODICITY"

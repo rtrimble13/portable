@@ -242,6 +242,14 @@ Then:
     (issue 83): tracking error, the information ratio, and Morningstar's up
     and down capture, over the same 36 months. Each is refused unless a
     benchmark, not Cash (0%), stands beside every month.
+
+    *Also done*, in [ADR 0065](adr/0065-risk-adjusted-figures.md), at the
+    request of alpha-tango's `portfolio-analytics` skill: the Sortino ratio
+    and downside deviation below the risk-free rate, and the Calmar ratio
+    over the row's own drawdown, each for the portfolio and the benchmark;
+    beta and Jensen's alpha regressed on excess returns, the Treynor ratio
+    and M², each refused as the relative figures are. Volatility over
+    windows other than 36 months waits until it is asked for on its own.
 11. **A one-page summary** (issue 11) — period returns beside the benchmark,
     the risk figures, allocation, and the §9.3 disclaimer. The owner is the
     only reader, so there is no generated disclosure block. *Done*:

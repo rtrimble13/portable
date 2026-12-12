@@ -182,11 +182,24 @@ alpha-tango's roadmap lists it; it waits until it is asked for on its own.
   - Sortino sharing the Sharpe numerator, and refused with no shortfall;
   - Calmar against a compounded return computed apart, and refused with no
     drawdown.
-- An integration test on the scratch copy of the sample with a benchmark
-  from inception (ADR 0054's) recomputes beta, Sortino and Calmar from the
-  row's own `months` in the JSON.
-- The same test shows the sample's rows refusing every CAPM figure with
-  `PT-E-RISK-BENCHMARK-DEFAULT`.
+- `_capm`, the path `pert risk` takes, gives each CAPM figure from the
+  functions above on a benchmark that varies. It refuses a beta across
+  periodicities (`F03`).
+- Through the CLI, on the sample:
+  - Sortino, the downside deviation and Calmar are recomputed from the
+    row's own `months` and the rate's index file;
+  - every CAPM figure is refused with `PT-E-RISK-BENCHMARK-DEFAULT`, since
+    the benchmark is Cash (0%) before 2025;
+  - the benchmark's Calmar ratio is refused because its index never fell.
+- On ADR 0054's scratch copy, whose benchmark from inception is the
+  risk-free index itself:
+  - the benchmark's excess return is zero every month, so beta, alpha and
+    Treynor are refused with `PT-E-RISK-BETA-UNDEFINED`;
+  - M² is exactly the mean rate x 12;
+  - with the rate removed, only the figures that read it are refused.
+
+  No committed index other than the rate covers 36 months, so a computed
+  beta is checked in the unit tests, not through the CLI.
 - Account level gives Sortino and Calmar, and refuses the CAPM figures with
   `PT-E-BENCHMARK-PORTFOLIO-ONLY`.
 - `risk-1.2` and `summary-1.3` are validated against real output, and the

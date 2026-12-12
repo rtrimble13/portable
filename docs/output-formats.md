@@ -241,9 +241,10 @@ time-weighted return over the same days beside it.
   time-weighted return is marked on its own, and `twr.estimate` is
   `twr-2.0`'s estimate object.
 
-`pert risk` (`risk-1.1`, ADR 0051 and 0054) carries the three-year standard
-deviation, the Sharpe ratio and maximum drawdown, for the portfolio and its
-benchmark, and the portfolio against the benchmark.
+`pert risk` (`risk-1.2`, ADR 0051, 0054 and 0065) carries the three-year
+standard deviation, the Sharpe, Sortino and Calmar ratios and maximum
+drawdown, for the portfolio and its benchmark, and the portfolio against the
+benchmark.
 
 - **The rows.** Each fiscal year end the months reach, then the latest month
   end, each over the 36 calendar months to it. `months_counted` is the run
@@ -273,6 +274,27 @@ benchmark, and the portfolio against the benchmark.
   Every figure is refused with `PT-E-RISK-BENCHMARK-DEFAULT` while any of
   the 36 months has a day at Cash (0%). The report-level `relative` object
   states each definition.
+- **Risk-adjusted figures** (new in 1.2, ADR 0065).
+  - Each side gains:
+    - `downside_deviation` and `sortino`, measured below the risk-free
+      return month by month;
+    - `annualized_return`, the row's 36 months annualized;
+    - `calmar`, that return over the size of the row's drawdown.
+  - Each row's `relative` gains:
+    - `beta` and `jensens_alpha`, regressed on excess returns, alpha the
+      intercept x 12;
+    - `treynor`, refused at a beta of zero or below;
+    - `m_squared`, with `benchmark_m_squared`, the benchmark's own.
+  - Each figure is paired with its `*_refusal`, as the others are;
+    `annualized_return` and `benchmark_m_squared` have no refusal of their
+    own.
+  - Without a risk-free rate, every figure that reads one is null with
+    `PT-E-RISK-NO-RISK-FREE`. Calmar needs no rate and is still given.
+  - The CAPM four need a benchmark beside every month, as the relative
+    figures do, and an account's are refused with
+    `PT-E-BENCHMARK-PORTFOLIO-ONLY`.
+  - The report-level `risk_adjusted` object states each definition. Alpha
+    and M² are arithmetic annualized figures, not compounded returns.
 
 `pert after-tax` (`after-tax-1.2`, ADR 0053) is the pre-liquidation
 after-tax return over every period of `pert periods`, set beside the
@@ -314,10 +336,10 @@ addition.
   - `tax_disclaimer` and `wash_sales_not_detected` are required and
     non-empty, as on every tax report.
 
-`pert summary` (`summary-1.2`, ADR 0052) is one page for the portfolio.
+`pert summary` (`summary-1.3`, ADR 0052) is one page for the portfolio.
 
 - **Each section is its command's object.** `returns` holds `periods-2.0`
-  rows, `risk` is `risk-1.1`'s data (from summary 1.2), `allocation`'s classes are
+  rows, `risk` is `risk-1.2`'s data (from summary 1.3), `allocation`'s classes are
   `allocation-drift-1.0` rows, and `money_weighted` holds `mwr-1.0`'s two
   values over the same days.
 - **A section or its refusal.** `risk`, `allocation` and `money_weighted`
