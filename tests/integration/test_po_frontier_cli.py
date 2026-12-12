@@ -6,7 +6,6 @@ CHAR .20, ECHO .20), with eleven months of its own history behind it.
 
 from __future__ import annotations
 
-import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -14,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.integration.conftest import ROOT, CliRunner
-from tests.integration.test_po_optimize_cli import _normalised
+from tests.integration.test_po_optimize_cli import _matches_golden, _normalised
 from tests.unit.test_json_schemas import _validator
 
 pytestmark = pytest.mark.integration
@@ -102,12 +101,4 @@ def test_the_sample_frontier_matches_its_golden_file(
 ) -> None:
     """Pinned solves (ADR 0061 §7 and §8): a change in any library shows here."""
     out = run_po("--bmk", model, "--as-of", AS_OF, "frontier", *HISTORICAL, fmt=fmt).stdout
-    out = _normalised(out, fmt)
-    path = GOLDEN / name
-    if os.environ.get("PORTABLE_REGENERATE_GOLDEN"):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(out, encoding="utf-8", newline="\n")
-    assert out == path.read_text(encoding="utf-8"), (
-        f"{name} differs from its golden file. If the change is intended, rerun with "
-        "PORTABLE_REGENERATE_GOLDEN=1 and review the diff."
-    )
+    _matches_golden(_normalised(out, fmt), name, GOLDEN)

@@ -6,9 +6,13 @@ CHAR .20, ECHO .20), with eleven months of its own history behind it.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
+import re
 import shutil
+from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -348,12 +352,60 @@ def test_the_sample_hrp_target_matches_its_golden_file(
     _matches_golden(_normalised(out, fmt), name)
 
 
-def _matches_golden(out: str, name: str) -> None:
-    path = GOLDEN / name
+# Interior solves differ by about 1e-11 from one CPU to another: the BLAS and
+# LAPACK kernels numpy and the solvers call take different vector paths, so a
+# robust solve's weights, or a resampled draw, lands a few ulps away and a
+# figure written at full precision, or rounded at 1e-10, moves in its last
+# digits (main, 2026-12-12). The full-precision formats are compared figure by
+# figure within SOLVER_NOISE; table and markdown, rounded for reading, byte for
+# byte. A library change that moves an answer by more than that still shows.
+SOLVER_NOISE = Decimal("1e-9")
+_FIGURE = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _matches_golden(out: str, name: str, directory: Path = GOLDEN) -> None:
+    path = directory / name
     if os.environ.get("PORTABLE_REGENERATE_GOLDEN"):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(out, encoding="utf-8", newline="\n")
-    assert out == path.read_text(encoding="utf-8"), (
-        f"{name} differs from its golden file. If the change is intended, rerun with "
-        "PORTABLE_REGENERATE_GOLDEN=1 and review the diff."
+    golden = path.read_text(encoding="utf-8")
+    if name.endswith(".json"):
+        apart = list(_apart(json.loads(golden), json.loads(out), "$"))
+    elif name.endswith(".csv"):
+        apart = list(_apart(_cells(golden), _cells(out), "row"))
+    else:
+        apart = [] if out == golden else ["the rendered text"]
+    assert not apart, (
+        f"{name} differs from its golden file at {', '.join(apart[:5])}. If the change is "
+        "intended, rerun with PORTABLE_REGENERATE_GOLDEN=1 and review the diff."
     )
+
+
+def _cells(text: str) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(text)))
+
+
+def _apart(golden: object, out: object, where: str) -> Iterator[str]:
+    """Each place `out` differs from `golden` by more than SOLVER_NOISE."""
+    if isinstance(golden, dict) and isinstance(out, dict):
+        if golden.keys() != out.keys():
+            yield f"{where} (keys)"
+            return
+        for key in golden:
+            yield from _apart(golden[key], out[key], f"{where}.{key}")
+    elif isinstance(golden, list) and isinstance(out, list):
+        if len(golden) != len(out):
+            yield f"{where} (length)"
+            return
+        for i, (g, o) in enumerate(zip(golden, out, strict=True)):
+            yield from _apart(g, o, f"{where}[{i}]")
+    elif (
+        isinstance(golden, str)
+        and isinstance(out, str)
+        and _FIGURE.fullmatch(golden)
+        and _FIGURE.fullmatch(out)
+    ):
+        if abs(Decimal(golden) - Decimal(out)) > SOLVER_NOISE:
+            yield where
+    elif golden != out or type(golden) is not type(out):
+        yield where

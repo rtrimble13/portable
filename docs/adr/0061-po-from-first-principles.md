@@ -1319,6 +1319,33 @@ minimum trade size, minimum position size and cardinality.
 - **#90 is complete** with this part. What remains of `po` waits on fafnir:
   a factor covariance (ADR 0058) and forecast inputs (ADR 0063).
 
+## As built: golden files across machines (2026-12-12)
+
+§7 said rounding at stated boundaries keeps noise below them from changing
+a byte. On one machine that holds. Across machines it does not. On the
+merge of #111, main's CI ran the Python 3.13 job on a runner whose CPU sent
+numpy's and the solvers' BLAS and LAPACK kernels down different vector paths.
+The robust and resampled targets came out about 1e-11 away from the golden
+files written elsewhere. A figure written at full precision differs in its
+last digits, and a weight rounded at 1e-10 can land on the other side of a
+half. The same commit passed on the pull request's runners, so the golden
+was written correctly but was unstable across machines.
+
+The pinned solves are now compared two ways:
+
+- `json` and `csv`, which carry full precision, are compared figure by
+  figure. A string that is a decimal number may differ from its golden by
+  up to 1e-9 (`SOLVER_NOISE` in `tests/integration/test_po_optimize_cli.py`).
+  Everything else, keys, lengths, labels, hashes and refusals, must be equal.
+- `table` and `markdown`, rounded for reading, are still compared byte for
+  byte.
+
+A library change that moves an answer by more than 1e-9, or changes a
+digit the reader sees, still shows. Movement within the 1e-9 tolerance no
+longer shows, and that movement is the machine, not the library. Nothing
+that ships changed: the output is the same bytes on any one machine
+(invariant 6), and only the test reading it allows for another machine.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose
