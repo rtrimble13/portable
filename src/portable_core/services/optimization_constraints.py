@@ -101,7 +101,9 @@ __all__ = [
     "assets_named",
     "extend",
     "index_weights",
+    "over_book",
     "read_constraints",
+    "read_index",
     "resolve_constraints",
 ]
 
@@ -360,8 +362,8 @@ def index_weights(index: IndexRepositories, on: date) -> tuple[dict[str, Decimal
     )
 
 
-def _read_index(path: Path, on: date) -> tuple[dict[str, Decimal], str, str, str]:
-    """Weights, their source, the index's name and its build's inputs hash."""
+def read_index(path: Path, on: date) -> tuple[dict[str, Decimal], str, str, str]:
+    """A `.bmk`'s weights on *on*, their source, its name and its build's inputs hash."""
     if not path.exists():
         raise _refuse(f"{path} does not exist", remedy="Name a .bmk file that does.")
     con = open_index(path, read_only=True)
@@ -379,9 +381,9 @@ def assets_named(constraints: ConstraintFile, on: date) -> tuple[str, ...]:
     """The assets a benchmark or a target file holds: the book must hold them too."""
     names: list[str] = []
     if constraints.tracking_error is not None:
-        names += _read_index(constraints.tracking_error.benchmark, on)[0]
+        names += read_index(constraints.tracking_error.benchmark, on)[0]
     if constraints.band is not None and isinstance(constraints.band.targets, Path):
-        names += _read_index(constraints.band.targets, on)[0]
+        names += read_index(constraints.band.targets, on)[0]
     return tuple(dict.fromkeys(names))
 
 
@@ -402,7 +404,8 @@ def extend(book: Book, labels: Sequence[str]) -> Book:
 # ── resolution against a book ────────────────────────────────────────────────
 
 
-def _over_book(weights: Mapping[str, Decimal], book: Book, what: str) -> dict[str, Decimal]:
+def over_book(weights: Mapping[str, Decimal], book: Book, what: str) -> dict[str, Decimal]:
+    """*weights* over every label of *book*, 0 where it holds none; refused outside it."""
     outside = sorted(set(weights) - set(book.labels))
     if outside:
         raise _refuse(
@@ -540,7 +543,7 @@ def resolve_constraints(
     if constraints.turnover is not None:
         specs.append(Turnover(cap=constraints.turnover))
     if (te := constraints.tracking_error) is not None:
-        weights, source, name, inputs_hash = _read_index(te.benchmark, on)
+        weights, source, name, inputs_hash = read_index(te.benchmark, on)
         if book.source is BookSource.PORTFOLIO and te.assigned is not False:
             if repos is None:
                 raise _refuse("a portfolio book is resolved with its .port", remedy="")
@@ -554,7 +557,7 @@ def resolve_constraints(
         specs.append(
             TrackingError(
                 cap=te.max,
-                benchmark=_over_book(weights, book, f"the benchmark {name}"),
+                benchmark=over_book(weights, book, f"the benchmark {name}"),
                 source=source,
             )
         )
@@ -568,8 +571,8 @@ def resolve_constraints(
         specs.append(CvarLimit(cap=constraints.cvar, confidence=confidence))
     if (band := constraints.band) is not None:
         if isinstance(band.targets, Path):
-            weights, source, name, _ = _read_index(band.targets, on)
-            targets = _over_book(weights, book, f"the targets {name}")
+            weights, source, name, _ = read_index(band.targets, on)
+            targets = over_book(weights, book, f"the targets {name}")
         else:
             targets, source = dict(band.targets), f"{constraints.source}: targets inline"
         specs.append(NoTradeBand(width=band.width, targets=targets, source=source))

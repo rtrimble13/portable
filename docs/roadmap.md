@@ -340,6 +340,15 @@ checklist, not a dependency.
    matches skfolio and the same linear program solved by HiGHS directly,
    and the book's and target's CVaR and VaR are reported in `Decimal`.
    Expected shortfall is the same measure, so nothing of it remains.
+   *Part 3a done*: `--expected black_litterman`, He and Litterman's
+   posterior in `Decimal` from a TOML file of `--views`, absolute or
+   relative, each with its source and date, Idzorek's variance where a view
+   states a confidence. The equilibrium is read from a named `--prior`
+   (`book`, or a `.bmk` recorded with its hash), and tau is one over the
+   months unless stated. The posterior's returns and covariance feed every
+   method above, and it matches a closed form in exact fractions, Idzorek's
+   own search and skfolio. Log utility and robust and resampled
+   mean-variance remain (part 3b).
 3. **`.port` and tax**:
    - trades from weights, the `Decimal` replay check and the proposal file
      (#15). *Done*: `po propose --target MODEL.bmk` moves each account to a

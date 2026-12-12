@@ -341,7 +341,7 @@ addition.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
-`po optimize` (`po-optimize-1.3`, ADR 0061) is a target allocation beside
+`po optimize` (`po-optimize-1.4`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
 
@@ -407,8 +407,33 @@ and change.
   - A constraint of kind `cvar` caps the target's CVaR at the same
     confidence.
   - `hashes.scenarios` is the scenario set's input hash, null without one.
+- **Black-Litterman** (new in 1.4, issue #90). `black_litterman` is null
+  unless `--expected black_litterman` was named. Every return in it is
+  annualized and in excess of the riskless rate (`basis`). It holds:
+  - `risk_aversion`, delta, and `tau`, with `tau_default` true when it
+    was one over the months the covariance read;
+  - `prior`: `kind` (`book` or `index`), its `source`, and for a `.bmk` its
+    `index`, `file` and `sha256`, null for the book. `weights` gives one
+    per asset of the book as extended, 0 where the prior holds none;
+  - `equilibrium`, pi = delta Sigma w, one `value` per asset;
+  - `views_file`, its name and SHA-256, and `views`, each as written:
+    `kind`, `weights`, `return`, `confidence` (null when none was stated),
+    `source` and `date`. Each view also gives its `omega` and
+    `omega_method` (`he_litterman` or `idzorek`), and its portfolio's
+    `prior_value` and `posterior_value`;
+  - `posterior`, the posterior expected returns, which `expected_returns`
+    also gives;
+  - `posterior_covariance`, with its provenance, `assets` and `matrix`.
+    This is the risk model the solve and every figure were computed on.
+    `covariance` remains the estimate it came from.
 
-`po frontier` (`po-frontier-1.1`, ADR 0061) is the constrained efficient
+  Each row then carries `equilibrium` and `posterior`. `hashes.views` is the
+  views file's SHA-256 and `hashes.prior` a prior `.bmk`'s, each null
+  otherwise. A view's `posterior_value` need not lie between its
+  `prior_value` and its `return`: other views on correlated assets move it
+  too.
+
+`po frontier` (`po-frontier-1.2`, ADR 0061) is the constrained efficient
 frontier for the book's assets, with the book beside it.
 
 - **`rows`** hold one point each: `point`, `expected_return`, `volatility`
@@ -431,6 +456,10 @@ frontier for the book's assets, with the book beside it.
     its `target` is null.
   - Each point's `tail`, and each row's `cvar` and `var`, are that point's.
   - All of these are null or absent without `--scenarios`.
+- **Black-Litterman** (new in 1.2, issue #90). `black_litterman` has
+  `po optimize`'s shape, and is null without `--expected black_litterman`.
+  With it, every point is solved and measured on the posterior's
+  covariance. `hashes` adds `views` and `prior`.
 
 `po propose` (`po-propose-1.2`, ADR 0061, issues #15, #16 and #36) is the trades that move
 each account of a `.port` to a target, a custom `.bmk`'s membership on

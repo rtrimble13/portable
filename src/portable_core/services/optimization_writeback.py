@@ -246,6 +246,8 @@ def _note(found: Optimization, reason: str, precision: Decimal) -> str:
         f"the solver's. Hashes: parameters {h.parameters}, book {h.book}, history "
         f"{h.history}, expected returns {h.expected or 'none'}, constraints "
         f"{h.constraints or 'none'}."
+        + ("" if h.views is None else f" Views {h.views}.")
+        + ("" if h.prior is None else f" Prior {h.prior}.")
     )
 
 

@@ -1,8 +1,9 @@
 {
-  "$schema": "po-frontier-1.1.json",
+  "$schema": "po-frontier-1.2.json",
   "as_of": "2025-12-31",
   "command": "frontier",
   "data": {
+    "black_litterman": null,
     "book": {
       "added": [],
       "as_of": "2025-12-31",
@@ -212,7 +213,9 @@
       "expected_returns": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "parameters": "1e93e113cc7190d330ca8a8291a47c21a077a6ab7572f3892d16e4ea7934e02c",
-      "scenarios": null
+      "prior": null,
+      "scenarios": null,
+      "views": null
     },
     "points": [
       {

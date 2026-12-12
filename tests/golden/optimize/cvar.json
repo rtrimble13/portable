@@ -1,5 +1,5 @@
 {
-  "$schema": "po-optimize-1.3.json",
+  "$schema": "po-optimize-1.4.json",
   "as_of": "2025-12-31",
   "command": "optimize",
   "data": {
@@ -8,6 +8,7 @@
       "box"
     ],
     "bands": [],
+    "black_litterman": null,
     "book": {
       "added": [],
       "as_of": "2025-12-31",
@@ -196,7 +197,9 @@
       "expected_returns": null,
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "parameters": "ff8c8d3fbf90affd3c65c76b97ce260d8f8f435e54181ff824361f8f00747c86",
-      "scenarios": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d"
+      "prior": null,
+      "scenarios": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
+      "views": null
     },
     "objective": {
       "findings": {},

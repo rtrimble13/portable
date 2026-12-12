@@ -1127,6 +1127,98 @@ minimum trade size, minimum position size and cardinality.
   resampled mean-variance (part 3) remain for #90. Expected shortfall is
   CVaR under another name, so nothing is left of it.
 
+## As built: #90, part 3a, Black-Litterman (2026-12-11)
+
+- **Two releases** (the owner). Part 3 is split: Black-Litterman here, and
+  log utility and robust and resampled mean-variance next, in a release of
+  their own.
+- **The posterior** is He and Litterman's, computed in `Decimal` in
+  `optimize/black_litterman.py`:
+  - `mu = pi + tau Sigma P' (P tau Sigma P' + Omega)^-1 (Q - P pi)`;
+  - `Sigma_BL = Sigma + tau Sigma - tau Sigma P' (P tau Sigma P' + Omega)^-1 P tau Sigma`.
+
+  This form inverts `P tau Sigma P' + Omega`, never `Omega`, so a view held
+  with certainty (`Omega` = 0) is applied exactly and its portfolio's
+  posterior return is its own. Two such views that cannot be told apart
+  are refused as singular. The solve is Gauss-Jordan elimination with
+  partial pivoting at 34 digits, and the posterior covariance is made
+  exactly symmetric from its upper triangle.
+- **Omega, view by view** (the owner). A view that states a confidence `c`
+  in (0, 1] takes Idzorek's variance, in Walters' closed form,
+  `(1 - c) / c x tau p Sigma p'`. A view that states none takes He and
+  Litterman's, `tau p Sigma p'`. A confidence of 0 is refused, where
+  skfolio replaces it with an epsilon. The output says which was used for
+  each view.
+- **tau** (the owner) defaults to one over the months the covariance read,
+  and the output says it was the default. `--tau` states another.
+- **The prior is named, never defaulted** (the owner). `--prior book` reads
+  the book's own weights; `--prior FILE.bmk` reads a custom index's declared
+  weights, or another index's built composition, on the book's date, and
+  records the file's SHA-256. A prior index's assets extend the book at
+  weight 0, as a tracking-error benchmark's do. `pi = delta Sigma w`, with
+  `--risk-aversion` its delta, which has no default.
+- **Views** live in a TOML file of `[[view]]` tables, read by
+  `services/optimization_views.py`, absolute (`asset`) or relative
+  (`weights`, longs summing to 1 and shorts to -1). Each states:
+  - its `return`, annualized and in excess of the riskless rate, the
+    equilibrium's basis;
+  - its `source` and its `date`, which may not be after the book's;
+  - optionally its `confidence`.
+
+  Every key must be known and every number is read as `Decimal`. A view on
+  an asset the book (as extended) does not hold, or on cash, is refused. A
+  file with no view is refused, and the owner is pointed at
+  `--expected equilibrium`.
+- **The posterior feeds every method** (#90). Black-Litterman is an
+  `--expected` method, and its posterior covariance replaces the estimate
+  as the risk model of the solve and of every figure reported. Within it:
+  - mean-variance and the frontier read its returns;
+  - minimum variance, risk parity, HRP and maximum diversification read its
+    covariance;
+  - Monte Carlo scenarios are drawn from both.
+
+  Minimum CVaR over historical or bootstrapped scenarios reads neither, so
+  it is refused. The estimate is still reported as the covariance, and the
+  posterior as a block of its own. `--views`, `--prior` and `--tau` are
+  refused without Black-Litterman.
+- **A view's posterior need not lie between its equilibrium and its
+  return.** When views share assets, or are on correlated assets, one view
+  can move another's portfolio past its equilibrium, away from what that
+  view says. In the sample, a view lifting ALFA lifts ECHO more than BRAV,
+  so a view that BRAV will beat ECHO ends further below its equilibrium.
+  This is the posterior, not an error. Each view's equilibrium and
+  posterior returns are reported, so it can be seen.
+- **Oracle.** `tests/unit/test_black_litterman.py` checks the posterior
+  three ways:
+  - **Exact fractions.** Against the precision-weighted form,
+    `[(tau Sigma)^-1 + P' Omega^-1 P]^-1 [(tau Sigma)^-1 pi + P' Omega^-1 Q]`
+    and `Sigma + [(tau Sigma)^-1 + P' Omega^-1 P]^-1`, computed in exact
+    fractions with its own elimination. Agreement is to 1e-26.
+  - **Idzorek's search.** Against his numerical search for the variance
+    that moves a view's unconstrained portfolio `c` of the way to where a
+    certain view takes it. Agreement is to 1e-6.
+  - **skfolio.** Against skfolio's `BlackLitterman`, on the covariance and
+    equilibrium skfolio estimated, for absolute and relative views, with
+    and without confidences. Agreement is to 1e-12.
+- **Output.** `po-optimize-1.4` and `po-frontier-1.2` add `black_litterman`,
+  which holds:
+  - delta, tau and whether tau was the default;
+  - the prior, with each asset's weight and, for a `.bmk`, its file and
+    SHA-256;
+  - the equilibrium;
+  - each view as written, with its omega and its method, and its
+    portfolio's equilibrium and posterior returns;
+  - the posterior returns;
+  - the posterior covariance with its provenance.
+
+  `hashes` adds `views` and `prior`. A `po optimize` row adds `equilibrium`
+  and `posterior`. Every new field is null without Black-Litterman, and the
+  parameter hash of a request without it is what it was. A target written
+  back with `--write-to` records the views' and prior's hashes in its note.
+- **What part 3a leaves.** Log utility (Kelly) and robust and resampled
+  mean-variance are part 3b, which the posterior's returns and covariance
+  will feed as they feed the methods here.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

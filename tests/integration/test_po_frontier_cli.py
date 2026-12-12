@@ -34,8 +34,8 @@ def model(tmp_path: Path) -> str:
 
 def _frontier(run_po: CliRunner, model: str, *args: str) -> dict[str, Any]:
     payload = run_po("--bmk", model, "--as-of", AS_OF, "frontier", *args).json()
-    assert payload["$schema"] == "po-frontier-1.1.json"
-    errors = sorted(_validator("po-frontier-1.1.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "po-frontier-1.2.json"
+    errors = sorted(_validator("po-frontier-1.2.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     return payload
 
