@@ -1,5 +1,5 @@
 {
-  "$schema": "po-optimize-1.4.json",
+  "$schema": "po-optimize-1.5.json",
   "as_of": "2025-12-31",
   "command": "optimize",
   "data": {
@@ -204,6 +204,7 @@
       "scenarios": null,
       "views": null
     },
+    "log_utility": null,
     "objective": {
       "findings": {
         "leaf_order": "BRAV,CHAR,ALFA,ECHO"
@@ -215,6 +216,7 @@
       },
       "risk_budgets_source": null
     },
+    "resampling": null,
     "risk": {
       "diversification_ratio": null,
       "shares": [
@@ -236,6 +238,7 @@
         }
       ]
     },
+    "robust": null,
     "rows": [
       {
         "asset": "ALFA",

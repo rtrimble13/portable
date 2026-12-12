@@ -5,6 +5,9 @@ Thin: it reads the flags, opens the book and the history, calls
 out. One row per point: its expected return, its volatility and its weights,
 and with ``--scenarios`` its monthly CVaR and VaR. ``--risk cvar`` draws the
 mean-CVaR frontier: each point the least CVaR for its expected return.
+``--risk robust`` draws the robust frontier: each point the least variance
+for at least its worst expected return within an ellipsoid, which is a
+column.
 The estimates, the constraints and the solver's diagnostics across the points
 are footnotes in `table` and `markdown`, and fields in `json`.
 """
@@ -38,6 +41,7 @@ from portable_po.commands._shared import (
     PriorOption,
     RaggedOption,
     RisklessOption,
+    RobustConfidenceOption,
     ScenarioCountOption,
     ScenariosOption,
     SeedOption,
@@ -47,7 +51,7 @@ from portable_po.commands._shared import (
 
 __all__ = ["SCHEMA", "frontier_command"]
 
-SCHEMA = "po-frontier-1.2.json"
+SCHEMA = "po-frontier-1.3.json"
 
 
 def frontier_command(
@@ -92,8 +96,9 @@ def frontier_command(
         typer.Option(
             "--risk",
             help=(
-                "What each point has least of: variance (the default) or cvar, over "
-                "--scenarios at --confidence."
+                "What each point has least of: variance (the default); cvar, over "
+                "--scenarios at --confidence; or robust, variance for a floor on the worst "
+                "expected return within --robust-confidence's ellipsoid."
             ),
         ),
     ] = str(Risk.VARIANCE),
@@ -105,6 +110,7 @@ def frontier_command(
     views: ViewsOption = None,
     prior: PriorOption = None,
     tau: TauOption = None,
+    robust_confidence: RobustConfidenceOption = None,
 ) -> None:
     """The constrained efficient frontier, and the book beside it.
 
@@ -119,6 +125,13 @@ def frontier_command(
     stated), and the lowest point is the constrained minimum-CVaR portfolio.
     It is refused without scenarios. With --scenarios, every point's and the
     book's monthly CVaR and VaR are reported, whatever the risk.
+
+    With --risk robust each point is the least variance for at least its
+    worst expected return within an ellipsoid sized by --robust-confidence,
+    the points spaced evenly in that worst case, from the minimum-variance
+    portfolio's to the highest any allocation reaches. Omega is a historical
+    mean's sampling error or Black-Litterman's posterior uncertainty, and is
+    refused for equilibrium or supplied returns.
 
     Theoretical: allocations no assets earned a return on. Never linked to a
     track record (PORT-GIPS-J04).
@@ -154,6 +167,7 @@ def frontier_command(
                 views=views,
                 prior=prior,
                 tau=tau,
+                robust_confidence=robust_confidence,
             ),
         )
         book, history_index, repos = shared.open_book(history)
@@ -177,6 +191,7 @@ def _point_json(point: optimization.Point) -> dict[str, Any]:
         "expected_return": ret.value,
         "expected_return_source": ret.source,
         "volatility": point.figures.volatility,
+        "worst_case_expected_return": point.worst_case,
         "tail": shared.tail_figures_json(point.tail),
         "weights": [
             {"asset": a, "weight": w} for a, w in zip(opt.assets, opt.weights, strict=True)
@@ -191,6 +206,7 @@ def _point_json(point: optimization.Point) -> dict[str, Any]:
 def _data(found: optimization.FrontierResult) -> dict[str, Any]:
     first = found.points[0].optimized
     drawn = found.frontier
+    robust = found.request.risk is Risk.ROBUST
     return {
         "theoretical": shared.theoretical(),
         "book": shared.book_json(found.book, found.added),
@@ -199,12 +215,17 @@ def _data(found: optimization.FrontierResult) -> dict[str, Any]:
         "tail_risk": shared.tail_json(found.tail),
         "covariance": shared.covariance_json(found.covariance, found.request),
         "expected_returns": shared.expected_json(found.expected),
+        "robust": shared.robust_json(found.robust),
         "frontier": {
-            "spacing": "even_in_expected_return",
+            "spacing": "even_in_worst_case_expected_return"
+            if robust
+            else "even_in_expected_return",
             "points_requested": found.request.points,
             "single_point": drawn.single,
-            "lowest_expected_return": drawn.lowest,
-            "highest_expected_return": drawn.highest,
+            "lowest_expected_return": None if robust else drawn.lowest,
+            "highest_expected_return": None if robust else drawn.highest,
+            "lowest_worst_case_expected_return": drawn.lowest if robust else None,
+            "highest_worst_case_expected_return": drawn.highest if robust else None,
             "maximum_return_solve": shared.solve_json(drawn.maximum),
         },
         "points": [_point_json(p) for p in found.points],
@@ -240,6 +261,15 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
             "Frontier: the constraints leave one expected return, so the frontier is one "
             f"point, the constrained {least} portfolio."
         )
+    elif found.request.risk is Risk.ROBUST:
+        notes.append(
+            f"Robust frontier: {len(found.points)} points evenly spaced in the worst "
+            "expected return within the ellipsoid, from the constrained minimum-variance "
+            f"portfolio's ({rate(drawn.lowest)}) to the highest any allocation reaches "
+            f"({rate(drawn.highest)}). Each is the least variance for at least its worst "
+            "case, under the same constraints; the last is the allocation of the highest "
+            "worst case itself, the only one at that floor."
+        )
     else:
         notes.append(
             f"Frontier: {len(found.points)} points evenly spaced in expected return, from "
@@ -257,6 +287,8 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
         f"The book, ex ante: expected return {rate(book_return.value)}, volatility "
         f"{rate(found.current.volatility)}."
     )
+    if found.robust is not None:
+        notes.extend(shared.robust_notes(found.robust, None))
     if found.tail is not None:
         notes.extend(shared.tail_notes(found.tail, None))
     active = sorted({name for p in found.points for name in p.optimized.active})
@@ -277,8 +309,9 @@ def _notes(found: optimization.FrontierResult) -> list[str]:
         f"{_span([x.dual_residual for x in solves])}, duality gap "
         f"{_span([x.duality_gap for x in solves])}; worst constraint violation "
         f"{_span([x.max_violation for x in solves])} (tolerance "
-        f"{scientific(s.feasibility_tolerance)}). The maximum return was found "
-        f"{drawn.maximum.status} in {drawn.maximum.iterations} iterations."
+        f"{scientific(s.feasibility_tolerance)}). The maximum "
+        f"{'worst-case return' if found.request.risk is Risk.ROBUST else 'return'} was "
+        f"found {drawn.maximum.status} in {drawn.maximum.iterations} iterations."
     )
     notes.append(shared.conditioning_note(first.conditioning, "a point"))
     return notes
@@ -298,6 +331,11 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
             Column("volatility", "Volatility", ColumnKind.RATE),
             *(
                 ()
+                if found.robust is None
+                else (Column("worst_case", "Worst case", ColumnKind.RATE),)
+            ),
+            *(
+                ()
                 if found.tail is None
                 else (
                     Column("cvar", "CVaR (monthly)", ColumnKind.RATE),
@@ -313,6 +351,7 @@ def _render(found: optimization.FrontierResult) -> CommandResult:
                 if p.figures.expected_return is not None
                 else None,
                 "volatility": p.figures.volatility,
+                **({} if p.worst_case is None else {"worst_case": p.worst_case}),
                 **({} if p.tail is None else {"cvar": p.tail.cvar, "var": p.tail.var}),
                 **{_key(a): p.weight(a) for a in assets},
             }

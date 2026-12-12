@@ -47,8 +47,8 @@ def model(tmp_path: Path) -> str:
 
 def _optimize(run_po: CliRunner, model: str, *args: str) -> dict[str, Any]:
     payload = run_po("--bmk", model, "--as-of", AS_OF, "optimize", *args).json()
-    assert payload["$schema"] == "po-optimize-1.4.json"
-    errors = sorted(_validator("po-optimize-1.4.json").iter_errors(payload), key=str)
+    assert payload["$schema"] == "po-optimize-1.5.json"
+    errors = sorted(_validator("po-optimize-1.5.json").iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
     return payload
 

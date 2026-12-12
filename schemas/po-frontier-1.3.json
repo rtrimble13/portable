@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/po-frontier-1.3.json",
+  "title": "po frontier",
+  "description": "The constrained efficient frontier for a book's assets (ADR 0061, issue #18), with the book placed beside it by its own expected return and volatility. Points are spaced evenly in expected return, from the constrained minimum-variance portfolio to the constrained maximum-return one; each is the least variance for at least its expected return (its `floor`), under the same constraints. `rows` give each point's expected return, volatility and one `weight:ASSET` per asset; `points` give the same with each point's active constraints, turnover from the book, bands and solver diagnostics. Theoretical: `theoretical.is_supplemental` is always true, every figure is estimated ex ante, and none is ever linked to a track record (PORT-GIPS-J04, I11). The GIPS disclaimer is null: this is not a performance report. Every decimal is a string at full precision. Version 1.1, from 1.0 (issue #90): `risk` names what each point has least of, `variance` or `cvar`. With `cvar` each point is the least monthly CVaR over the scenarios for at least its floor, and the lowest is the constrained minimum-CVaR portfolio. `tail_risk`, null unless --scenarios was named, records the scenario set, the confidence and whether it was the default, and the book's monthly CVaR and VaR (its `target` is null); each point's `tail` and each row's `cvar` and `var` are then that point's, in Decimal. `hashes.scenarios` is the scenario set's input hash, null without one. Nothing in 1.0 changed for a variance frontier without scenarios. Version 1.2, from 1.1 (issue #90): `black_litterman`, as in po-optimize 1.4, null unless --expected black_litterman was named: the prior, the views and the posterior, whose covariance is the risk model every point is solved and measured on, while `covariance` remains the estimate it came from. `hashes` adds `views` and `prior`. Nothing in 1.1 changed. Version 1.3, from 1.2 (issue #90): `risk` adds robust, each point the least variance for at least its worst expected return within an ellipsoid; the points are then spaced evenly in that worst case (`frontier.spacing` even_in_worst_case_expected_return), its lowest and highest are `frontier.lowest_worst_case_expected_return` and `frontier.highest_worst_case_expected_return`, and the two expected-return bounds are null. `robust`, null otherwise, gives Omega, its source, the confidence, kappa and the book's worst case, and each point carries `worst_case_expected_return`, null otherwise, and each row `worst_case`. Nothing in 1.2 changed for the risks it had.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "frontier"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "book",
+        "current",
+        "covariance",
+        "expected_returns",
+        "frontier",
+        "points",
+        "constraints",
+        "conditioning",
+        "hashes",
+        "risk",
+        "tail_risk",
+        "black_litterman",
+        "robust"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "point",
+              "expected_return",
+              "volatility"
+            ],
+            "properties": {
+              "point": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expected_return": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "volatility": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "cvar": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "var": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "worst_case": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              }
+            },
+            "patternProperties": {
+              "^weight:.+$": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "theoretical": {
+          "$ref": "po-optimize-1.0.json#/properties/data/properties/theoretical"
+        },
+        "book": {
+          "$ref": "po-optimize-1.0.json#/properties/data/properties/book"
+        },
+        "current": {
+          "description": "The book's own figures, ex ante: where it stands beside the frontier.",
+          "$ref": "po-optimize-1.0.json#/$defs/figures"
+        },
+        "covariance": {
+          "$ref": "po-optimize-1.0.json#/properties/data/properties/covariance"
+        },
+        "expected_returns": {
+          "allOf": [
+            {
+              "$ref": "po-optimize-1.0.json#/$defs/provenance"
+            }
+          ],
+          "type": "object",
+          "required": [
+            "values"
+          ]
+        },
+        "frontier": {
+          "type": "object",
+          "required": [
+            "spacing",
+            "points_requested",
+            "single_point",
+            "lowest_expected_return",
+            "highest_expected_return",
+            "maximum_return_solve",
+            "lowest_worst_case_expected_return",
+            "highest_worst_case_expected_return"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "spacing": {
+              "enum": [
+                "even_in_expected_return",
+                "even_in_worst_case_expected_return"
+              ]
+            },
+            "points_requested": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "single_point": {
+              "description": "True when the constraints leave one expected return: then `points` holds the one minimum-variance portfolio and a warning says so.",
+              "type": "boolean"
+            },
+            "lowest_expected_return": {
+              "description": "Null on a robust frontier.",
+              "$ref": "po-optimize-1.5.json#/$defs/decimalOrNull"
+            },
+            "highest_expected_return": {
+              "description": "Null on a robust frontier.",
+              "$ref": "po-optimize-1.5.json#/$defs/decimalOrNull"
+            },
+            "maximum_return_solve": {
+              "$ref": "#/$defs/solve"
+            },
+            "lowest_worst_case_expected_return": {
+              "description": "Null unless a robust frontier.",
+              "$ref": "po-optimize-1.5.json#/$defs/decimalOrNull"
+            },
+            "highest_worst_case_expected_return": {
+              "description": "Null unless a robust frontier.",
+              "$ref": "po-optimize-1.5.json#/$defs/decimalOrNull"
+            }
+          }
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "floor",
+              "expected_return",
+              "expected_return_source",
+              "volatility",
+              "weights",
+              "active",
+              "turnover",
+              "bands",
+              "diagnostics",
+              "tail",
+              "worst_case_expected_return"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "floor": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "expected_return": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "expected_return_source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "volatility": {
+                "$ref": "po-optimize-1.0.json#/$defs/decimal"
+              },
+              "tail": {
+                "description": "The point's monthly CVaR and VaR, in Decimal; null without --scenarios.",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "po-optimize-1.3.json#/$defs/tailFigures"
+                  }
+                ]
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "asset",
+                    "weight"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "$ref": "po-optimize-1.0.json#/$defs/decimal"
+                    }
+                  }
+                }
+              },
+              "active": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "turnover": {
+                "$ref": "po-optimize-1.0.json#/properties/data/properties/turnover"
+              },
+              "bands": {
+                "$ref": "po-optimize-1.0.json#/properties/data/properties/bands"
+              },
+              "diagnostics": {
+                "$ref": "#/$defs/solve"
+              },
+              "worst_case_expected_return": {
+                "description": "The point's worst expected return within the ellipsoid; null unless a robust frontier.",
+                "$ref": "po-optimize-1.5.json#/$defs/decimalOrNull"
+              }
+            }
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "default",
+              "parameters"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "parameters": {
+                "$ref": "po-optimize-1.0.json#/$defs/textMap"
+              }
+            }
+          }
+        },
+        "conditioning": {
+          "$ref": "po-optimize-1.0.json#/properties/data/properties/diagnostics/properties/conditioning"
+        },
+        "hashes": {
+          "$ref": "po-optimize-1.4.json#/properties/data/properties/hashes"
+        },
+        "risk": {
+          "enum": [
+            "variance",
+            "cvar",
+            "robust"
+          ]
+        },
+        "tail_risk": {
+          "$ref": "po-optimize-1.3.json#/properties/data/properties/tail_risk"
+        },
+        "black_litterman": {
+          "$ref": "po-optimize-1.4.json#/properties/data/properties/black_litterman"
+        },
+        "robust": {
+          "description": "Null unless --risk robust.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "po-optimize-1.5.json#/$defs/robust"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "solve": {
+      "type": "object",
+      "required": [
+        "solver",
+        "solver_version",
+        "modeller",
+        "status",
+        "iterations",
+        "options",
+        "feasibility_tolerance",
+        "max_violation",
+        "primal_residual",
+        "dual_residual",
+        "duality_gap"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "solver": {
+          "type": "string"
+        },
+        "solver_version": {
+          "type": "string"
+        },
+        "modeller": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "iterations": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "options": {
+          "$ref": "po-optimize-1.0.json#/$defs/textMap"
+        },
+        "feasibility_tolerance": {
+          "$ref": "po-optimize-1.0.json#/$defs/decimal"
+        },
+        "max_violation": {
+          "$ref": "po-optimize-1.0.json#/$defs/decimal"
+        },
+        "primal_residual": {
+          "$ref": "po-optimize-1.0.json#/$defs/decimalOrNull"
+        },
+        "dual_residual": {
+          "$ref": "po-optimize-1.0.json#/$defs/decimalOrNull"
+        },
+        "duality_gap": {
+          "$ref": "po-optimize-1.0.json#/$defs/decimalOrNull"
+        }
+      }
+    }
+  }
+}

@@ -67,7 +67,7 @@ def _write(tmp_path: Path, text: str, name: str = "views.toml") -> str:
 
 def _run(run_po: CliRunner, model: str, command: str, *args: str) -> dict[str, Any]:
     payload = run_po("--bmk", model, "--as-of", AS_OF, command, *args).json()
-    schema = {"optimize": "po-optimize-1.4.json", "frontier": "po-frontier-1.2.json"}[command]
+    schema = {"optimize": "po-optimize-1.5.json", "frontier": "po-frontier-1.3.json"}[command]
     assert payload["$schema"] == schema
     errors = sorted(_validator(schema).iter_errors(payload), key=str)
     assert not errors, [e.message for e in errors[:5]]
