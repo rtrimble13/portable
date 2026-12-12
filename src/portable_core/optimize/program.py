@@ -21,7 +21,7 @@ from __future__ import annotations
 import importlib.metadata
 import warnings
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Final
@@ -34,6 +34,7 @@ from portable_core.errors import PortableError, ValidationError
 from portable_core.errors.kinds import (
     E_OPT_CONSTRAINT_VIOLATED,
     E_OPT_INFEASIBLE,
+    E_OPT_INPUT,
     E_OPT_UNBOUNDED,
     E_OPT_UNCONVERGED,
 )
@@ -71,9 +72,14 @@ class Program:
 
     objective: Any  # cvxpy.Minimize or cvxpy.Maximize
     constraints: Mapping[str, Any]  # name -> cvxpy constraint
+    #: The problem, built once: a program whose parameters change between
+    #: solves (resampling's draws) is compiled once, not once a solve.
+    _built: list[Any] = field(default_factory=list, init=False, repr=False, compare=False)
 
     def problem(self) -> Any:
-        return cp.Problem(self.objective, list(self.constraints.values()))
+        if not self._built:
+            self._built.append(cp.Problem(self.objective, list(self.constraints.values())))
+        return self._built[0]
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,14 +102,26 @@ class Solved:
     duality_gap: Decimal | None = None
 
 
-def _options(solver: SolverName, max_iterations: int | None) -> dict[str, Any]:
+def _options(
+    solver: SolverName, max_iterations: int | None, tolerance: Decimal | None = None
+) -> dict[str, Any]:
     """The options a solve is given. Never a time limit (ADR 0061 §7)."""
     if solver is SolverName.HIGHS:
+        if tolerance is not None:
+            raise ValidationError(
+                "a tolerance is set for Clarabel only",
+                code=E_OPT_INPUT,
+                remedy="Leave the tolerance out of an integer program.",
+            )
         options: dict[str, Any] = {"threads": 1}
         if max_iterations is not None:
             options["simplex_iteration_limit"] = max_iterations
         return options
-    return {"max_iter": max_iterations} if max_iterations is not None else {}
+    options = {"max_iter": max_iterations} if max_iterations is not None else {}
+    if tolerance is not None:
+        gap = float(tolerance)  # no-float: allow -- the solver's own tolerance
+        options |= {"tol_gap_abs": gap, "tol_gap_rel": gap, "tol_feas": gap}
+    return options
 
 
 class _CheckedClarabel(_Clarabel):
@@ -187,19 +205,23 @@ def solve(
     *,
     solver: SolverName | None = None,
     max_iterations: int | None = None,
+    tolerance: Decimal | None = None,
 ) -> Solved:
     """Solve *program* and vouch for the result, or refuse it. ADR 0061 §6.
 
     The solver is Clarabel for a continuous program and HiGHS for one with
     integer variables, unless *solver* names one. *max_iterations* caps the
-    work deterministically; there is no time limit.
+    work deterministically; there is no time limit. *tolerance* tightens
+    Clarabel's gap and feasibility tolerances from their 1e-8, for an
+    objective flat at its optimum (log growth), whose weights a gap of 1e-8
+    pins only to about 1e-4. Every option set is recorded on the result.
 
     Raises:
         ValidationError: one of the four refusals in the module docstring.
     """
     problem = program.problem()
     chosen = solver or (SolverName.HIGHS if problem.is_mixed_integer() else SolverName.CLARABEL)
-    options = _options(chosen, max_iterations)
+    options = _options(chosen, max_iterations, tolerance)
     with warnings.catch_warnings():
         # CVXPY warns that a solution "may be inaccurate"; the status says the
         # same, and the status is what is acted on, below.
