@@ -32,6 +32,17 @@ BMK_SUFFIX: Final[str] = ".bmk"
 _ADAPTERS_REGISTERED = False
 
 
+class _Connection(sqlite3.Connection):
+    """A connection that counts the rows its scratch blocks wrote and rolled back.
+
+    ``total_changes`` counts every row written, kept or not, so it alone would
+    make a read that rewinds derived state in a scratch savepoint (ADR 0021)
+    look like a write. :func:`state_token` subtracts these.
+    """
+
+    scratch_changes: int = 0
+
+
 def _register_adapters() -> None:
     """Register the Decimal adapter/converter pair. Idempotent, once per process.
 
@@ -148,9 +159,9 @@ def _open(
     try:
         if read_only:
             uri = f"file:{file_path.as_posix()}?mode=ro"
-            con = sqlite3.connect(uri, uri=True, isolation_level=None)
+            con = sqlite3.connect(uri, uri=True, isolation_level=None, factory=_Connection)
         else:
-            con = sqlite3.connect(file_path, isolation_level=None)
+            con = sqlite3.connect(file_path, isolation_level=None, factory=_Connection)
         _configure(con, read_only=read_only)
     except sqlite3.DatabaseError as exc:
         # Closed before raising, so no handle outlives the error.
@@ -209,10 +220,11 @@ def scratch_transaction(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]
     with nothing to show which was true (ADR 0016).
     """
     con.execute("BEGIN IMMEDIATE")
-    try:
-        yield con
-    finally:
-        con.execute("ROLLBACK")
+    with _rolled_back(con):
+        try:
+            yield con
+        finally:
+            con.execute("ROLLBACK")
 
 
 @contextmanager
@@ -230,11 +242,42 @@ def scratch_savepoint(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
             yield con
         return
     con.execute("SAVEPOINT scratch")
+    with _rolled_back(con):
+        try:
+            yield con
+        finally:
+            con.execute("ROLLBACK TO scratch")
+            con.execute("RELEASE scratch")
+
+
+@contextmanager
+def _rolled_back(con: sqlite3.Connection) -> Iterator[None]:
+    """Count every row the block writes as rolled back, which the caller ensures.
+
+    Nested blocks are counted once: the outer block's count replaces whatever
+    the inner ones added, because ``total_changes`` already includes them.
+    """
+    before = (con.total_changes, getattr(con, "scratch_changes", 0))
     try:
-        yield con
+        yield
     finally:
-        con.execute("ROLLBACK TO scratch")
-        con.execute("RELEASE scratch")
+        if isinstance(con, _Connection):
+            con.scratch_changes = before[1] + con.total_changes - before[0]
+
+
+def state_token(con: sqlite3.Connection) -> tuple[int, int]:
+    """A value that moves whenever the file's content may have moved.
+
+    ``data_version`` moves when another connection commits. The second part
+    counts every row this connection has written and not rolled back in a
+    scratch block; it never goes down. Two equal tokens mean nothing was
+    written between them, so a result computed from the file at one still
+    holds at the other. A write later undone some other way -- a dry run, a
+    failed transaction -- still moves it: a memo keyed by the token can be
+    discarded when it need not be, never kept when it must not be.
+    """
+    (version,) = con.execute("PRAGMA data_version").fetchone()
+    return int(version), con.total_changes - getattr(con, "scratch_changes", 0)
 
 
 @contextmanager

@@ -48,6 +48,26 @@ Two rules specific to this repository:
     drawn writes no file, and the command fails only when every chart asked
     for is refused.
 
+## [0.29.1] - 2026-12-13
+
+### Changed
+
+- **A `pert` command checks each stored snapshot once.** Before a return
+  uses a snapshot it re-derives it from the ledger, holding its recorded
+  prices fixed (ADR 0024), and every walk over the days did so again:
+  `pert summary` walks them four times, and `pert after-tax` twice. The
+  answer is now kept for as long as the file is unchanged, keyed by a token
+  any write moves, on this connection or another, and a read that rewinds
+  derived state in a scratch savepoint does not. Every figure, refusal and
+  problem is what it was; `pert summary` on the sample portfolio takes 2.1 s
+  instead of 7.5 s.
+- **Every CLI builds its command tree once per run.** The entry point built
+  it to read the global flags against it, and Typer then built it again to
+  run it. A short `pt` command takes about 0.30 s instead of 0.36 s.
+
+With both, the test suite takes 334 s instead of 401 s without coverage, and
+536 s instead of 627 s with it, on four cores.
+
 ## [0.29.0] - 2026-12-12
 
 ### Added
