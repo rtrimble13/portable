@@ -259,6 +259,14 @@ Then:
     supplemental section. Each section is what its own command gives on the
     same date; one that cannot be computed keeps its place with its reason,
     and each note is printed once.
+
+    *Also done*, in [ADR 0066](adr/0066-charts-are-svg-drawn-here.md), for
+    alpha-tango's `portfolio-analytics` skill: `pert chart`, six charts as SVG
+    written from the standard library (growth of 100 and drawdown, trailing
+    and fiscal-year returns beside the benchmark, the monthly returns, the
+    allocation against policy), each from the figures its own command
+    reports, a refused period hatched and never drawn as zero. After-tax and
+    rolling-risk charts wait until a report asks for them.
 12. **After-tax performance** (issue 10, P2) — following the **USIPC After-Tax
     Performance Standards**, not GIPS, which removed after-tax at the 2010
     edition. Always supplemental information. Three phases, in

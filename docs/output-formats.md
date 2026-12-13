@@ -363,6 +363,25 @@ addition.
   `markdown` the sections are titled tables in order, with the notes and the
   disclaimer once.
 
+`pert chart` (`chart-1.0`, ADR 0066) writes SVG files and reports them.
+
+- **The charts are files, the report is stdout.** Each chart is written to
+  `--out-dir` as `KIND.svg`; stdout carries the envelope, with the
+  disclaimer, as every `pert` command's does.
+- **Each entry of `charts` is drawn or refused.** Drawn: `file`, `sha256`
+  and `bytes` of what was written, and `data`, the values plotted in full
+  precision. Refused: `refusal`, and every other field null. The schema
+  enforces the pairing. The command fails only when every chart asked for is
+  refused.
+- **`data` is the commands' own figures.** A trailing or fiscal-year group is
+  a `pert periods` row, `is_annualized` only past a year; a monthly cell is a
+  `pert risk` month; the growth `points` are those months linked over the
+  current track record, ending at `cumulative`; `deepest` is `pert risk`'s
+  since-inception drawdown at `risk_basis`; allocation rows are
+  `allocation-drift-1.0`'s. `cash_default` marks Cash (0%).
+- **An SVG's bytes are fixed by its inputs**, and each carries its title and,
+  in `<desc>`, the §9.3 disclaimer.
+
 `po optimize` (`po-optimize-1.5`, ADR 0061) is a target allocation beside
 the book it started from: `rows` give each asset's current weight, target
 and change.
