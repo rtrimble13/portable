@@ -435,8 +435,11 @@ as it stands, and the backtest of that VaR.
 
 *Done* in 0.31.0: `risky vol`, the book's ex-ante volatility, each asset's
 contribution and the correlations, from the covariance `po` estimates, now
-computed in `Decimal` for both (#21). *Next*: daily history, `risky var` and
-`risky backtest` (#22).
+computed in `Decimal` for both (#21). *Done* in 0.32.0: daily history,
+`risky var`, historical VaR and CVaR at each confidence, and `risky
+backtest`, the exceptions against the book's hypothetical P&L with Kupiec's,
+Christoffersen's and the conditional-coverage test (#22, in part), completing
+ADR 0067's phase 1. *Next*: phase 2, parametric and Monte Carlo VaR (#22).
 
 Factor exposures of the portfolio, and risk split into factor and specific
 parts, read fafnir's factor data and estimate nothing here; see

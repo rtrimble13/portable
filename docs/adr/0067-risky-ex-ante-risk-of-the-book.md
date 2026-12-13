@@ -395,6 +395,79 @@ the text above left open:
   book and as `examples/sample.port`'s history. Its golden files in four
   formats are in `tests/golden/risky/`.
 
+## As built: phase 1, part 2 (2026-12-13), 0.32.0
+
+Daily history, `risky var` and `risky backtest`, completing phase 1. Where
+the code settles what the text above left open:
+
+- **The daily walk is the monthly one.** `optimization_inputs` holds one
+  share of each security session by session (`_Walk`): a split at the open
+  of its ex-date, a dividend reinvested at its ex-date close, a spinoff's
+  shares at their close. A monthly return is that walk sampled at month
+  ends, computed exactly as before, so `po`'s figures did not move; a test
+  compounds a month's daily returns to its monthly one within 1e-25.
+- **`History` gains a frequency** and, for a daily one, the session its
+  first return is measured from. A monthly history hashes as it did before,
+  so `po`'s recorded input hashes stand. Every estimate refuses a daily
+  history, since each annualizes ×12; `risky vol` stays monthly, and
+  `--frequency` is on `var` and `backtest` only.
+- **The window** is the last `--window` sessions of the history `.bmk`'s
+  calendar on or before `--as-of`, read with the session before them. A
+  calendar that ends before `--as-of` is a warning on the result, and the
+  label names the last session, so the window is never silently stale.
+  Monthly has no default window: at 95% it needs 100 months.
+- **One tail definition.** `tail_risk.losses` and `tail_risk.of_losses` are
+  the arithmetic `po` reports CVaR by, and `risky` calls them. `po`'s
+  historical scenarios are read into its solver through floats, and its
+  reported CVaR from those floats' shortest text; `risky` reads the
+  `Decimal` returns themselves. On returns a float holds exactly, the two
+  give the same bytes, and a test says so; on others they agree to a
+  float's precision. Reading `po`'s scenarios in `Decimal` too is a
+  follow-up, not done here, because it moves `po`'s golden files again.
+- **Cash** earns the stated `--riskless-rate`: a twelfth a month, as `po`
+  accrues it, or the rate times the calendar days since the session before
+  over 365, a session. No 252-day year is assumed. A book with no weight in
+  cash needs no rate.
+- **An asset without a return in every period** a book reads is refused
+  (`PT-E-RISKY-SHORT-SAMPLE`), never dropped or zero-filled. No `--ragged`
+  policy is offered for VaR: a scenario is every asset in one period, and a
+  shorter `--window` is the stated remedy.
+- **Dollars** for a `.port` are each fraction times the book's market value
+  on its date, rounded half-even to the cent at presentation (ADR 0005).
+- **The backtest** reads `--window` + `--periods` periods (500 + 250
+  sessions by default) and tests the last `--periods`. The book held
+  through period `t` is the one at the end of `t − 1`: a `.port`'s holdings
+  rolled back and valued there by `book_from_portfolio`, as a snapshot
+  values them, or a `.bmk`'s declared membership in force. So a `.port`
+  must be priced at every period end of the span: the sample portfolio,
+  priced about monthly, is refused with the valuation's own reason and a
+  remedy naming the backtest, and the tests price a copy daily. A `.bmk`'s
+  declared weights are held constant between reconstitutions; its drift
+  with prices would need a build, and is not modelled.
+- **The statistics are `Decimal`.** Logarithms and exponentials at 60
+  digits; the chi-squared tail with one degree by the complementary error
+  function, its series below 6 at 90 digits and its continued fraction
+  above, which agree to 40 digits where they meet; with two degrees,
+  `exp(−x/2)`. They match scipy to its own precision, and the hand-worked
+  series in the tests to the float formula.
+- **Christoffersen's test is undefined** when either row of the transition
+  matrix is empty: no period follows an exception (which includes a span
+  with none, or one only at its end), or none follows a period without
+  one. It is reported as null with that reason, and so is the conditional
+  coverage. Kupiec's test has its closed forms at no exceptions and at
+  every period one.
+- **Each test's p-value is set beside `--significance`** (0.05 unless
+  stated) as `rejected`. Not rejecting is reported as `false`, never as
+  "accepted".
+- **A p-value in `table` and `markdown`** is shown to four places, and as
+  `< 0.0001` below that (`ColumnKind.PROBABILITY`), so no p-value reads as
+  zero. JSON and CSV carry it whole.
+- **Tests.** The three-year history of part 1 serves again: a `.bmk` book's
+  backtest over 500 sessions after a 250-session window, recounted in the
+  test with numpy's inverted-CDF quantile; the statistics against scipy;
+  and a `.port` priced daily over 2025. Golden files in four formats for
+  each command are in `tests/golden/risky/`.
+
 ## Test obligations
 
 - `po` and `risky` give the same covariance, byte for byte, on the same

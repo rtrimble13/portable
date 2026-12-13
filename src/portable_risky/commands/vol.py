@@ -29,6 +29,7 @@ from portable_core.formatters import (
     rate,
 )
 from portable_risky import state
+from portable_risky.commands.common import choice, number, open_book
 
 if TYPE_CHECKING:
     from portable_core.services.ex_ante_risk import VolatilityReport
@@ -112,58 +113,20 @@ def _run(
 ) -> CommandResult:
     from portable_core.optimize.estimate import CovarianceMethod, Ragged
     from portable_core.services import ex_ante_risk
-    from portable_core.services.optimization_inputs import book_from_index, book_from_portfolio
 
     if months < 1:
         raise UsageError(f"--months must be at least 1, got {months}")
     request = ex_ante_risk.Request(
-        covariance=_choice(CovarianceMethod, covariance, "--covariance"),
+        covariance=choice(CovarianceMethod, covariance, "--covariance"),
         months=months,
-        ragged=None if ragged is None else _choice(Ragged, ragged, "--ragged"),
-        ewma_lambda=_number(ewma_lambda, "--ewma-lambda"),
+        ragged=None if ragged is None else choice(Ragged, ragged, "--ragged"),
+        ewma_lambda=number(ewma_lambda, "--ewma-lambda"),
         allow_fewer_observations=allow_fewer,
     )
-    kind, path = state.book_file()
-    on = state.as_of()
-    if kind == "bmk":
-        index = state.open_index_file(path)
-        book = book_from_index(index, on)
-        source = state.open_index_file(history) if history else index
-    else:
-        if history is None:
-            raise UsageError(
-                "a .port's returns are read from a .bmk that holds its securities",
-                remedy="Name it with --history FILE.bmk.",
-            )
-        ctx = state.open_portfolio()
-        repos = ctx.require_portfolio()
-        book = book_from_portfolio(
-            repos,
-            on,
-            name=ctx.portfolio_name() or path.stem,
-            staleness_tolerance_days=int(ctx.config.get("staleness_tolerance_days", 5)),
-        )
-        ex_ante_risk.check_instruments(book, repos)
-        source = state.open_index_file(history)
-    found = ex_ante_risk.measure(book, source, request)
+    opened = open_book(history, state.as_of())
+    assert opened.book is not None
+    found = ex_ante_risk.measure(opened.book, opened.history, request)
     return _render(found, default=covariance == DEFAULT_COVARIANCE)
-
-
-def _choice[E](kind: type[E], text: str, flag: str) -> E:
-    try:
-        return kind(text)  # type: ignore[call-arg]
-    except ValueError:
-        allowed = ", ".join(str(k) for k in kind)  # type: ignore[attr-defined]
-        raise UsageError(f"{flag} must be one of {allowed}, got {text!r}", value=text) from None
-
-
-def _number(text: str | None, flag: str) -> Decimal | None:
-    if text is None:
-        return None
-    try:
-        return Decimal(text)
-    except ArithmeticError:
-        raise UsageError(f"{flag} must be a number, got {text!r}", value=text) from None
 
 
 # ── the layout ───────────────────────────────────────────────────────────────

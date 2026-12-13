@@ -31,7 +31,7 @@ from portable_core.domain.dates import month_end
 from portable_core.domain.index import EventType, Weighting
 from portable_core.errors import DataUnavailableError, ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
-from portable_core.optimize.estimate import History
+from portable_core.optimize.estimate import Frequency, History
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
 from portable_core.services import holdings as holdings_service
@@ -42,8 +42,11 @@ __all__ = [
     "DEFAULT_MONTHS",
     "book_from_index",
     "book_from_portfolio",
+    "daily_history_for",
+    "daily_total_returns",
     "history_for",
     "monthly_total_returns",
+    "session_window",
     "window_months",
 ]
 
@@ -212,6 +215,33 @@ def window_months(through: date, months: int) -> tuple[date, ...]:
     return tuple(reversed(ends))
 
 
+def session_window(
+    sessions: Sequence[date], through: date, count: int
+) -> tuple[date, tuple[date, ...]]:
+    """The last *count* of *sessions* on or before *through*, and the session before them.
+
+    Each daily return is measured from the session before it, so a window of
+    *count* returns reads *count* + 1 sessions.
+    """
+    if count < 1:
+        raise _refuse(
+            f"a window of {count} sessions", remedy="A window of one session or more."
+        )
+    held = sorted(day for day in sessions if day <= through)
+    if len(held) < count + 1:
+        first = held[0].isoformat() if held else "none"
+        raise DataUnavailableError(
+            f"the history's calendar holds {len(held)} session(s) on or before "
+            f"{through.isoformat()}, from {first}: {count} daily returns read {count + 1}, "
+            "the first measured from the session before it",
+            code=E_OPT_INPUT,
+            remedy="A shorter window, or a .bmk refreshed further back (`bmk refresh`).",
+            sessions=len(held),
+            window=count,
+        )
+    return held[-count - 1], tuple(held[-count:])
+
+
 def _last_session(sessions: Sequence[date], on: date) -> date | None:
     found = None
     for day in sessions:
@@ -224,85 +254,127 @@ def _last_session(sessions: Sequence[date], on: date) -> date | None:
 # ── one security's total returns ─────────────────────────────────────────────
 
 
+class _Walk:
+    """One share of a security, held as the index engine holds it, session by session.
+
+    A split multiplies the shares at the open of its ex-date; a spinoff adds
+    the received shares, valued at their close; a dividend is reinvested at
+    its ex-date close. A missing close inside the security's history, or a
+    delisting or merger before *last*, is refused: a price is never carried
+    forward.
+    """
+
+    def __init__(self, inputs: IndexInputs, security_id: int, last: date) -> None:
+        self.inputs = inputs
+        self.security_id = security_id
+        self.symbol = inputs.securities[security_id].symbol
+        closes = [day for (sid, day) in inputs.closes if sid == security_id]
+        self.first = min(closes) if closes else None
+        self.splits = {
+            s.ex_date: s.ratio for s in inputs.splits if s.security_id == security_id
+        }
+        dividends: dict[date, Decimal] = defaultdict(lambda: _ZERO)
+        for d in inputs.dividends:
+            if d.security_id == security_id:
+                dividends[d.ex_date] += d.amount
+        self.dividends = dividends
+        self.spinoffs = [
+            e
+            for e in inputs.events
+            if e.security_id == security_id and e.event_type is EventType.SPINOFF
+        ]
+        for event in inputs.events if self.first is not None else ():
+            if (
+                event.security_id == security_id
+                and event.event_type in _TERMINAL
+                and event.event_date <= last
+            ):
+                raise _refuse(
+                    f"{self.symbol} left on {event.event_date.isoformat()} "
+                    f"({event.event_type}): it has no history to {last.isoformat()}",
+                    remedy="A security that no longer trades is not an asset to estimate.",
+                    security=self.symbol,
+                )
+
+    def close(self, day: date, sid: int | None = None) -> Decimal:
+        sid = self.security_id if sid is None else sid
+        found = self.inputs.closes.get((sid, day))
+        if found is None:
+            raise _refuse(
+                f"{self.inputs.securities[sid].symbol} has no close on {day.isoformat()}, a "
+                "session inside its history",
+                remedy=(
+                    "Refresh the .bmk, or supply the close from a file. A price is never "
+                    "carried forward into a return."
+                ),
+                security=self.inputs.securities[sid].symbol,
+                date=day.isoformat(),
+            )
+        return found
+
+    def session(self, day: date) -> tuple[Decimal, Decimal, Decimal]:
+        """*day*'s split ratio, the value one share became, and its close."""
+        today = self.close(day)
+        value = today + self.dividends.get(day, _ZERO)
+        for event in self.spinoffs:
+            if event.event_date == day:
+                assert event.received_ratio is not None
+                assert event.received_security_id is not None
+                value += event.received_ratio * self.close(day, event.received_security_id)
+        return self.splits.get(day, _ONE), value, today
+
+
 def monthly_total_returns(
     inputs: IndexInputs, security_id: int, months: Sequence[date]
 ) -> dict[date, Decimal]:
     """*security_id*'s total return over each month ending in *months*.
 
     One share held from the previous month's last session to this month's,
-    as the index engine holds it: a split multiplies the shares at the open of
-    its ex-date; a spinoff adds the received shares, valued at their close; a
-    dividend is reinvested at its ex-date close. A month before the security's
-    first close has no return. A missing close inside its history, or a
-    delisting or merger before the last month, is refused: a price is never
-    carried forward.
+    as :class:`_Walk` holds it. A month before the security's first close has
+    no return.
     """
     sessions = sorted(inputs.trading_days)
-    closes = {day: c for (sid, day), c in inputs.closes.items() if sid == security_id}
-    symbol = inputs.securities[security_id].symbol
-    if not closes:
+    walk = _Walk(inputs, security_id, months[-1])
+    if walk.first is None:
         return {}
-    first = min(closes)
-    splits = {s.ex_date: s.ratio for s in inputs.splits if s.security_id == security_id}
-    dividends: dict[date, Decimal] = defaultdict(lambda: _ZERO)
-    for d in inputs.dividends:
-        if d.security_id == security_id:
-            dividends[d.ex_date] += d.amount
-    spinoffs = [
-        e
-        for e in inputs.events
-        if e.security_id == security_id and e.event_type is EventType.SPINOFF
-    ]
-    for event in inputs.events:
-        if (
-            event.security_id == security_id
-            and event.event_type in _TERMINAL
-            and event.event_date <= months[-1]
-        ):
-            raise _refuse(
-                f"{symbol} left on {event.event_date.isoformat()} "
-                f"({event.event_type}): it has no history to {months[-1].isoformat()}",
-                remedy="A security that no longer trades is not an asset to estimate.",
-                security=symbol,
-            )
-
-    def close(day: date, sid: int = security_id) -> Decimal:
-        found = inputs.closes.get((sid, day))
-        if found is None:
-            raise _refuse(
-                f"{inputs.securities[sid].symbol} has no close on {day.isoformat()}, a "
-                "session inside its history",
-                remedy=(
-                    "Refresh the .bmk, or supply the close from a file. A price is never "
-                    "carried forward into a return."
-                ),
-                security=inputs.securities[sid].symbol,
-                date=day.isoformat(),
-            )
-        return found
-
     out: dict[date, Decimal] = {}
     with money_context():
         for end_of_month in months:
             start_of_month = date(end_of_month.year, end_of_month.month, 1)
             start = _last_session(sessions, start_of_month - timedelta(days=1))
             end = _last_session(sessions, end_of_month)
-            if start is None or end is None or start < first or end <= start:
+            if start is None or end is None or start < walk.first or end <= start:
                 continue
             growth = _ONE
-            prior = close(start)
+            prior = walk.close(start)
             for day in (s for s in sessions if start < s <= end):
-                today = close(day)
-                ratio = splits.get(day, _ONE)
-                value = today + dividends.get(day, _ZERO)
-                for event in spinoffs:
-                    if event.event_date == day:
-                        assert event.received_ratio is not None
-                        assert event.received_security_id is not None
-                        value += event.received_ratio * close(day, event.received_security_id)
+                ratio, value, today = walk.session(day)
                 growth = growth * ratio * value / prior
                 prior = today
             out[end_of_month] = growth - _ONE
+    return out
+
+
+def daily_total_returns(
+    inputs: IndexInputs, security_id: int, previous: date, sessions: Sequence[date]
+) -> dict[date, Decimal]:
+    """*security_id*'s total return over each of *sessions*, from the session before.
+
+    The same walk as :func:`monthly_total_returns`, one session at a time,
+    so a month's daily returns compound to its monthly return. A session on
+    or before the security's first close has no return.
+    """
+    walk = _Walk(inputs, security_id, sessions[-1])
+    if walk.first is None:
+        return {}
+    out: dict[date, Decimal] = {}
+    prior_day = previous
+    with money_context():
+        for day in sessions:
+            if prior_day >= walk.first:
+                ratio, value, _ = walk.session(day)
+                out[day] = ratio * value / walk.close(prior_day) - _ONE
+            prior_day = day
     return out
 
 
@@ -389,4 +461,38 @@ def history_for(
         months=window,
         returns=returns,
         riskless=frozenset(line.label for line in book.lines if line.is_cash),
+    )
+
+
+def daily_history_for(
+    book: Book,
+    index: IndexRepositories,
+    *,
+    through: date,
+    sessions: int,
+) -> History:
+    """*book*'s assets' daily total returns, read from *index*, over *sessions* sessions.
+
+    The window is the last *sessions* sessions of the `.bmk`'s calendar on or
+    before *through* (ADR 0067 §4); the result names its last session, which
+    a caller states beside every figure. Cash is riskless: it has no returns.
+    """
+    inputs = inputs_of(index)
+    previous, window = session_window(sorted(inputs.trading_days), through, sessions)
+    matched = _match(book, inputs, index, through)
+    returns: dict[str, Mapping[date, Decimal]] = {
+        label: daily_total_returns(inputs, sid, previous, window)
+        for label, sid in matched.items()
+    }
+    return History(
+        source=(
+            f"{inputs.meta.index_name}: daily total returns from its stored unadjusted "
+            "closes, splits and dividends, each dividend reinvested at its ex-date close"
+        ),
+        assets=book.labels,
+        months=window,
+        returns=returns,
+        riskless=frozenset(line.label for line in book.lines if line.is_cash),
+        frequency=Frequency.DAILY,
+        previous=previous,
     )

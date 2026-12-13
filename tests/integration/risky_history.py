@@ -26,12 +26,14 @@ from portable_core.domain.index import (
     SyntheticSecurity,
     Weighting,
 )
-from portable_core.persistence.connection import open_index, transaction
+from portable_core.domain.models import Price
+from portable_core.persistence.connection import open_index, open_portfolio, transaction
 from portable_core.persistence.index_repositories import IndexRepositories
+from portable_core.persistence.repositories import Repositories
 from portable_core.providers import FileProvider
 from portable_core.services import index_definition, index_inputs
 
-__all__ = ["BASE", "LAST", "NAME", "WEIGHTS", "build"]
+__all__ = ["BASE", "LAST", "NAME", "WEIGHTS", "build", "price_portfolio"]
 
 D = Decimal
 BASE = date(2022, 12, 30)
@@ -154,3 +156,38 @@ def build(path: Path) -> Path:
     finally:
         con.close()
     return path
+
+
+def price_portfolio(path: Path, start: date) -> None:
+    """Price *path*'s holdings of these five symbols at every session from *start*.
+
+    `risky backtest` values a `.port`'s book at the end of every session
+    before one it tests, and the sample portfolio is priced about monthly.
+    These are the history's own closes, from a source of their own, so each
+    session's weights are valued at the prices its returns are read from.
+    """
+    days = [d for d in _sessions() if d >= start]
+    closes = _closes(_sessions())
+    first = len(_sessions()) - len(days)
+    stamp = datetime(2026, 1, 2, tzinfo=UTC)
+    con = open_portfolio(path)
+    try:
+        repos = Repositories(con, clock=FixedClock(stamp))
+        by_symbol = {i.symbol: i for i in repos.instruments.all()}
+        with transaction(con):
+            for symbol, series in closes.items():
+                instrument = by_symbol.get(symbol)
+                if instrument is None or instrument.instrument_id is None:
+                    continue
+                for offset, day in enumerate(days):
+                    repos.prices.add(
+                        Price(
+                            instrument_id=instrument.instrument_id,
+                            price_date=day,
+                            price=series[first + offset],
+                            source="risky-tests",
+                            as_of=stamp,
+                        )
+                    )
+    finally:
+        con.close()

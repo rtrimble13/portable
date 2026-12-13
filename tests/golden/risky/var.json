@@ -1,0 +1,166 @@
+{
+  "$schema": "risky-var-1.0.json",
+  "as_of": "2025-12-31",
+  "command": "var",
+  "data": {
+    "best": "-0.01599631955048170033057930184994261",
+    "book": {
+      "as_of": "2025-12-31",
+      "name": "Sample Portfolio",
+      "source": "port",
+      "total_market_value": "819681.51",
+      "weights": [
+        {
+          "asset": "AAPL",
+          "riskless": false,
+          "weight": "0.1533888448941589520544388027003317"
+        },
+        {
+          "asset": "ACME",
+          "riskless": false,
+          "weight": "0.02283813868144957911762582030183894"
+        },
+        {
+          "asset": "NEWCO",
+          "riskless": false,
+          "weight": "0.002818167753960925628296775902630767"
+        },
+        {
+          "asset": "T-4.25-2030",
+          "riskless": false,
+          "weight": "0.06080414086685937322167972289627468"
+        },
+        {
+          "asset": "VTI",
+          "riskless": false,
+          "weight": "0.3734443759747612215871503555082022"
+        },
+        {
+          "asset": "cash",
+          "riskless": true,
+          "weight": "0.3867063318288099483908085226907217"
+        }
+      ]
+    },
+    "columns": [
+      {
+        "header": "Confidence",
+        "key": "confidence",
+        "kind": "rate"
+      },
+      {
+        "header": "Tail",
+        "key": "tail",
+        "kind": "ratio"
+      },
+      {
+        "header": "VaR",
+        "key": "var",
+        "kind": "rate"
+      },
+      {
+        "header": "CVaR",
+        "key": "cvar",
+        "kind": "rate"
+      },
+      {
+        "header": "VaR ($)",
+        "key": "var_amount",
+        "kind": "money"
+      },
+      {
+        "header": "CVaR ($)",
+        "key": "cvar_amount",
+        "kind": "money"
+      },
+      {
+        "header": "Measure",
+        "key": "label",
+        "kind": "text"
+      }
+    ],
+    "confidence_default": false,
+    "footnotes": [
+      "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01).",
+      "Historical simulation: the book's weights on 2025-12-31 revalued under each of 500 daily total returns, 2024-02-01 to 2025-12-31, in Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close (the default window).",
+      "Horizon: one session. Nothing is scaled by the square root of time, which would assume independent, identically distributed returns.",
+      "VaR is the loss that ceil(a T) of the periods do not exceed; CVaR is the mean of the worst (1 - a) T, the last by its fraction: the definitions `po` reports CVaR by. A positive figure is a loss.",
+      "Each tail holds at least 5 losses, or the confidence is refused.",
+      "Over the window the book's largest loss in one session was 1.50%, and its largest gain 1.60%.",
+      "Cash is riskless, at 4.00% a year as stated: each session earns it times the days since the session before, over 365.",
+      "Dollars: each fraction times the book's market value on its date, 819,681.51, to the cent."
+    ],
+    "frequency": "daily",
+    "hashes": {
+      "book": "32addd323a40b0ea565493e43c8cddda3c3a942fe381fef87a4c0fbf3a0f1131",
+      "history": "b0a7cca04c6d3285a6c004fc49f0874a40e277a4919dab178170c96d1a64e7fb",
+      "parameters": "cd8b9d89b217a5d615a9a0cd17dbe0c05fbf52e43c294b76e7586b7397218bd4"
+    },
+    "horizon": "one session",
+    "measures": [
+      {
+        "confidence": "0.95",
+        "cvar": "0.0098437975851166130576335662170905",
+        "cvar_amount": "8068.78",
+        "label": "One-session 95% historical VaR, 500 sessions to 2025-12-31",
+        "tail_size": "25.00",
+        "var": "0.007373372102316803839117641468371549",
+        "var_amount": "6043.82"
+      },
+      {
+        "confidence": "0.99",
+        "cvar": "0.01349112607336835387490131348460213",
+        "cvar_amount": "11058.43",
+        "label": "One-session 99% historical VaR, 500 sessions to 2025-12-31",
+        "tail_size": "5.00",
+        "var": "0.01219991525343650321134279937247435",
+        "var_amount": "10000.04"
+      }
+    ],
+    "method": "historical simulation",
+    "riskless_rate": "0.04",
+    "rows": [
+      {
+        "confidence": "0.95",
+        "cvar": "0.0098437975851166130576335662170905",
+        "cvar_amount": "8068.78",
+        "label": "One-session 95% historical VaR, 500 sessions to 2025-12-31",
+        "tail": "25.00",
+        "var": "0.007373372102316803839117641468371549",
+        "var_amount": "6043.82"
+      },
+      {
+        "confidence": "0.99",
+        "cvar": "0.01349112607336835387490131348460213",
+        "cvar_amount": "11058.43",
+        "label": "One-session 99% historical VaR, 500 sessions to 2025-12-31",
+        "tail": "5.00",
+        "var": "0.01219991525343650321134279937247435",
+        "var_amount": "10000.04"
+      }
+    ],
+    "sample": {
+      "minimum_tail": 5,
+      "observations": 500
+    },
+    "scaled_by_time": false,
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01)."
+    },
+    "title": "Historical VaR and CVaR: Sample Portfolio, 2025-12-31 (theoretical, daily)",
+    "window": {
+      "first": "2024-02-01",
+      "is_default": true,
+      "last": "2025-12-31",
+      "periods": 500,
+      "previous": "2024-01-31",
+      "source": "Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "worst": "0.01502112505542410159094777461505164"
+  },
+  "disclaimer": null,
+  "portfolio": "Sample Portfolio",
+  "schema_version": "1.0",
+  "warnings": []
+}
