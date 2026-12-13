@@ -13,37 +13,37 @@
       "equilibrium": [
         {
           "asset": "ALFA",
-          "value": "0.00229747156822522926250"
+          "value": "0.002297471568225229220763720022636966"
         },
         {
           "asset": "BRAV",
-          "value": "0.00059548982828297447750"
+          "value": "0.0005954898282829745935619753189470798"
         },
         {
           "asset": "CHAR",
-          "value": "0.00184918214553541415000"
+          "value": "0.001849182145535414131030955770742261"
         },
         {
           "asset": "ECHO",
-          "value": "0.00272114777369856597500"
+          "value": "0.002721147773698566351909578766626998"
         }
       ],
       "posterior": [
         {
           "asset": "ALFA",
-          "value": "0.02715441730255070771239767243576948"
+          "value": "0.02715441730255072565831989138787820"
         },
         {
           "asset": "BRAV",
-          "value": "0.007674037892978627099818791630291680"
+          "value": "0.007674037892978634815393791882327787"
         },
         {
           "asset": "CHAR",
-          "value": "0.01556657205283694748902563489663040"
+          "value": "0.01556657205283695572134746145920447"
         },
         {
           "asset": "ECHO",
-          "value": "0.01786745380545849352548195572069381"
+          "value": "0.01786745380545849385668469903576978"
         }
       ],
       "posterior_covariance": {
@@ -54,31 +54,31 @@
           "CHAR",
           "ECHO"
         ],
-        "input_hash": "0d6728acbfb426b05cd730ff1b63a85c24391818a92193513d97ebe55a9090ea",
+        "input_hash": "db6bf23919d33a0701d37ee8d80a74209a6b49e5fb6d3aca04eeb6cade732663",
         "matrix": [
           [
-            "0.001253710394685266562031160813248150",
-            "0.0002646085347697659998080135883679684",
-            "0.0008933584350345880555429451381627166",
-            "0.001318762186002339369051738668503648"
+            "0.001253710394685266535547310542013916",
+            "0.0002646085347697660699866754933299346",
+            "0.0008933584350345880060571760827163919",
+            "0.001318762186002339330861264941829679"
           ],
           [
-            "0.0002646085347697659998080135883679684",
-            "0.0001834604261668484184928290657359391",
-            "0.0002036360790683211375228674639265446",
-            "0.0003518973512936791876147161030572930"
+            "0.0002646085347697660699866754933299346",
+            "0.0001834604261668484999945302675048216",
+            "0.0002036360790683211599211902742603833",
+            "0.0003518973512936791973728632011795621"
           ],
           [
-            "0.0008933584350345880555429451381627166",
-            "0.0002036360790683211375228674639265446",
-            "0.0009324788012527900221590429070724489",
-            "0.001072652341174055704681463045469334"
+            "0.0008933584350345880060571760827163919",
+            "0.0002036360790683211599211902742603833",
+            "0.0009324788012527899246321384058140928",
+            "0.001072652341174055838389267335352532"
           ],
           [
-            "0.001318762186002339369051738668503648",
-            "0.0003518973512936791876147161030572930",
-            "0.001072652341174055704681463045469334",
-            "0.001785273564153809196261484322556912"
+            "0.001318762186002339330861264941829679",
+            "0.0003518973512936791973728632011795621",
+            "0.001072652341174055838389267335352532",
+            "0.001785273564153809905225474955615622"
           ]
         ],
         "method": "black_litterman_posterior",
@@ -141,10 +141,10 @@
           "date": "2025-12-01",
           "kind": "absolute",
           "number": 1,
-          "omega": "0.0001103214907950973818181818181818182",
+          "omega": "0.0001103214907950973782019791157277254",
           "omega_method": "he_litterman",
-          "posterior_value": "0.02715441730255070771239767243576948",
-          "prior_value": "0.00229747156822522926250",
+          "posterior_value": "0.02715441730255072565831989138787820",
+          "prior_value": "0.002297471568225229220763720022636966",
           "return": "0.09",
           "source": "house view",
           "weights": [
@@ -159,10 +159,10 @@
           "date": "2025-12-15",
           "kind": "relative",
           "number": 2,
-          "omega": "0.00007444619124716222060606060606060614",
+          "omega": "0.00007444619124716226551495517694884054",
           "omega_method": "idzorek",
-          "posterior_value": "-0.01019341591247986642566316409040213",
-          "prior_value": "-0.00212565794541559149750",
+          "posterior_value": "-0.01019341591247985904129090715344199",
+          "prior_value": "-0.002125657945415591758347603447679918",
           "return": "0.02",
           "source": "the owner",
           "weights": [
@@ -236,7 +236,7 @@
             "bound": "1",
             "label": "budget: sum = 1",
             "sense": "==",
-            "value": "0.9999999999999962"
+            "value": "0.9999999999999966"
           }
         ]
       },
@@ -255,28 +255,28 @@
             "bound": "0",
             "label": "box: ALFA >= 0",
             "sense": ">=",
-            "value": "0.9999999993672971"
+            "value": "0.9999999993672973"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: BRAV >= 0",
             "sense": ">=",
-            "value": "-0.0000000017730415766766314"
+            "value": "-0.0000000017730415504668204"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: CHAR >= 0",
             "sense": ">=",
-            "value": "-0.0000000017927743856817091"
+            "value": "-0.0000000017927743650241536"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: ECHO >= 0",
             "sense": ">=",
-            "value": "0.000000004198515136053045"
+            "value": "0.000000004198515154527954"
           }
         ]
       }
@@ -328,19 +328,19 @@
       "observations": 11,
       "parameters": {
         "annualization": "12",
+        "arithmetic": "decimal",
         "fewer_observations_than_assets": "false",
         "frequency": "monthly",
-        "numpy": "2.5.5",
         "ragged": "none",
-        "shrinkage": "0.09683943848678508"
+        "shrinkage": "0.09683943848678512608017591960244010"
       },
       "short": [],
       "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
     },
     "current": {
-      "expected_return": "0.01810936070079649267719540138355708",
+      "expected_return": "0.01810936070079650259986684205533417",
       "expected_return_source": "po optimize: the current allocation's expected return, ex ante",
-      "volatility": "0.02776913404232549213180227969030162"
+      "volatility": "0.02776913404232549285609442414018079"
     },
     "diagnostics": {
       "conditioning": {
@@ -362,7 +362,7 @@
       "status": "optimal"
     },
     "expected_returns": {
-      "input_hash": "639617297490f30fefc4078cfb1baae14c26c4f8f38ee23b983f307e8a3e1b70",
+      "input_hash": "ec8c4a9cdffea91e7a7d5dc5e62305a34220e720819de30510eeccb0bb9fb7d3",
       "method": "black_litterman",
       "months": [
         "2025-02-28",
@@ -393,26 +393,26 @@
       "values": [
         {
           "asset": "ALFA",
-          "value": "0.02715441730255070771239767243576948"
+          "value": "0.02715441730255072565831989138787820"
         },
         {
           "asset": "BRAV",
-          "value": "0.007674037892978627099818791630291680"
+          "value": "0.007674037892978634815393791882327787"
         },
         {
           "asset": "CHAR",
-          "value": "0.01556657205283694748902563489663040"
+          "value": "0.01556657205283695572134746145920447"
         },
         {
           "asset": "ECHO",
-          "value": "0.01786745380545849352548195572069381"
+          "value": "0.01786745380545849385668469903576978"
         }
       ]
     },
     "footnotes": [
       "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
       "Objective: mean-variance, expected return less delta / 2 x variance, delta 2.5.",
-      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
       "Black-Litterman (He and Litterman): the equilibrium pi = delta x Sigma x w, delta 2.5, w the book's own weights on 2025-12-31; tau 0.09090909090909090909090909090909091 (the default, one over the 11 months the covariance read); 2 views from file views.toml, sha256 7b57ec3cd719a58a8639411cf238c3f89e85921a8eededc0c85267fb36c98c50. Returns annualized and in excess of the riskless rate, computed in Decimal. The posterior's covariance, Sigma + tau Sigma less what the views explain, is the risk model the solve and every figure read; the covariance stated is the estimate it came from.",
       "View 1, absolute, ALFA: 9.00%, from house view, dated 2025-12-01; variance He and Litterman's tau p Sigma p' (no confidence stated), 1.1E-4. Equilibrium 23.0 bps, posterior 2.72%.",
       "View 2, relative, 1 BRAV - 1 ECHO: 2.00%, from the owner, dated 2025-12-15; variance Idzorek's at a confidence of 0.6, 7.4E-5. Equilibrium -21.3 bps, posterior -1.02%.",
@@ -427,7 +427,7 @@
     "hashes": {
       "book": "4600606457740624799e0d830ac36480ecc0416a91db2c3f41894469acf42876",
       "constraints": null,
-      "expected_returns": "639617297490f30fefc4078cfb1baae14c26c4f8f38ee23b983f307e8a3e1b70",
+      "expected_returns": "ec8c4a9cdffea91e7a7d5dc5e62305a34220e720819de30510eeccb0bb9fb7d3",
       "history": "72e143357be6b1376a9d019465201a0a739953c170e20f98cfecef7fa16e7e2d",
       "parameters": "0af1886869cc38daed02edfcabec4fe8399e79d92f662cefe572d47473461cc3",
       "prior": null,
@@ -451,40 +451,40 @@
         "asset": "ALFA",
         "change": "0.6499999994",
         "current": "0.35",
-        "equilibrium": "0.00229747156822522926250",
-        "posterior": "0.02715441730255070771239767243576948",
+        "equilibrium": "0.002297471568225229220763720022636966",
+        "posterior": "0.02715441730255072565831989138787820",
         "target": "0.9999999994"
       },
       {
         "asset": "BRAV",
         "change": "-0.2500000018",
         "current": "0.25",
-        "equilibrium": "0.00059548982828297447750",
-        "posterior": "0.007674037892978627099818791630291680",
+        "equilibrium": "0.0005954898282829745935619753189470798",
+        "posterior": "0.007674037892978634815393791882327787",
         "target": "-0.0000000018"
       },
       {
         "asset": "CHAR",
         "change": "-0.2000000018",
         "current": "0.20",
-        "equilibrium": "0.00184918214553541415000",
-        "posterior": "0.01556657205283694748902563489663040",
+        "equilibrium": "0.001849182145535414131030955770742261",
+        "posterior": "0.01556657205283695572134746145920447",
         "target": "-0.0000000018"
       },
       {
         "asset": "ECHO",
         "change": "-0.1999999958",
         "current": "0.20",
-        "equilibrium": "0.00272114777369856597500",
-        "posterior": "0.01786745380545849352548195572069381",
+        "equilibrium": "0.002721147773698566351909578766626998",
+        "posterior": "0.01786745380545849385668469903576978",
         "target": "0.0000000042"
       }
     ],
     "tail_risk": null,
     "target": {
-      "expected_return": "0.02715441731946826541132488635543513",
+      "expected_return": "0.02715441731946828335724706722482775",
       "expected_return_source": "po optimize: the target allocation's expected return, ex ante",
-      "volatility": "0.03540777315914876015216646598736672"
+      "volatility": "0.03540777315914875977818289865442609"
     },
     "theoretical": {
       "is_supplemental": true,
