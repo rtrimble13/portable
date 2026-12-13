@@ -9,7 +9,7 @@ ECHO    20.00%   5.27%  -14.73%      11.83%
 
   Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
   Objective: hierarchical risk parity, single linkage (the default) on correlation distance, the leaves in the tree's order (BRAV, CHAR, ALFA, ECHO), each split weighted by inverse cluster variance. Long-only and fully invested; no constraints file is taken.
-  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+  Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
   Volatility, ex ante and annualized: 2.73% for the book, 1.61% at the target.
   Constraints: budget (default), box (default). Active at the target: budget.
   Turnover, one-way and cash included: 48.22%. Securities bought 48.22%, sold 48.22%; rotation 48.22%.

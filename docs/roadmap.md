@@ -429,6 +429,15 @@ analytics.
 
 Python with numpy and scipy, sharing `po`'s estimation (ADR 0061). There is no C++.
 
+[ADR 0067](adr/0067-risky-ex-ante-risk-of-the-book.md), accepted, sets the scope and
+the first phase: the ex-ante volatility, historical VaR and CVaR of the book
+as it stands, and the backtest of that VaR.
+
+*Done* in 0.31.0: `risky vol`, the book's ex-ante volatility, each asset's
+contribution and the correlations, from the covariance `po` estimates, now
+computed in `Decimal` for both (#21). *Next*: daily history, `risky var` and
+`risky backtest` (#22).
+
 Factor exposures of the portfolio, and risk split into factor and specific
 parts, read fafnir's factor data and estimate nothing here; see
 [the dependency below](#depends-on-fafnirs-factor-platform).

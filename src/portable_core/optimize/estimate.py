@@ -40,6 +40,7 @@ import numpy as np
 from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.errors import ValidationError
 from portable_core.errors.kinds import E_OPT_INPUT
+from portable_core.optimize import covariance as _cov
 from portable_core.optimize.convert import Array, _float, to_covariance, to_vector
 
 __all__ = [
@@ -415,24 +416,6 @@ def _ewma(x: Array, lam: Decimal) -> Array:
     return (dev * w[:, None]).T @ dev
 
 
-def _pairwise(history: History, assets: Sequence[str]) -> Array:
-    p = len(assets)
-    out = np.zeros((p, p), dtype=np.float64)  # no-float: allow -- the estimator's array
-    for i, a in enumerate(assets):
-        for j in range(i, p):
-            b = assets[j]
-            both = sorted(set(history.returns[a]) & set(history.returns[b]))
-            if len(both) < 2:
-                raise _refuse(
-                    f"{a} and {b} share {len(both)} month(s): no covariance between them",
-                    remedy="Pairwise estimation needs two months in common for every pair.",
-                    assets=[a, b],
-                )
-            pair = _matrix(history, [a, b], both)
-            out[i, j] = out[j, i] = np.cov(pair, rowvar=False, ddof=1)[0, 1]
-    return out
-
-
 def _monthly(
     x: Array, method: CovarianceMethod, ewma_lambda: Decimal | None
 ) -> tuple[Array, tuple[tuple[str, str], ...]]:
@@ -450,14 +433,57 @@ def _monthly(
     return _ewma(x, ewma_lambda), (("lambda", str(ewma_lambda)),)
 
 
+def _decimal_rows(
+    history: History, assets: Sequence[str], months: Sequence[date]
+) -> tuple[tuple[Decimal, ...], ...]:
+    return tuple(tuple(history.returns[a][m] for a in assets) for m in months)
+
+
+def _monthly_decimal(
+    rows: Sequence[Sequence[Decimal]], method: CovarianceMethod, ewma_lambda: Decimal | None
+) -> tuple[_cov.Matrix, tuple[tuple[str, str], ...]]:
+    """*rows*' monthly covariance by *method*, in Decimal (ADR 0067 §3)."""
+    if method is CovarianceMethod.SAMPLE:
+        return _cov.sample(rows), ()
+    if method is CovarianceMethod.LEDOIT_WOLF:
+        matrix, shrinkage = _cov.ledoit_wolf(rows)
+        return matrix, (("shrinkage", str(shrinkage)),)
+    if method is CovarianceMethod.OAS:
+        matrix, shrinkage = _cov.oas(rows)
+        return matrix, (("shrinkage", str(shrinkage)),)
+    if ewma_lambda is None:
+        raise _refuse("EWMA has no default lambda", remedy="State it, between 0 and 1.")
+    return _cov.ewma(rows, ewma_lambda), (("lambda", str(ewma_lambda)),)
+
+
+def _pairwise_decimal(history: History, assets: Sequence[str]) -> _cov.Matrix:
+    p = len(assets)
+    out = [[Decimal(0)] * p for _ in range(p)]
+    for i, a in enumerate(assets):
+        for j in range(i, p):
+            b = assets[j]
+            both = sorted(set(history.returns[a]) & set(history.returns[b]))
+            if len(both) < 2:
+                raise _refuse(
+                    f"{a} and {b} share {len(both)} month(s): no covariance between them",
+                    remedy="Pairwise estimation needs two months in common for every pair.",
+                    assets=[a, b],
+                )
+            out[i][j] = out[j][i] = _cov.sample_pair(
+                [history.returns[a][m] for m in both], [history.returns[b][m] for m in both]
+            )
+    return tuple(tuple(row) for row in out)
+
+
 def covariance_of(
     x: Array, method: CovarianceMethod, ewma_lambda: Decimal | None = None
 ) -> Array:
     """The monthly covariance of the returns *x* (one row a month), by *method*.
 
-    What :func:`estimate_covariance` computes on a whole window, for returns
-    that are not a :class:`History`: resampling's draws (#90, part 3b), each
-    estimated exactly as the history was.
+    The numpy form of what :func:`estimate_covariance` computes in Decimal
+    (:mod:`portable_core.optimize.covariance`), for returns that are floats
+    from a generator and not a :class:`History`: resampling's draws (#90,
+    part 3b). A test holds the two forms together.
     """
     return _monthly(x, method, ewma_lambda)[0]
 
@@ -504,22 +530,27 @@ def estimate_covariance(
         ("fewer_observations_than_assets", str(observations < len(risky)).lower()),
     ]
     if window.ragged is Ragged.PAIRWISE:
-        monthly = _pairwise(history, risky)
+        monthly = _pairwise_decimal(history, risky)
     else:
-        monthly, found = _monthly(_matrix(history, risky, window.months), method, ewma_lambda)
-        parameters.extend(found)
-    parameters.append(("numpy", _version("numpy")))
-
-    annual = monthly * PERIODS_PER_YEAR
-    annual = (annual + annual.T) / 2
-    where = {a: i for i, a in enumerate(risky)}
-    rows = tuple(
-        tuple(
-            _decimal(annual[where[a], where[b]]) if a in where and b in where else Decimal(0)
-            for b in history.assets
+        monthly, found = _monthly_decimal(
+            _decimal_rows(history, risky, window.months), method, ewma_lambda
         )
-        for a in history.assets
-    )
+        parameters.extend(found)
+    parameters.append(("arithmetic", "decimal"))
+
+    # Computed in Decimal (ADR 0067 §3), the upper triangle mirrored, so the
+    # matrix is exactly symmetric and the same bytes on every CPU.
+    where = {a: i for i, a in enumerate(risky)}
+    with localcontext(PORTABLE_CONTEXT):
+        rows = tuple(
+            tuple(
+                monthly[where[a]][where[b]] * PERIODS_PER_YEAR
+                if a in where and b in where
+                else Decimal(0)
+                for b in history.assets
+            )
+            for a in history.assets
+        )
     estimate = CovarianceEstimate(
         assets=history.assets,
         matrix=rows,

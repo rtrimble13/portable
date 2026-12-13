@@ -25,7 +25,7 @@
 
 > Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.
 > Frontier: 20 points evenly spaced in expected return, from the constrained minimum-variance portfolio (18.99%) to the constrained maximum-return one (26.39%). Each is the least variance for at least its expected return, under the same constraints.
-> Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
+> Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.
 > Expected returns: historical, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.
 > The book, ex ante: expected return 16.99%, volatility 2.73%.
 > Constraints: budget (default), box (default). Active at one point or more: box, budget.

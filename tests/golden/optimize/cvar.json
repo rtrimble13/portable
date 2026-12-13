@@ -145,11 +145,11 @@
       "observations": 11,
       "parameters": {
         "annualization": "12",
+        "arithmetic": "decimal",
         "fewer_observations_than_assets": "false",
         "frequency": "monthly",
-        "numpy": "2.5.5",
         "ragged": "none",
-        "shrinkage": "0.09683943848678508"
+        "shrinkage": "0.09683943848678512608017591960244010"
       },
       "short": [],
       "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
@@ -157,7 +157,7 @@
     "current": {
       "expected_return": null,
       "expected_return_source": null,
-      "volatility": "0.02732803315129992948281955270058827"
+      "volatility": "0.02732803315129993011217990416842113"
     },
     "diagnostics": {
       "conditioning": {
@@ -182,7 +182,7 @@
     "footnotes": [
       "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
       "Objective: minimum CVaR, the least mean monthly loss in the worst 20.00% of the scenarios, at a confidence of 0.8: Rockafellar and Uryasev's linear program over the scenarios, with no normal approximation.",
-      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
       "Volatility, ex ante and annualized: 2.73% for the book, 1.31% at the target.",
       "Scenarios: historical, 11 monthly scenarios, the months themselves, from 11 months 2025-02-28 to 2025-12-31 in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close. CVaR and VaR at a confidence of 0.8: the tail is 2.2 scenarios. Monthly losses, positive a loss, never annualized.",
       "Monthly CVaR / VaR, computed in Decimal from the weights: -35.2 bps / -55.7 bps for the book, -1.20% / -1.32% at the target.",
@@ -282,7 +282,7 @@
     "target": {
       "expected_return": null,
       "expected_return_source": null,
-      "volatility": "0.01306030628349296196249465755347616"
+      "volatility": "0.01306030628349296484262075993955963"
     },
     "theoretical": {
       "is_supplemental": true,

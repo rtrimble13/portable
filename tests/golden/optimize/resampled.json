@@ -58,7 +58,7 @@
             "bound": "1",
             "label": "budget: sum = 1",
             "sense": "==",
-            "value": "0.9999999999999971"
+            "value": "0.9999999999999973"
           }
         ]
       },
@@ -77,28 +77,28 @@
             "bound": "0",
             "label": "box: ALFA >= 0",
             "sense": ">=",
-            "value": "0.14623683493623993"
+            "value": "0.14623683493624134"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: BRAV >= 0",
             "sense": ">=",
-            "value": "0.24497083176383744"
+            "value": "0.24497083176383924"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: CHAR >= 0",
             "sense": ">=",
-            "value": "0.00000000031074105300993047"
+            "value": "0.00000000031074106090125016"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: ECHO >= 0",
             "sense": ">=",
-            "value": "0.6087923329891788"
+            "value": "0.6087923329891757"
           }
         ]
       }
@@ -150,11 +150,11 @@
       "observations": 11,
       "parameters": {
         "annualization": "12",
+        "arithmetic": "decimal",
         "fewer_observations_than_assets": "false",
         "frequency": "monthly",
-        "numpy": "2.5.5",
         "ragged": "none",
-        "shrinkage": "0.09683943848678508"
+        "shrinkage": "0.09683943848678512608017591960244010"
       },
       "short": [],
       "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
@@ -162,7 +162,7 @@
     "current": {
       "expected_return": "0.1699077434089202094804008905239199",
       "expected_return_source": "po optimize: the current allocation's expected return, ex ante",
-      "volatility": "0.02732803315129992948281955270058827"
+      "volatility": "0.02732803315129993011217990416842113"
     },
     "diagnostics": {
       "conditioning": {
@@ -228,8 +228,8 @@
     },
     "footnotes": [
       "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
-      "Objective: resampled mean-variance (Michaud), mean-variance at delta 100 averaged over 50 draws, seed 7 (PCG64), each 11 months from the multivariate normal at the stated expected returns and covariance, estimated by the sample mean and the ledoit_wolf covariance, and solved under the same constraints by CLARABEL 0.11.1, in 6 to 10 iterations; worst violation 2.4E-14 over the draws and 2.9E-15 at the average. Spread: each weight's standard deviation across the draws.",
-      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Objective: resampled mean-variance (Michaud), mean-variance at delta 100 averaged over 50 draws, seed 7 (PCG64), each 11 months from the multivariate normal at the stated expected returns and covariance, estimated by the sample mean and the ledoit_wolf covariance, and solved under the same constraints by CLARABEL 0.11.1, in 6 to 10 iterations; worst violation 2.4E-14 over the draws and 2.7E-15 at the average. Spread: each weight's standard deviation across the draws.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
       "Expected returns: historical, from Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized.",
       "Expected return, ex ante: 16.99% for the book, 24.00% at the target.",
       "Volatility, ex ante and annualized: 2.73% for the book, 3.20% at the target.",
@@ -262,7 +262,7 @@
       "risk_budgets_source": null
     },
     "resampling": {
-      "average_violation": "0.0000000000000029",
+      "average_violation": "0.0000000000000027",
       "count": 50,
       "covariance": "ledoit_wolf",
       "distribution": "multivariate normal at the stated expected returns and covariance",
@@ -334,7 +334,7 @@
     "target": {
       "expected_return": "0.2400453281594199265760851299353753",
       "expected_return_source": "po optimize: the target allocation's expected return, ex ante",
-      "volatility": "0.03201453662138169405159687080610483"
+      "volatility": "0.03201453662138169805907461250342718"
     },
     "theoretical": {
       "is_supplemental": true,

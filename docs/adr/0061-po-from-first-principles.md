@@ -1356,6 +1356,17 @@ runs and passed on others, with no change between them.
   identical across CPUs, for example by pinning the kernel inside `po` or
   rounding what is now reported unrounded, would be a decision of its own.
 
+## As built: the covariance in `Decimal` (2026-12-13)
+
+[ADR 0067](0067-risky-ex-ante-risk-of-the-book.md) §3, accepted by the
+owner, moved the covariance estimators of §3 to `Decimal`, in
+`optimize/covariance.py`, for `po` and `risky` alike. A covariance is no
+longer summed by OpenBLAS, so it is the same bytes on every CPU; the
+solves that read it are not, so the section above still holds for them. `po`'s golden files moved in the sixteenth
+digit of unrounded fields, and no reported weight moved. Resampling's
+draws keep the numpy estimators. ADR 0067's as-built section has the
+detail.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

@@ -57,7 +57,7 @@
             "bound": "1",
             "label": "budget: sum = 1",
             "sense": "==",
-            "value": "0.9999999999999999"
+            "value": "1.0"
           }
         ]
       },
@@ -76,28 +76,28 @@
             "bound": "0",
             "label": "box: ALFA >= 0",
             "sense": ">=",
-            "value": "0.075174273197287"
+            "value": "0.07517427319728709"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: BRAV >= 0",
             "sense": ">=",
-            "value": "0.7321744980556489"
+            "value": "0.7321744980556488"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: CHAR >= 0",
             "sense": ">=",
-            "value": "0.13993353645379197"
+            "value": "0.13993353645379206"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: ECHO >= 0",
             "sense": ">=",
-            "value": "0.05271769229327202"
+            "value": "0.052717692293272056"
           }
         ]
       }
@@ -149,11 +149,11 @@
       "observations": 11,
       "parameters": {
         "annualization": "12",
+        "arithmetic": "decimal",
         "fewer_observations_than_assets": "false",
         "frequency": "monthly",
-        "numpy": "2.5.5",
         "ragged": "none",
-        "shrinkage": "0.09683943848678508"
+        "shrinkage": "0.09683943848678512608017591960244010"
       },
       "short": [],
       "source": "Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
@@ -161,7 +161,7 @@
     "current": {
       "expected_return": null,
       "expected_return_source": null,
-      "volatility": "0.02732803315129992948281955270058827"
+      "volatility": "0.02732803315129993011217990416842113"
     },
     "diagnostics": {
       "conditioning": {
@@ -186,7 +186,7 @@
     "footnotes": [
       "Theoretical, not based on assets held over any period: an optimizer's target, estimated ex ante from the stated history and methods (PORT-GIPS-J04, I11). Supplemental information, never linked to a track record.",
       "Objective: hierarchical risk parity, single linkage (the default) on correlation distance, the leaves in the tree's order (BRAV, CHAR, ALFA, ECHO), each split weighted by inverse cluster variance. Long-only and fully invested; no constraints file is taken.",
-      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678508, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.09683943848678512608017591960244010, from 11 monthly total returns, 2025-02-28 to 2025-12-31, in Example model portfolio, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; annualized x12.",
       "Volatility, ex ante and annualized: 2.73% for the book, 1.61% at the target.",
       "Constraints: budget (default), box (default). Active at the target: budget.",
       "Turnover, one-way and cash included: 48.22%. Securities bought 48.22%, sold 48.22%; rotation 48.22%.",
@@ -222,19 +222,19 @@
       "shares": [
         {
           "asset": "ALFA",
-          "share": "0.1357739658169715840941548895202460"
+          "share": "0.1357739658169715664832505524535768"
         },
         {
           "asset": "BRAV",
-          "share": "0.5357264476423038778191524689728011"
+          "share": "0.5357264476423039481042492492114488"
         },
         {
           "asset": "CHAR",
-          "share": "0.2102244488595572508253783236017278"
+          "share": "0.2102244488595572103989802269732176"
         },
         {
           "asset": "ECHO",
-          "share": "0.1182751376811672872613143179052250"
+          "share": "0.1182751376811672750135199713617566"
         }
       ]
     },
@@ -244,28 +244,28 @@
         "asset": "ALFA",
         "change": "-0.2748257268",
         "current": "0.35",
-        "risk_share": "0.1357739658169715840941548895202460",
+        "risk_share": "0.1357739658169715664832505524535768",
         "target": "0.0751742732"
       },
       {
         "asset": "BRAV",
         "change": "0.4821744981",
         "current": "0.25",
-        "risk_share": "0.5357264476423038778191524689728011",
+        "risk_share": "0.5357264476423039481042492492114488",
         "target": "0.7321744981"
       },
       {
         "asset": "CHAR",
         "change": "-0.0600664635",
         "current": "0.20",
-        "risk_share": "0.2102244488595572508253783236017278",
+        "risk_share": "0.2102244488595572103989802269732176",
         "target": "0.1399335365"
       },
       {
         "asset": "ECHO",
         "change": "-0.1472823077",
         "current": "0.20",
-        "risk_share": "0.1182751376811672872613143179052250",
+        "risk_share": "0.1182751376811672750135199713617566",
         "target": "0.0527176923"
       }
     ],
@@ -273,7 +273,7 @@
     "target": {
       "expected_return": null,
       "expected_return_source": null,
-      "volatility": "0.01607823662227342381370330629662301"
+      "volatility": "0.01607823662227342543521543731950998"
     },
     "theoretical": {
       "is_supplemental": true,

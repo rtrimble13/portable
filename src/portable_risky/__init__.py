@@ -1,15 +1,13 @@
-"""`risky` -- Risk and scenario analysis.
+"""`risky` -- the ex-ante risk of a book, from its securities' own history. ADR 0067.
 
-**Not implemented.** This package is a deliberate stub for milestone `v0.4`.
-It exists so the command exists, reports honestly that it does not work yet, and
-points at the issues that specify it.
+`po` proposes where a portfolio should go and `pert` measures what it earned;
+`risky` measures what the book held today could lose. Built so far:
+`risky vol`, the book's ex-ante volatility, each asset's and its part of the
+book's, and their correlations (#21). VaR, CVaR and their backtest follow
+(#22), then the rest of milestone `v0.4` (`docs/roadmap.md`).
 
-`CLAUDE.md` invariant 10: a `NotImplementedError` with a link to its issue is
-honest; a function that returns zero, an empty list, or a plausible-looking
-default is a landmine that will surface as a wrong number months later. There
-are no such functions here.
-
-See `docs/roadmap.md` and the `area:risky` issues on the milestone.
+Thin, like `po`: each command parses its flags, calls one service in
+`portable_core`, and lays the result out. No CLI imports another.
 """
 
 from __future__ import annotations

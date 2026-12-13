@@ -125,8 +125,11 @@ def test_mean_variance_reads_the_posterior_and_reports_every_view(
     assert (second["omega_method"], second["confidence"]) == ("idzorek", "0.6")
     assert Decimal(first["prior_value"]) == equilibrium["ALFA"]
     assert Decimal(first["posterior_value"]) == posterior["ALFA"]
-    assert Decimal(second["prior_value"]) == equilibrium["BRAV"] - equilibrium["ECHO"]
-    gap = Decimal(second["posterior_value"]) - (posterior["BRAV"] - posterior["ECHO"])
+    with localcontext(PORTABLE_CONTEXT):
+        # The covariance is Decimal at 34 digits (ADR 0067 §3), so the
+        # difference is taken in the context the code takes it in.
+        assert Decimal(second["prior_value"]) == equilibrium["BRAV"] - equilibrium["ECHO"]
+        gap = Decimal(second["posterior_value"]) - (posterior["BRAV"] - posterior["ECHO"])
     assert abs(gap) <= Decimal("1E-30")
 
     expected = data["expected_returns"]
