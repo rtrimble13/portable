@@ -18,6 +18,18 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+### Changed
+
+- **A `pert` command checks each stored snapshot once.** Before a return
+  uses a snapshot it re-derives it from the ledger, holding its recorded
+  prices fixed (ADR 0024), and every walk over the days did so again:
+  `pert summary` walks them four times, and `pert after-tax` twice. The
+  answer is now kept for as long as the file is unchanged, keyed by a token
+  any write moves, on this connection or another, and a read that rewinds
+  derived state in a scratch savepoint does not. Every figure, refusal and
+  problem is what it was; `pert summary` on the sample portfolio takes 2.1 s
+  instead of 7.5 s, and the test suite about a quarter less time.
+
 ## [0.29.0] - 2026-12-12
 
 ### Added
