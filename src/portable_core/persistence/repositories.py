@@ -66,7 +66,7 @@ from portable_core.errors.kinds import (
     E_INSTRUMENT_AMBIGUOUS,
     E_INSTRUMENT_NOT_FOUND,
 )
-from portable_core.persistence import mappers
+from portable_core.persistence import connection, mappers
 
 __all__ = [
     "AccountRepository",
@@ -2843,6 +2843,10 @@ class Repositories:
         self.wash_sales = WashSaleRepository(con, clock)
         self.equivalences = EquivalenceRepository(con, clock)
         self.allocation = AllocationRepository(con, clock)
+
+    def state_token(self) -> tuple[int, int]:
+        """:func:`~portable_core.persistence.connection.state_token` of this bundle's file."""
+        return connection.state_token(self.con)
 
     #: Derived tables, with the column ordering that makes a digest of them
     #: stable, and the surrogate key to exclude from it. Surrogate ids are

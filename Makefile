@@ -8,7 +8,7 @@ VENV ?= .venv
 BIN := $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help venv install lint types test test-fast schemas docs check clean fixtures coverage version version-check bump release
+.PHONY: help venv install lint types test test-fast schemas docs check clean fixtures coverage version version-check bump release durations
 
 help:  ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,12 @@ coverage:  ## Full suite with an HTML coverage report
 	$(BIN)/pytest -n auto --dist loadfile --cov --cov-report=
 	$(BIN)/coverage html
 	@echo "open htmlcov/index.html"
+
+# CI splits the suite into four shards balanced by these per-test times
+# (pytest-split, .github/workflows/ci.yml). Refresh them when tests are added
+# or get slower; a stale file only unbalances the shards.
+durations:  ## Record per-test times in .test_durations, for CI's shards
+	$(BIN)/pytest -n auto --dist loadfile -q --store-durations
 
 schemas:  ## Validate every schemas/*.json and every recorded command output
 	$(BIN)/pytest tests/unit/test_json_schemas.py -q

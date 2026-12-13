@@ -17,6 +17,7 @@ what it checks.
 from __future__ import annotations
 
 import enum
+import weakref
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -349,21 +350,71 @@ def _problems(
         if wanted is None or wanted(account_id, on)
     ]
 
-    for item in _rederive(repos, wanted):
-        again = repos.valuations.record_of(item.again)
-        differing = [field for field in item.kept if item.kept[field] != again[field]]
+    for (account_id, on), differing in _differing(repos, wanted):
         if differing:
             problems.append(
                 SnapshotProblem(
-                    item.account_id,
-                    item.on,
-                    f"{names.get(item.account_id)} {item.on.isoformat()}: re-derived from "
+                    account_id,
+                    on,
+                    f"{names.get(account_id)} {on.isoformat()}: re-derived from "
                     f"the ledger with the prices it recorded, its {', '.join(differing)} "
                     f"{'differs' if len(differing) == 1 else 'differ'} from what is stored "
-                    f"-- {_REVALUE.format(on=item.on.isoformat())}",
+                    f"-- {_REVALUE.format(on=on.isoformat())}",
                 )
             )
     return problems
+
+
+@dataclass(slots=True)
+class _Checked:
+    """What re-deriving each stored snapshot found, while the file stands unchanged."""
+
+    #: :meth:`Repositories.state_token` when this was last true.
+    token: tuple[int, int]
+    #: Per (account, day), the fields that re-derived differently; empty when none did.
+    differing: dict[tuple[int, date], tuple[str, ...]]
+
+
+#: Per open bundle, so one command checks each snapshot once however many
+#: walks read it: `pert summary` walks the same days four times. Weak, so a
+#: closed portfolio takes its memo with it.
+_CHECKED: weakref.WeakKeyDictionary[Repositories, _Checked] = weakref.WeakKeyDictionary()
+
+
+def _differing(
+    repos: Repositories, wanted: Callable[[int, date], bool] | None
+) -> list[tuple[tuple[int, date], tuple[str, ...]]]:
+    """Each wanted stored snapshot, in :func:`_rederive`'s order, and the fields it moves.
+
+    A snapshot is derived again on its own, whichever others are chosen
+    (ADR 0045 §1), so its answer can be kept and reused for as long as the
+    file is unchanged, and only the snapshots not yet checked are derived.
+    The memo is keyed by :meth:`Repositories.state_token`, so any write
+    between two checks -- on this connection or another -- discards it.
+    """
+    checked = _CHECKED.get(repos)
+    if checked is None or checked.token != repos.state_token():
+        checked = _Checked(repos.state_token(), {})
+    stored = repos.valuations.stored_snapshots()
+    # stored_snapshots() is in date then account order, which is the order
+    # _rederive returns any subset of them in.
+    chosen = [
+        (account_id, on)
+        for _, account_id, on in stored
+        if wanted is None or wanted(account_id, on)
+    ]
+    missing = {key for key in chosen if key not in checked.differing}
+    if missing:
+        for item in _rederive(repos, lambda account_id, on: (account_id, on) in missing):
+            again = repos.valuations.record_of(item.again)
+            checked.differing[(item.account_id, item.on)] = tuple(
+                field for field in item.kept if item.kept[field] != again[field]
+            )
+        # _rederive writes only inside a scratch savepoint (ADR 0021), always
+        # rolled back, so the file is still the one the memo describes.
+        checked.token = repos.state_token()
+    _CHECKED[repos] = checked
+    return [(key, checked.differing[key]) for key in chosen]
 
 
 def store(repos: Repositories, built: Sequence[ValuationSnapshot]) -> list[str]:

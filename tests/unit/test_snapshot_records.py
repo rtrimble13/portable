@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
+
+import pytest
 
 from portable_core.domain.enums import TransactionType
-from portable_core.domain.models import Account, Instrument, Price, ReturnPolicy
+from portable_core.domain.models import (
+    Account,
+    Instrument,
+    Price,
+    ReturnPolicy,
+    ValuationSnapshot,
+)
+from portable_core.persistence.connection import scratch_savepoint
 from portable_core.persistence.repositories import RemovedSnapshots, Repositories
 from portable_core.services import snapshots
 from portable_core.services.replay import ReplayEngine
@@ -203,3 +213,96 @@ def test_valuing_the_days_before_a_stored_snapshot_rechains_it(
     stored = repos.valuations.snapshot(taxable_account.account_id, later)
     assert stored is not None and stored["beginning_market_value"] == "1002.00"
     assert snapshots.verify(repos) == []
+
+
+def _two_days(repos: Repositories, taxable: Account, ira: Account, aapl: Instrument) -> None:
+    """Both accounts valued on ON and the day after, so a window can pick one day."""
+    _funded(repos, taxable, ira, aapl)
+    repos.prices.add(_price(aapl, "102.00", on=ON + timedelta(days=1)))
+    _value(repos, [taxable, ira], ON, ON + timedelta(days=1))
+
+
+def _counting_builds(monkeypatch: pytest.MonkeyPatch) -> list[date]:
+    built: list[date] = []
+    real = snapshots.build
+
+    def counted(*args: Any, **kwargs: Any) -> ValuationSnapshot:
+        built.append(args[2])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(snapshots, "build", counted)
+    return built
+
+
+def test_a_snapshot_is_checked_once_while_the_file_is_unchanged(
+    repos: Repositories,
+    taxable_account: Account,
+    ira_account: Account,
+    aapl: Instrument,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`pert summary` walks the same days four times; each walk checked them all again.
+
+    A second check of the same snapshots, or of fewer, derives none again; a
+    wider one derives only the days not yet checked.
+    """
+    _two_days(repos, taxable_account, ira_account, aapl)
+    accounts = {taxable_account.account_id, ira_account.account_id}
+    built = _counting_builds(monkeypatch)
+
+    assert snapshots.problems_between(repos, accounts, ON, ON) == []
+    assert built == [ON, ON]
+    assert snapshots.problems_between(repos, accounts, ON, ON) == []
+    assert snapshots.problems_between(repos, {ira_account.account_id}, ON, ON) == []
+    assert built == [ON, ON]
+    assert snapshots.verify(repos) == []
+    assert built == [ON, ON, ON + timedelta(days=1), ON + timedelta(days=1)]
+
+
+def test_a_write_between_two_checks_is_checked_again(
+    repos: Repositories, taxable_account: Account, ira_account: Account, aapl: Instrument
+) -> None:
+    """The memo must never outlive the file it describes: a silently clean check."""
+    _two_days(repos, taxable_account, ira_account, aapl)
+    assert snapshots.verify(repos) == []
+
+    repos.con.execute(
+        "UPDATE valuation_snapshot SET cash_balance = '0.00' WHERE account_id = ?",
+        (ira_account.account_id,),
+    )
+
+    problems = snapshots.problems_between(repos, {ira_account.account_id}, ON, ON)
+    assert [(p.account_id, p.on) for p in problems] == [(ira_account.account_id, ON)]
+    assert "its cash_balance differs from what is stored" in problems[0].text
+
+
+def test_a_check_after_others_reports_what_a_first_check_would(
+    repos: Repositories, taxable_account: Account, ira_account: Account, aapl: Instrument
+) -> None:
+    """Pieces checked separately come back in the order, and with the text, of one check."""
+    _two_days(repos, taxable_account, ira_account, aapl)
+    repos.con.execute("UPDATE valuation_snapshot SET cash_balance = '0.00'")
+    repos.prices.add(_price(aapl, "101.25"))
+    fresh = snapshots.verify(Repositories(repos.con))
+
+    snapshots.problems_between(
+        repos, {ira_account.account_id}, ON + timedelta(days=1), ON + timedelta(days=1)
+    )
+    snapshots.problems_between(repos, {taxable_account.account_id}, ON, ON)
+
+    assert len(fresh) == 5
+    assert snapshots.verify(repos) == fresh
+
+
+def test_a_scratch_block_leaves_the_state_token_where_it_was(repos: Repositories) -> None:
+    """A read that rewinds derived state in a savepoint is not a write."""
+    before = repos.state_token()
+    with scratch_savepoint(repos.con):
+        repos.meta.set("scratch", "1")
+        with scratch_savepoint(repos.con):
+            repos.meta.set("scratch", "2")
+    assert repos.state_token() == before
+
+    repos.meta.set("kept", "1")
+
+    assert repos.state_token() != before
