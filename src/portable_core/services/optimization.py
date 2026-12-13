@@ -73,7 +73,7 @@ from portable_core.optimize.resample import Resample
 from portable_core.optimize.robust import Uncertainty, kappa, worst_case
 from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.persistence.repositories import Repositories
-from portable_core.services import tail_risk
+from portable_core.services import ex_ante_risk, tail_risk
 from portable_core.services.optimization_constraints import (
     ConstraintFile,
     assets_named,
@@ -492,9 +492,7 @@ def read_risk_budgets_file(path: Path) -> tuple[dict[str, Decimal], str]:
 
 
 def _book_hash(book: Book) -> str:
-    lines = [f"source={book.source}", f"name={book.name}", f"as_of={book.as_of.isoformat()}"]
-    lines += [f"{line.label}={line.weight}" for line in book.lines]
-    return _sha256("\n".join(lines))
+    return book.digest()
 
 
 def _figures(
@@ -507,10 +505,8 @@ def _figures(
 ) -> Figures:
     assets = covariance.assets
     with decimal.localcontext(PORTABLE_CONTEXT):
-        variance = Decimal(0)
-        for i, a in enumerate(assets):
-            for j, b in enumerate(assets):
-                variance += weights[a] * weights[b] * covariance.matrix[i][j]
+        # The one computation of a book's variance, `risky vol`'s too (ADR 0067 §2).
+        variance = ex_ante_risk.variance(weights, covariance)
         if variance < 0:
             raise _refuse(
                 f"the {what} allocation's variance is {variance}, below zero",

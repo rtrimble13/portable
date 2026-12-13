@@ -311,6 +311,13 @@ E_OPT_CONSTRAINT_VIOLATED: Final = "PT-E-OPT-CONSTRAINT-VIOLATED"
 #: ADR 0061 §6, issue #15: a proposal whose replay and own estimate disagree.
 E_PROPOSAL_DISAGREES: Final = "PT-E-PROPOSAL-DISAGREES"
 
+#: ADR 0067 §7-§8: what `risky` will not measure. `pert`'s are PT-E-RISK-*.
+#: A sample shorter than the estimator's stated minimum: refused, not estimated.
+E_RISKY_SHORT_SAMPLE: Final = "PT-E-RISKY-SHORT-SAMPLE"
+#: An instrument a linear weight would misstate (an option): refused until it
+#: is revalued under every scenario (#24).
+E_RISKY_UNSUPPORTED_INSTRUMENT: Final = "PT-E-RISKY-UNSUPPORTED-INSTRUMENT"
+
 #: Every code above, for `pt introspect` and for the uniqueness test.
 ERROR_CODES: Final[tuple[str, ...]] = (
     E_USAGE,
@@ -383,6 +390,8 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_OPT_UNCONVERGED,
     E_OPT_CONSTRAINT_VIOLATED,
     E_PROPOSAL_DISAGREES,
+    E_RISKY_SHORT_SAMPLE,
+    E_RISKY_UNSUPPORTED_INSTRUMENT,
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
     E_AFTER_TAX_NOT_LIQUIDATED,

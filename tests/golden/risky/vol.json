@@ -1,0 +1,290 @@
+{
+  "$schema": "risky-vol-1.0.json",
+  "as_of": "2025-12-31",
+  "command": "vol",
+  "data": {
+    "annualized_by": "sqrt(12)",
+    "assets": [
+      {
+        "asset": "AAPL",
+        "contribution": "0.06625173093747971774200387194547231",
+        "riskless": false,
+        "share": "0.4719023862776054811149180377491509",
+        "volatility": "0.3162379516164581099931327994143163",
+        "weight": "0.30"
+      },
+      {
+        "asset": "ACME",
+        "contribution": "0.01123160378780051811238299693039366",
+        "riskless": false,
+        "share": "0.08000124003083567839445276538343862",
+        "volatility": "0.3818086278876063758026504819183604",
+        "weight": "0.10"
+      },
+      {
+        "asset": "NEWCO",
+        "contribution": "0.007331953367515739045718322611356230",
+        "riskless": false,
+        "share": "0.05222454177796344193756952666943932",
+        "volatility": "0.5932294308444490905973529420509908",
+        "weight": "0.05"
+      },
+      {
+        "asset": "T-4.25-2030",
+        "contribution": "0.002951282097381095679363038386563173",
+        "riskless": false,
+        "share": "0.02102159512853772152586514267540868",
+        "volatility": "0.1510695113531224779316506070457340",
+        "weight": "0.15"
+      },
+      {
+        "asset": "VTI",
+        "contribution": "0.05262630101371187773015857948647522",
+        "riskless": false,
+        "share": "0.3748502367850576770271945275225636",
+        "volatility": "0.2158833269596361553469815000543347",
+        "weight": "0.40"
+      }
+    ],
+    "book": {
+      "as_of": "2025-12-31",
+      "name": "Risky test history, custom weights",
+      "source": "bmk",
+      "total_market_value": null
+    },
+    "columns": [
+      {
+        "header": "Asset",
+        "key": "asset",
+        "kind": "text"
+      },
+      {
+        "header": "Weight",
+        "key": "weight",
+        "kind": "rate"
+      },
+      {
+        "header": "Volatility",
+        "key": "volatility",
+        "kind": "rate"
+      },
+      {
+        "header": "Contribution",
+        "key": "contribution",
+        "kind": "rate"
+      },
+      {
+        "header": "Share of risk",
+        "key": "share",
+        "kind": "rate"
+      }
+    ],
+    "correlation": {
+      "assets": [
+        "AAPL",
+        "ACME",
+        "NEWCO",
+        "T-4.25-2030",
+        "VTI"
+      ],
+      "matrix": [
+        [
+          "1",
+          "0.1077221167499062988063526351323833",
+          "-0.08629121227249400582498411798190576",
+          "-0.05525809698791281067834541081964150",
+          "0.03321506858298375561109582930808720"
+        ],
+        [
+          "0.1077221167499062988063526351323833",
+          "1",
+          "0.1796380514225574402193877380581859",
+          "-0.006681370850671687741383480323844243",
+          "-0.1421877691637257928521317015415320"
+        ],
+        [
+          "-0.08629121227249400582498411798190576",
+          "0.1796380514225574402193877380581859",
+          "1",
+          "0.06413117610825041863315114641220776",
+          "0.05693494551496232247764683665032797"
+        ],
+        [
+          "-0.05525809698791281067834541081964150",
+          "-0.006681370850671687741383480323844243",
+          "0.06413117610825041863315114641220776",
+          "1",
+          "-0.009037810836275005758587174027033796"
+        ],
+        [
+          "0.03321506858298375561109582930808720",
+          "-0.1421877691637257928521317015415320",
+          "0.05693494551496232247764683665032797",
+          "-0.009037810836275005758587174027033796",
+          "1"
+        ]
+      ]
+    },
+    "covariance": {
+      "annualized_by": "x12",
+      "coverage": [
+        {
+          "asset": "AAPL",
+          "first_month": "2023-01-31",
+          "observations": 36,
+          "riskless": false
+        },
+        {
+          "asset": "ACME",
+          "first_month": "2023-01-31",
+          "observations": 36,
+          "riskless": false
+        },
+        {
+          "asset": "NEWCO",
+          "first_month": "2023-01-31",
+          "observations": 36,
+          "riskless": false
+        },
+        {
+          "asset": "T-4.25-2030",
+          "first_month": "2023-01-31",
+          "observations": 36,
+          "riskless": false
+        },
+        {
+          "asset": "VTI",
+          "first_month": "2023-01-31",
+          "observations": 36,
+          "riskless": false
+        }
+      ],
+      "input_hash": "a5596af1762b0add7e6a2f3d98f1000f12cd35bbbd162c1de7fe9fa2c8e87e28",
+      "is_default": true,
+      "method": "ledoit_wolf",
+      "months": [
+        "2023-01-31",
+        "2023-02-28",
+        "2023-03-31",
+        "2023-04-30",
+        "2023-05-31",
+        "2023-06-30",
+        "2023-07-31",
+        "2023-08-31",
+        "2023-09-30",
+        "2023-10-31",
+        "2023-11-30",
+        "2023-12-31",
+        "2024-01-31",
+        "2024-02-29",
+        "2024-03-31",
+        "2024-04-30",
+        "2024-05-31",
+        "2024-06-30",
+        "2024-07-31",
+        "2024-08-31",
+        "2024-09-30",
+        "2024-10-31",
+        "2024-11-30",
+        "2024-12-31",
+        "2025-01-31",
+        "2025-02-28",
+        "2025-03-31",
+        "2025-04-30",
+        "2025-05-31",
+        "2025-06-30",
+        "2025-07-31",
+        "2025-08-31",
+        "2025-09-30",
+        "2025-10-31",
+        "2025-11-30",
+        "2025-12-31"
+      ],
+      "observations": 36,
+      "parameters": {
+        "annualization": "12",
+        "arithmetic": "decimal",
+        "fewer_observations_than_assets": "false",
+        "frequency": "monthly",
+        "ragged": "none",
+        "shrinkage": "0.1543646823634576347999796812676049"
+      },
+      "short": [],
+      "source": "Risky test history, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "footnotes": [
+      "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01).",
+      "Volatility: sqrt(w' Sigma w), annualized x sqrt(12) from monthly returns; 4.05% over one month. Each asset's contribution is w_i (Sigma w)_i / sigma, and the contributions sum to the book's volatility.",
+      "Covariance: ledoit_wolf (the default), shrinkage 0.1543646823634576347999796812676049, from 36 monthly total returns, 2023-01-31 to 2025-12-31, in Risky test history, custom weights: monthly total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close; computed in Decimal, the same as `po` estimates it.",
+      "Sample: 36 months, at least the 24 any volatility is estimated from."
+    ],
+    "frequency": "monthly",
+    "hashes": {
+      "book": "6ef305aeb0603987faf1c8709433fb34f95e3d900b012073fce465eb2b0a002e",
+      "history": "a5596af1762b0add7e6a2f3d98f1000f12cd35bbbd162c1de7fe9fa2c8e87e28",
+      "parameters": "8b22c47e444da3d0e924ae0dfb00f25133807f866546a874be8af53f0c1c9b9f"
+    },
+    "rows": [
+      {
+        "asset": "AAPL",
+        "contribution": "0.06625173093747971774200387194547231",
+        "share": "0.4719023862776054811149180377491509",
+        "volatility": "0.3162379516164581099931327994143163",
+        "weight": "0.30"
+      },
+      {
+        "asset": "ACME",
+        "contribution": "0.01123160378780051811238299693039366",
+        "share": "0.08000124003083567839445276538343862",
+        "volatility": "0.3818086278876063758026504819183604",
+        "weight": "0.10"
+      },
+      {
+        "asset": "NEWCO",
+        "contribution": "0.007331953367515739045718322611356230",
+        "share": "0.05222454177796344193756952666943932",
+        "volatility": "0.5932294308444490905973529420509908",
+        "weight": "0.05"
+      },
+      {
+        "asset": "T-4.25-2030",
+        "contribution": "0.002951282097381095679363038386563173",
+        "share": "0.02102159512853772152586514267540868",
+        "volatility": "0.1510695113531224779316506070457340",
+        "weight": "0.15"
+      },
+      {
+        "asset": "VTI",
+        "contribution": "0.05262630101371187773015857948647522",
+        "share": "0.3748502367850576770271945275225636",
+        "volatility": "0.2158833269596361553469815000543347",
+        "weight": "0.40"
+      },
+      {
+        "asset": "book",
+        "contribution": "0.1403928712038889483096268093602604",
+        "share": "1",
+        "volatility": "0.1403928712038889483096268093602604",
+        "weight": "1.00"
+      }
+    ],
+    "sample": {
+      "minimum": 24,
+      "observations": 36
+    },
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01)."
+    },
+    "title": "Ex-ante volatility: Risky test history, custom weights, 2025-12-31 (theoretical, annualized)",
+    "volatility": {
+      "annualized": "0.1403928712038889483096268093602604",
+      "monthly": "0.04052793099093487184318101721637800",
+      "variance_annualized": "0.01971015828487175067828891265211894"
+    }
+  },
+  "disclaimer": null,
+  "portfolio": "Risky test history, custom weights",
+  "schema_version": "1.0",
+  "warnings": []
+}

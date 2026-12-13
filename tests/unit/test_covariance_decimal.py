@@ -54,8 +54,9 @@ def test_sample_covariance_is_exact_to_fractions() -> None:
         for j in range(3):
             xi = [Fraction(r[i]) for r in rows]
             xj = [Fraction(r[j]) for r in rows]
-            mi, mj = sum(xi) / n, sum(xj) / n
-            exact = sum((a - mi) * (b - mj) for a, b in zip(xi, xj, strict=True)) / (n - 1)
+            mi, mj = sum(xi, Fraction(0)) / n, sum(xj, Fraction(0)) / n
+            deviations = ((a - mi) * (b - mj) for a, b in zip(xi, xj, strict=True))
+            exact = sum(deviations, Fraction(0)) / (n - 1)
             got = Fraction(covariance.sample(rows)[i][j])
             assert abs(got - exact) <= Fraction(1, 10**30) * max(abs(exact), Fraction(1))
 

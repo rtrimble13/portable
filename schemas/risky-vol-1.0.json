@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/risky-vol-1.0.json",
+  "title": "risky vol",
+  "description": "The ex-ante volatility of a book (ADR 0067, issue #21): a .port's holdings at --as-of, or a custom .bmk's declared weights, measured over its securities' monthly total returns through the covariance `po` estimates from the same files, computed in Decimal. `rows` give each asset's weight, annualized volatility, contribution to the book's volatility (w_i (Sigma w)_i / sigma, the contributions summing to sigma) and share of its risk, and a last row, `book`, for the book itself; `assets` give the same with whether each is riskless. `correlation` holds the assets with variance and their correlation matrix: cash has none, since a correlation with a constant is undefined. `sample` states the months read and the minimum any volatility is estimated from (24); fewer are refused with PT-E-RISKY-SHORT-SAMPLE, and an option in a .port's book with PT-E-RISKY-UNSUPPORTED-INSTRUMENT. Theoretical: `theoretical.is_supplemental` is always true, and the figures are never linked to a track record (PORT-GIPS-J04, I11). Not `pert risk`'s ex-post three-year standard deviation (PORT-GIPS-F01). The GIPS disclaimer is null: this is not a performance report. Every decimal is a string at full precision.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "vol"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "book",
+        "frequency",
+        "annualized_by",
+        "volatility",
+        "assets",
+        "correlation",
+        "covariance",
+        "sample",
+        "hashes"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["asset", "weight", "volatility", "contribution", "share"],
+            "additionalProperties": false,
+            "properties": {
+              "asset": { "type": "string", "minLength": 1 },
+              "weight": { "$ref": "#/$defs/decimal" },
+              "volatility": { "$ref": "#/$defs/decimal" },
+              "contribution": { "$ref": "#/$defs/decimalOrNull" },
+              "share": { "$ref": "#/$defs/decimalOrNull" }
+            }
+          }
+        },
+        "theoretical": {
+          "type": "object",
+          "required": ["is_supplemental", "statement"],
+          "additionalProperties": false,
+          "properties": {
+            "is_supplemental": { "const": true },
+            "statement": { "type": "string", "minLength": 1 }
+          }
+        },
+        "book": {
+          "type": "object",
+          "required": ["source", "name", "as_of", "total_market_value"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "enum": ["bmk", "port"] },
+            "name": { "type": "string" },
+            "as_of": { "$ref": "#/$defs/date" },
+            "total_market_value": { "$ref": "#/$defs/decimalOrNull" }
+          }
+        },
+        "frequency": {
+          "description": "The returns' periodicity. Monthly in this version; daily joins with VaR (ADR 0067 §4).",
+          "const": "monthly"
+        },
+        "annualized_by": { "const": "sqrt(12)" },
+        "volatility": {
+          "type": "object",
+          "required": ["annualized", "monthly", "variance_annualized"],
+          "additionalProperties": false,
+          "properties": {
+            "annualized": { "$ref": "#/$defs/decimal" },
+            "monthly": {
+              "description": "The book's volatility over one month, never annualized.",
+              "$ref": "#/$defs/decimal"
+            },
+            "variance_annualized": { "$ref": "#/$defs/decimal" }
+          }
+        },
+        "assets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["asset", "weight", "riskless", "volatility", "contribution", "share"],
+            "additionalProperties": false,
+            "properties": {
+              "asset": { "type": "string", "minLength": 1 },
+              "weight": { "$ref": "#/$defs/decimal" },
+              "riskless": { "type": "boolean" },
+              "volatility": { "$ref": "#/$defs/decimal" },
+              "contribution": {
+                "description": "Null when the book has no variance: there is nothing to share.",
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "share": { "$ref": "#/$defs/decimalOrNull" }
+            }
+          }
+        },
+        "correlation": {
+          "type": "object",
+          "required": ["assets", "matrix"],
+          "additionalProperties": false,
+          "properties": {
+            "assets": { "type": "array", "items": { "type": "string" } },
+            "matrix": {
+              "type": "array",
+              "items": { "type": "array", "items": { "$ref": "#/$defs/decimal" } }
+            }
+          }
+        },
+        "covariance": {
+          "type": "object",
+          "required": [
+            "source",
+            "method",
+            "parameters",
+            "months",
+            "observations",
+            "input_hash",
+            "is_default",
+            "annualized_by",
+            "short",
+            "coverage"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "type": "string" },
+            "method": { "enum": ["sample", "ledoit_wolf", "oas", "ewma"] },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "months": { "type": "array", "items": { "$ref": "#/$defs/date" } },
+            "observations": { "type": "integer", "minimum": 0 },
+            "input_hash": { "$ref": "#/$defs/sha256" },
+            "is_default": {
+              "description": "Whether the method is the default, Ledoit-Wolf, rather than one named on the command line.",
+              "type": "boolean"
+            },
+            "annualized_by": { "const": "x12" },
+            "short": { "type": "array", "items": { "type": "string" } },
+            "coverage": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["asset", "observations", "first_month", "riskless"],
+                "additionalProperties": false,
+                "properties": {
+                  "asset": { "type": "string" },
+                  "observations": { "type": "integer", "minimum": 0 },
+                  "first_month": { "$ref": "#/$defs/dateOrNull" },
+                  "riskless": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "sample": {
+          "type": "object",
+          "required": ["observations", "minimum"],
+          "additionalProperties": false,
+          "properties": {
+            "observations": { "type": "integer", "minimum": 24 },
+            "minimum": { "const": 24 }
+          }
+        },
+        "hashes": {
+          "type": "object",
+          "required": ["book", "history", "parameters"],
+          "additionalProperties": false,
+          "properties": {
+            "book": { "$ref": "#/$defs/sha256" },
+            "history": { "$ref": "#/$defs/sha256" },
+            "parameters": { "$ref": "#/$defs/sha256" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimal": { "$ref": "envelope-1.0.json#/$defs/decimal" },
+    "decimalOrNull": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/decimal" }] },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "dateOrNull": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/date" }] },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

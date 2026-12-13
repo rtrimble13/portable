@@ -9,6 +9,7 @@ rather than met with a plausible default.
 from __future__ import annotations
 
 import enum
+import hashlib
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -94,6 +95,16 @@ class Book:
     @property
     def weights(self) -> dict[str, Decimal]:
         return {line.label: line.weight for line in self.lines}
+
+    def digest(self) -> str:
+        """A SHA-256 of the book: its source, name, date and every weight, in order."""
+        lines = [
+            f"source={self.source}",
+            f"name={self.name}",
+            f"as_of={self.as_of.isoformat()}",
+        ]
+        lines += [f"{line.label}={line.weight}" for line in self.lines]
+        return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
     @property
     def total_weight(self) -> Decimal:
