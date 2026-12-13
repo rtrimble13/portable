@@ -55,16 +55,26 @@ jobs:
   # ── The suite, across the supported Pythons ───────────────────────────────
   #
   # Linux only (ADR 0059).
+  #
+  # Each Python's suite runs in two shards on two runners, so CI waits for
+  # half a suite, not a whole one. pytest-split chooses each shard's tests
+  # from the per-test times in .test_durations (`make durations` refreshes
+  # them; a test missing from it counts at the average, so a stale file
+  # only unbalances the shards, never drops a test). duration_based_chunks
+  # cuts the suite in collection order, so a test file is split between
+  # shards at most at a cut, and its templates are built once per shard.
   test:
-    name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }}
+    name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }} · ${{ matrix.group }}/2
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
+        group: [1, 2]
         # Coverage is measured on one Python. No code in src/ branches on the
         # version, so the other would measure the same lines. 3.12 is the
-        # floor of requires-python.
+        # floor of requires-python. Each 3.12 shard measures its half, and
+        # the coverage job below combines them.
         include:
           - python: "3.12"
             coverage: true
@@ -97,15 +107,49 @@ jobs:
       # second time as a step of its own; a failure in either fails this step.
       - name: pytest with coverage
         if: matrix.coverage
-        run: pytest -n auto --dist loadfile --cov --cov-report=
+        run: >-
+          pytest -n auto --dist loadfile --cov --cov-report=
+          --splits 2 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
 
-      - name: coverage report
+      - name: Keep this shard's coverage data
         if: matrix.coverage
-        run: coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.group }}
+          path: .coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       - name: pytest
         if: ${{ !matrix.coverage }}
-        run: pytest -n auto --dist loadfile
+        run: >-
+          pytest -n auto --dist loadfile
+          --splits 2 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
+
+  # ── Coverage: the shards' data, combined into one report ──────────────────
+  coverage:
+    name: coverage report
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install coverage
+        run: python -m pip install "coverage[toml]" -c constraints.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: shards
+      # Each shard ran in this same checkout path, so the files combine as
+      # measured. Exactly two, or a shard's data went missing.
+      - name: coverage report
+        run: |
+          [ "$(ls shards/*/.coverage | wc -l)" -eq 2 ] || { ls -R shards; exit 1; }
+          coverage combine shards/*/.coverage
+          coverage report
 
   # ── The version: every version that reaches main is a release ─────────────
   # ADR 0049. Merging a pull request publishes v<__version__> when it has no
@@ -135,16 +179,18 @@ jobs:
   check:
     name: check
     if: always()
-    needs: [static, test, version]
+    needs: [static, test, coverage, version]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not succeed
         run: |
           echo "static=${{ needs.static.result }}"
           echo "test=${{ needs.test.result }}"
+          echo "coverage=${{ needs.coverage.result }}"
           echo "version=${{ needs.version.result }}"
           [ "${{ needs.static.result }}" = "success" ] || exit 1
           [ "${{ needs.test.result }}" = "success" ] || exit 1
+          [ "${{ needs.coverage.result }}" = "success" ] || exit 1
           # Skipped on a push, which has no base to hold the version against.
           [ "${{ needs.version.result }}" = "success" ] || [ "${{ needs.version.result }}" = "skipped" ] || exit 1
           echo "check: green"
