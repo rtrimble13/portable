@@ -16,7 +16,7 @@ import typer
 
 from portable_core.cli import argv as _argv
 
-__all__ = ["GLOBAL_FLAGS", "GLOBAL_VALUE_FLAGS", "normalise_argv"]
+__all__ = ["GLOBAL_FLAGS", "GLOBAL_VALUE_FLAGS", "command", "normalise_argv"]
 
 #: Global flags that take no value. ``-vv`` and ``-vvv`` are ``-v`` repeated,
 #: written as one argument.
@@ -31,12 +31,12 @@ GLOBAL_VALUE_FLAGS: Final[frozenset[str]] = frozenset({"--port", "--format", "-f
 def normalise_argv(argv: list[str]) -> list[str]:
     """``pert twr --as-of 2025-06-30`` becomes ``pert --as-of 2025-06-30 twr``."""
     return _argv.normalise_argv(
-        argv, flags=GLOBAL_FLAGS, value_flags=GLOBAL_VALUE_FLAGS, command=_command()
+        argv, flags=GLOBAL_FLAGS, value_flags=GLOBAL_VALUE_FLAGS, command=command()
     )
 
 
 @functools.cache
-def _command() -> Any:
+def command() -> Any:
     """The command tree, so a subcommand's own option of a global flag's name stays put.
 
     Imported here, not at the top: the app imports every command module, and

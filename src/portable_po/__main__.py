@@ -5,8 +5,7 @@ from __future__ import annotations
 import sys
 
 from portable_core.cli.streams import configure_streams
-from portable_po.app import app
-from portable_po.argv import normalise_argv
+from portable_po.argv import command, normalise_argv
 
 
 def main() -> None:
@@ -17,7 +16,10 @@ def main() -> None:
     works after the subcommand as well as before it (:mod:`portable_core.cli.argv`).
     """
     configure_streams()
-    app(args=normalise_argv(sys.argv[1:]))
+    # Run the command tree normalise_argv read, as `app(args=...)` would run
+    # it, rather than have Typer build it again: building it, every command's
+    # signature and annotations read, is a third of a short command's time.
+    command()(args=normalise_argv(sys.argv[1:]))
 
 
 if __name__ == "__main__":  # pragma: no cover
