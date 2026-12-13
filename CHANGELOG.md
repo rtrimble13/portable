@@ -18,6 +18,36 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-13
+
+### Fixed
+
+- **`po rebalance` and `po propose --tax-aware` could return trades worse
+  than not trading, labelled optimal**
+  ([ADR 0061](docs/adr/0061-po-from-first-principles.md), "the tax model's
+  scale"). On a two-account household of 386,666.00, `po rebalance --to
+  policy --tax-per-dollar-moved 0.05` sold an IRA's whole position in a class
+  already under its target and took the book from 30,135.70 off target to
+  110,614.70. The objective was divided by the book's value, which put a
+  dollar off target (6.5e-8) under HiGHS's tolerances, and HiGHS's presolve
+  returned a point far from its own bound with status optimal. The replay
+  check passed, because it checks the replay against the solve, not the
+  solve against the optimum. **This moves reported trades.**
+  - The tax model's objective is solved in dollars. On that household the
+    answer is now 7,390.30 off target. The tie-break of 1e-6 a dollar traded,
+    which had sat under the tolerances on every book, now separates trades
+    that cost the same: `--max-holdings` can buy less where buying more
+    leaves the same distance.
+  - Every integer solve is held to HiGHS's own dual bound, its objective
+    evaluated on the returned point, within the gap HiGHS is given
+    (`mip_rel_gap` 1e-4 and `mip_abs_gap` 1e-6, its defaults, now set and
+    recorded among the options). A tax-aware solve is also held to the
+    objective of not trading, worked in `Decimal` from its inputs, wherever
+    not trading is allowed. Either failing is refused with the new code
+    `PT-E-OPT-NOT-OPTIMAL`.
+  - A HiGHS solve's iterations count only the methods it ran: "-4
+    iterations" was four methods it never ran, each marked -1.
+
 ## [0.31.0] - 2026-12-13
 
 ### Added

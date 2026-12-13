@@ -262,13 +262,15 @@ def test_a_rebalance_account_ends_holding_no_more_than_the_most_allowed(
     run_po: CliRunner, run_pt: CliRunner, household: Path
 ) -> None:
     # Bonds to 30%: sixty of the IRA's XYZ for sixty BND would leave it two
-    # holdings. Allowed one, it sells all of them ($8,000 off target, counting
-    # both classes) rather than none ($12,000).
+    # holdings. Allowed one, it sells all of them ($4,000 off target) rather
+    # than none ($6,000). Buying sixty BND or a hundred leaves the same $4,000
+    # off, in cash or in bonds; the tie-break buys the sixty, which trade less.
     _policy(run_pt, household, "equity=0.7:0.05", "bonds=0.3:0.05", "cash=0:0.02")
     payload = _rebalance(run_po, household, "--to", "policy", *BONDS)
     assert _trades(payload) == [("IRA", "sell", "XYZ", "60"), ("IRA", "buy", "BND", "60")]
     payload = _rebalance(run_po, household, "--to", "policy", *BONDS, "--max-holdings", "1")
-    assert _trades(payload) == [("IRA", "sell", "XYZ", "100"), ("IRA", "buy", "BND", "100")]
+    assert _trades(payload) == [("IRA", "sell", "XYZ", "100"), ("IRA", "buy", "BND", "60")]
+    assert payload["data"]["portfolio"]["distance_after"] == "4000.00"
     holdings = {h["account"]: h for h in payload["data"]["limits"]["holdings"]}
     assert holdings["IRA"] == {"account": "IRA", "before": 1, "after": 1}
     assert holdings["T"] == {"account": "T", "before": 1, "after": 1}
