@@ -56,24 +56,24 @@ jobs:
   #
   # Linux only (ADR 0059).
   #
-  # Each Python's suite runs in two shards on two runners, so CI waits for
-  # half a suite, not a whole one. pytest-split chooses each shard's tests
+  # Each Python's suite runs in four shards on four runners, so CI waits
+  # for a quarter of a suite, not a whole one. pytest-split chooses each shard's tests
   # from the per-test times in .test_durations (`make durations` refreshes
   # them; a test missing from it counts at the average, so a stale file
   # only unbalances the shards, never drops a test). duration_based_chunks
   # cuts the suite in collection order, so a test file is split between
   # shards at most at a cut, and its templates are built once per shard.
   test:
-    name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }} · ${{ matrix.group }}/2
+    name: test · py${{ matrix.python }}${{ matrix.coverage && ' · coverage' || '' }} · ${{ matrix.group }}/4
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
-        group: [1, 2]
+        group: [1, 2, 3, 4]
         # Coverage is measured on one Python. No code in src/ branches on the
         # version, so the other would measure the same lines. 3.12 is the
-        # floor of requires-python. Each 3.12 shard measures its half, and
+        # floor of requires-python. Each 3.12 shard measures its quarter, and
         # the coverage job below combines them.
         include:
           - python: "3.12"
@@ -109,7 +109,7 @@ jobs:
         if: matrix.coverage
         run: >-
           pytest -n auto --dist loadfile --cov --cov-report=
-          --splits 2 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
+          --splits 4 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
 
       - name: Keep this shard's coverage data
         if: matrix.coverage
@@ -125,7 +125,7 @@ jobs:
         if: ${{ !matrix.coverage }}
         run: >-
           pytest -n auto --dist loadfile
-          --splits 2 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
+          --splits 4 --group ${{ matrix.group }} --splitting-algorithm duration_based_chunks
 
   # ── Coverage: the shards' data, combined into one report ──────────────────
   coverage:
@@ -144,10 +144,10 @@ jobs:
           pattern: coverage-*
           path: shards
       # Each shard ran in this same checkout path, so the files combine as
-      # measured. Exactly two, or a shard's data went missing.
+      # measured. Exactly four, or a shard's data went missing.
       - name: coverage report
         run: |
-          [ "$(ls shards/*/.coverage | wc -l)" -eq 2 ] || { ls -R shards; exit 1; }
+          [ "$(ls shards/*/.coverage | wc -l)" -eq 4 ] || { ls -R shards; exit 1; }
           coverage combine shards/*/.coverage
           coverage report
 

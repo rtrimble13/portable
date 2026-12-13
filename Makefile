@@ -51,7 +51,7 @@ coverage:  ## Full suite with an HTML coverage report
 	$(BIN)/coverage html
 	@echo "open htmlcov/index.html"
 
-# CI splits the suite into shards balanced by these per-test times
+# CI splits the suite into four shards balanced by these per-test times
 # (pytest-split, .github/workflows/ci.yml). Refresh them when tests are added
 # or get slower; a stale file only unbalances the shards.
 durations:  ## Record per-test times in .test_durations, for CI's shards

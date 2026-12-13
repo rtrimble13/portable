@@ -347,7 +347,7 @@ make test-fast                # unit only — the pre-commit subset
 make schemas                  # regenerate + validate JSON Schemas
 make docs                     # regenerate docs/schema.md and docs/bmk-schema.md
 make fixtures                 # rebuild examples/sample.port, sample_prices.csv, sample.bmk
-make durations                # refresh .test_durations, which balances CI's two shards
+make durations                # refresh .test_durations, which balances CI's four shards
 make version                  # this branch's version, main's, the last release
 make bump BUMP=minor          # set the version this branch releases (ADR 0049)
 make check                    # everything CI runs, the version gate included
