@@ -166,8 +166,10 @@ source = ["src"]
 omit = ["*/__main__.py"]
 # Measure the CLIs tests/integration runs as subprocesses (issue #40). The
 # coverage package's own .pth, installed with it into the dev venv, starts
-# measurement in each child; nothing of it ships in portable's wheel.
-patch = ["subprocess"]
+# measurement in each child; nothing of it ships in portable's wheel. Most
+# of those runs are children forked from tests/forkserver.py: "fork" starts
+# a data file of its own in each, and "_exit" saves it when the child leaves.
+patch = ["subprocess", "fork", "_exit"]
 
 [tool.coverage.report]
 skip_covered = false

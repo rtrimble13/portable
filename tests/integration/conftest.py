@@ -3,6 +3,9 @@
 These go through `python -m portable_pt` rather than calling functions, because
 the things most likely to break -- argument parsing, exit codes, the JSON
 envelope, the order commands must be run in -- only exist at that boundary.
+Each call is a process of its own, forked from a server that has already
+started Python and imported the CLIs (`tests/forkserver.py`), which is most
+of what a call used to cost.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from typing import Any
 import pytest
 
 from portable_core.lint._common import repo_root
+from tests.forkserver import run_cli
 
 ROOT = repo_root()
 
@@ -89,15 +93,8 @@ def _module_runner(module: str, tmp_path: Path) -> CliRunner:
         env.pop("PORTABLE_PORT", None)
         env.pop("PORTABLE_BMK", None)
         env |= extra_env or {}
-        completed = subprocess.run(
-            [sys.executable, "-m", module, "--format", fmt, *args],
-            capture_output=True,
-            # Each CLI writes UTF-8 on every platform (portable_core.cli.streams).
-            encoding="utf-8",
-            check=False,
-            cwd=tmp_path,
-            env=env,
-        )
+        # Each CLI writes UTF-8 on every platform (portable_core.cli.streams).
+        completed = run_cli(module, ["--format", fmt, *args], env=env, cwd=tmp_path)
         result = CliResult(completed)
         if expect is not None:
             assert result.returncode == expect, (
@@ -133,18 +130,11 @@ def make_runner(tmp_path: Path) -> CliRunner:
         # Never inherit a portfolio path from the developer's environment.
         env.pop("PORTABLE_PORT", None)
         env |= extra_env or {}
-        completed = subprocess.run(
-            [sys.executable, "-m", "portable_pt", "--format", fmt, *args],
-            capture_output=True,
-            # What `pt` writes is UTF-8 whatever the locale
-            # (portable_core.cli.streams). Decoding it with the locale's
-            # encoding instead, the default, would hand every test mojibake
-            # under a non-UTF-8 locale.
-            encoding="utf-8",
-            check=False,
-            cwd=tmp_path,
-            env=env,
-        )
+        # What `pt` writes is UTF-8 whatever the locale
+        # (portable_core.cli.streams), and run_cli decodes it as UTF-8.
+        # Decoding it with the locale's encoding instead would hand every
+        # test mojibake under a non-UTF-8 locale.
+        completed = run_cli("portable_pt", ["--format", fmt, *args], env=env, cwd=tmp_path)
         result = CliResult(completed)
         if expect is not None:
             assert result.returncode == expect, (

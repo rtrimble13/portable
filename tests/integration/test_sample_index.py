@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.forkserver import run_cli
 from tests.integration.conftest import ROOT, CliResult
 from tests.unit.test_json_schemas import _validator
 
@@ -58,22 +59,11 @@ def _bmk(tmp_path: Path, index: Path, *args: str) -> CliResult:
     }
     env.pop("PORTABLE_BMK", None)
     return CliResult(
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "portable_bmk",
-                "--bmk",
-                str(index),
-                "--format",
-                "json",
-                *args,
-            ],
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-            cwd=tmp_path,
+        run_cli(
+            "portable_bmk",
+            ["--bmk", str(index), "--format", "json", *args],
             env=env,
+            cwd=tmp_path,
         )
     )
 

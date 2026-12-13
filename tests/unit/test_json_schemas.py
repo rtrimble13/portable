@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
 from typing import Any
 
 import pytest
@@ -23,6 +21,7 @@ from referencing.jsonschema import DRAFT202012 as DRAFT
 
 from portable_core import OUTPUT_SCHEMA_VERSION
 from portable_core.lint._common import repo_root
+from tests.forkserver import run_cli
 
 pytestmark = pytest.mark.unit
 
@@ -63,11 +62,9 @@ def _run(*args: str) -> dict[str, Any]:
     Through `python -m` rather than the installed script so the test runs
     against the working tree on every platform.
     """
-    completed = subprocess.run(
-        [sys.executable, "-m", "portable_pt", "--format", "json", *args],
-        capture_output=True,
-        encoding="utf-8",  # what `pt` writes, on every platform
-        check=False,
+    completed = run_cli(
+        "portable_pt",
+        ["--format", "json", *args],
         cwd=ROOT,
         # Inherit the real environment rather than replacing it: a hand-built
         # env loses PATH, HOME and the locale the interpreter starts with.

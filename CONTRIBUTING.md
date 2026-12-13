@@ -108,12 +108,18 @@ make check        # everything CI runs
 - **Golden files** — so formatting regressions show up in a diff.
 
 **The coverage number includes the CLIs.** `tests/integration` runs every CLI
-as a subprocess, so that argument parsing and exit codes are covered too.
-`coverage` measures those subprocesses because `[tool.coverage.run]` sets
-`patch = ["subprocess"]`: the coverage package's own `.pth` file, installed with
-it into the dev venv, starts measurement in each child and the data is combined
-with the workers'. Nothing of it is in the wheel. Do not convert the
-integration tests to in-process calls to raise the number.
+in a process of its own, so that argument parsing and exit codes are covered
+too. Each call is forked from a server that has already started Python and
+imported the CLIs (`tests/forkserver.py`), which saves most of a call's cost;
+a call that sets what Python reads at start-up (`PYTHON*`, the locale) runs as
+a real subprocess, and `PORTABLE_TEST_FORK=0` makes every call one.
+`tests/integration/test_forkserver.py` holds the two to the same exit codes
+and bytes. `coverage` measures those processes because `[tool.coverage.run]`
+sets `patch = ["subprocess", "fork", "_exit"]`: the coverage package's own
+`.pth` file, installed with it into the dev venv, starts measurement in each
+child and the data is combined with the workers'. Nothing of it is in the
+wheel. Do not convert the integration tests to in-process calls to raise the
+number.
 
 **Before declaring any task done:** `make check` is green, and any new invariant
 has a test that fails without your change.
