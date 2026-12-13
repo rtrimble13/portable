@@ -72,28 +72,28 @@
             "bound": "0",
             "label": "box: ALFA >= 0",
             "sense": ">=",
-            "value": "0.000000006300059006686759"
+            "value": "0.0000000063000713405737125"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: BRAV >= 0",
             "sense": ">=",
-            "value": "0.8402114867366993"
+            "value": "0.8402114867650762"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: CHAR >= 0",
             "sense": ">=",
-            "value": "0.00000000016662786457162604"
+            "value": "0.00000000016662799264719813"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: ECHO >= 0",
             "sense": ">=",
-            "value": "0.15978850679661397"
+            "value": "0.15978850676822465"
           }
         ]
       }
@@ -296,7 +296,7 @@
       "omega_source": "historical",
       "worst_case_expected_return": {
         "current": "0.08198853022268672236689445157158543",
-        "target": "0.1503173175625755966555916867896247"
+        "target": "0.1503173175775900196085702303952962"
       }
     },
     "rows": [
@@ -308,9 +308,9 @@
       },
       {
         "asset": "BRAV",
-        "change": "0.5902114867",
+        "change": "0.5902114868",
         "current": "0.25",
-        "target": "0.8402114867"
+        "target": "0.8402114868"
       },
       {
         "asset": "CHAR",
@@ -327,9 +327,9 @@
     ],
     "tail_risk": null,
     "target": {
-      "expected_return": "0.2016826291633769028279765220795546",
+      "expected_return": "0.2016826291823621366943151869646409",
       "expected_return_source": "po optimize: the target allocation's expected return, ex ante",
-      "volatility": "0.01596594063325107500005436009025380"
+      "volatility": "0.01596594063448532685860989468988360"
     },
     "theoretical": {
       "is_supplemental": true,
@@ -337,8 +337,8 @@
     },
     "title": "Target beside the book: Example model portfolio, custom weights, 2025-12-31 (theoretical, ex ante)",
     "turnover": {
-      "bought": "0.5902114867",
-      "one_way": "0.5902114867",
+      "bought": "0.5902114868",
+      "one_way": "0.59021148675",
       "rotation": "0.5902114867",
       "sold": "0.5902114867"
     },

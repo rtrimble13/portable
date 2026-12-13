@@ -77,28 +77,28 @@
             "bound": "0",
             "label": "box: ALFA >= 0",
             "sense": ">=",
-            "value": "0.14623683493623377"
+            "value": "0.14623683493623993"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: BRAV >= 0",
             "sense": ">=",
-            "value": "0.2449708317638407"
+            "value": "0.24497083176383744"
           },
           {
             "active": true,
             "bound": "0",
             "label": "box: CHAR >= 0",
             "sense": ">=",
-            "value": "0.00000000031074104834969013"
+            "value": "0.00000000031074105300993047"
           },
           {
             "active": false,
             "bound": "0",
             "label": "box: ECHO >= 0",
             "sense": ">=",
-            "value": "0.6087923329891817"
+            "value": "0.6087923329891788"
           }
         ]
       }

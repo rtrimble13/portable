@@ -258,8 +258,10 @@ holds because no money figure `po` reports comes from the solver:
   clock.
 - Integer solves run single-threaded.
 - Every seed is a stated parameter, recorded on the result.
-- Output is rounded at stated boundaries, so noise below them cannot change a
-  byte.
+- Output is rounded at stated boundaries, so noise below them rarely changes
+  a byte. Rarely, not never: a figure near a boundary rounds either way, and
+  the same solve on two CPUs differs below it. See "As built: the golden files
+  and the CPU" below.
 
 A solver upgrade that moves an answer appears in the pinned-solve golden
 files, in the pull request that bumps it.
@@ -1318,6 +1320,41 @@ minimum trade size, minimum position size and cardinality.
   request that states none of the new flags is unchanged.
 - **#90 is complete** with this part. What remains of `po` waits on fafnir:
   a factor covariance (ADR 0058) and forecast inputs (ADR 0063).
+
+## As built: the golden files and the CPU (2026-12-13)
+
+CI's `test_the_robust_target_matches_its_golden_file[json]` and
+`test_the_resampled_target_matches_its_golden_file[json]` failed on some
+runs and passed on others, with no change between them.
+
+- **Cause.** numpy and scipy each bundle OpenBLAS built with `DYNAMIC_ARCH`,
+  which picks its kernels by the CPU it finds. The SkylakeX kernels an
+  AVX-512 machine gets and the Haswell kernels an AVX2 machine gets sum in
+  different orders, so the same solve differs in its last digits. GitHub's
+  runners are not all one CPU, and the golden files had been written on an
+  AVX-512 machine. On one machine, with `OPENBLAS_CORETYPE` set to each
+  kernel, exactly those two tests failed under Haswell and Zen and passed
+  under SkylakeX. Zen and Haswell give the same bytes.
+- **How far apart.** Clarabel's interior point carries the difference
+  through its iterations, so it reaches about 1e-11 in a weight of the
+  robust solve, not one unit in the last place. The JSON's unrounded fields
+  (a constraint's value, the expected return and volatility, the worst case)
+  differ there, and the robust target's BRAV weight rounds to 0.8402114867
+  under one kernel and 0.8402114868 under the other: §7's rounding boundary
+  does not absorb it.
+- **Fix.** Every test run uses one kernel. `tests/conftest.py` sets
+  `OPENBLAS_CORETYPE=Haswell` unless it is already set, so `make test`,
+  CI and a bare `pytest` all pin it, and every CLI a test starts inherits it.
+  Any x86-64 CPU with AVX2 runs Haswell's kernels. The two golden files were
+  regenerated under it, and `PORTABLE_REGENERATE_GOLDEN=1` refuses to write
+  a golden file under any other kernel. Only tests changed; `po` itself
+  sets nothing.
+- **What this leaves open.** Invariant 6 holds for `po` on one CPU kernel,
+  not across machines: the owner's `po optimize` on an AVX-512 machine and
+  on an AVX2 one can differ in the last digits of a float and, rarely, in
+  the last reported digit of a weight. Making `po`'s output
+  identical across CPUs, for example by pinning the kernel inside `po` or
+  rounding what is now reported unrounded, would be a decision of its own.
 
 ## Consequences
 
