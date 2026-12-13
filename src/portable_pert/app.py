@@ -17,7 +17,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_pert import state
-from portable_pert.commands import after_tax, mwr, periods, risk, summary, twr
+from portable_pert.commands import after_tax, chart, mwr, periods, risk, summary, twr
 
 app = typer.Typer(
     name="pert",
@@ -26,7 +26,8 @@ app = typer.Typer(
         "stores.\n\n"
         "Time-weighted returns lead (PORT-GIPS-B01). Built so far: `pert twr`, "
         "`pert periods`, and `pert mwr`, the money-weighted return beside the "
-        "time-weighted, and `pert risk`, the three-year standard deviation and drawdown. "
+        "time-weighted, and `pert risk`, the three-year standard deviation and drawdown, "
+        "and `pert chart`, the report's figures drawn as SVG. "
         "The benchmark and active return stand beside each return. Attribution is "
         "planned for milestone v1.0 "
         "(docs/roadmap.md).\n\n"
@@ -90,3 +91,4 @@ app.command("mwr")(mwr.mwr)
 app.command("risk")(risk.risk)
 app.command("summary")(summary.summary_command)
 app.command("after-tax")(after_tax.after_tax_command)
+app.command("chart")(chart.chart_command)

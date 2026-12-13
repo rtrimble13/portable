@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="338" viewBox="0 0 760 338" role="img" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<title>Drawdown from peak</title>
+<desc>The fall of the portfolio's growth from its running peak at each month end, 2021-01-04 to 2025-12-31, at gross-of-fees. Returns are calculated using methodology modelled on the Global Investment Performance Standards (2020 edition), published by CFA Institute. This is not a claim of compliance with the GIPS standards, and this report has not been prepared in accordance with them. GIPS compliance is an entity-wide assertion requiring firm- or asset-owner-wide policies, records, and independent verification as best practice; it cannot be made for a single portfolio or by an individual. GIPS® is a registered trademark of CFA Institute. CFA Institute does not endorse or promote this tool, nor does it warrant the accuracy or quality of its output.</desc>
+<rect width="760" height="338" fill="#ffffff"/>
+<text x="24" y="32" font-size="17" text-anchor="start" fill="#191919" font-weight="600">Drawdown from peak</text>
+<text x="24" y="52" font-size="12" text-anchor="start" fill="#666666">Fall from the running peak, time-weighted, gross-of-fees, at month ends, 2021-01-04 to 2025-12-31</text>
+<line x1="64" y1="250" x2="720" y2="250" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="254" font-size="11" text-anchor="end" fill="#666666">−15%</text>
+<line x1="64" y1="193.3" x2="720" y2="193.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="197.3" font-size="11" text-anchor="end" fill="#666666">−10%</text>
+<line x1="64" y1="136.7" x2="720" y2="136.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="140.7" font-size="11" text-anchor="end" fill="#666666">−5%</text>
+<line x1="64" y1="80" x2="720" y2="80" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="84" font-size="11" text-anchor="end" fill="#666666">0%</text>
+<line x1="194.6" y1="250" x2="194.6" y2="255" stroke="#bdbdbd" stroke-width="1"/>
+<text x="129.3" y="268" font-size="11" text-anchor="middle" fill="#666666">2021</text>
+<line x1="326" y1="250" x2="326" y2="255" stroke="#bdbdbd" stroke-width="1"/>
+<text x="260.3" y="268" font-size="11" text-anchor="middle" fill="#666666">2022</text>
+<line x1="457.3" y1="250" x2="457.3" y2="255" stroke="#bdbdbd" stroke-width="1"/>
+<text x="391.6" y="268" font-size="11" text-anchor="middle" fill="#666666">2023</text>
+<line x1="589" y1="250" x2="589" y2="255" stroke="#bdbdbd" stroke-width="1"/>
+<text x="523.2" y="268" font-size="11" text-anchor="middle" fill="#666666">2024</text>
+<line x1="720" y1="250" x2="720" y2="255" stroke="#bdbdbd" stroke-width="1"/>
+<text x="654.5" y="268" font-size="11" text-anchor="middle" fill="#666666">2025</text>
+<path d="M64,80 L64,80 L74.1,80 L84.2,80 L95.3,80 L106.1,80 L117.3,80 L128.1,80 L139.2,80 L150.4,80 L161.2,80 L172.3,80 L183.1,80 L194.3,80 L205.4,98.4 L215.5,111.7 L226.7,122 L237.4,132.9 L248.6,144.8 L259.4,154.7 L270.6,165.6 L281.7,177.8 L292.5,187.7 L303.7,199.3 L314.5,210.4 L325.6,220 L336.8,203.6 L346.8,189.2 L358,177.4 L368.8,168 L379.9,156.8 L390.7,144 L401.9,130.2 L413.1,116.2 L423.8,102 L435,87.7 L445.8,80 L457,80 L468.1,80 L478.5,80 L489.7,80 L500.5,80 L511.6,80 L522.4,80 L533.6,80 L544.8,80 L555.6,80 L566.7,80 L577.5,80 L588.7,80 L599.8,87.5 L609.9,94.5 L621,100.7 L631.8,107.9 L643,113.6 L653.8,104.1 L664.9,97.3 L676.1,90.7 L686.9,83.7 L698,80 L708.8,80 L720,80 L720,80" fill="#f6b9b9" fill-opacity="0.75"/>
+<line x1="64" y1="80" x2="720" y2="80" stroke="#bdbdbd" stroke-width="1"/>
+<path d="M64,80 L74.1,80 L84.2,80 L95.3,80 L106.1,80 L117.3,80 L128.1,80 L139.2,80 L150.4,80 L161.2,80 L172.3,80 L183.1,80 L194.3,80 L205.4,98.4 L215.5,111.7 L226.7,122 L237.4,132.9 L248.6,144.8 L259.4,154.7 L270.6,165.6 L281.7,177.8 L292.5,187.7 L303.7,199.3 L314.5,210.4 L325.6,220 L336.8,203.6 L346.8,189.2 L358,177.4 L368.8,168 L379.9,156.8 L390.7,144 L401.9,130.2 L413.1,116.2 L423.8,102 L435,87.7 L445.8,80 L457,80 L468.1,80 L478.5,80 L489.7,80 L500.5,80 L511.6,80 L522.4,80 L533.6,80 L544.8,80 L555.6,80 L566.7,80 L577.5,80 L588.7,80 L599.8,87.5 L609.9,94.5 L621,100.7 L631.8,107.9 L643,113.6 L653.8,104.1 L664.9,97.3 L676.1,90.7 L686.9,83.7 L698,80 L708.8,80 L720,80" fill="none" stroke="#c42a2b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="325.6" cy="220" r="4" fill="#c42a2b" stroke="#ffffff" stroke-width="2"/>
+<text x="335.6" y="224" font-size="11" text-anchor="start" fill="#191919" font-weight="600">Deepest −12.4%</text>
+<text x="24" y="294" font-size="10" text-anchor="start" fill="#666666">Deepest fall: −12.4%, from the 2021-12-31 peak to the 2022-12-31 trough, recovered on 2023-11-30. This is pert risk's</text>
+<text x="24" y="308" font-size="10" text-anchor="start" fill="#666666">since-inception maximum drawdown at gross-of-fees.</text>
+<text x="24" y="322" font-size="10" text-anchor="start" fill="#666666">Source: pert risk's months, at month-end closes.</text>
+</svg>

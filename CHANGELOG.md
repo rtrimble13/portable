@@ -18,6 +18,36 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-13
+
+### Added
+
+- **`pert chart`: the report's figures drawn as SVG**
+  ([ADR 0066](docs/adr/0066-charts-are-svg-drawn-here.md)). Requested for
+  alpha-tango's `portfolio-analytics` skill, whose report embeds the charts.
+  - **Six charts**: the growth of 100 beside the benchmark; the drawdown from
+    the running peak, its deepest point marked; the trailing returns and the
+    fiscal-year returns beside the benchmark, with each value tabled under
+    the axis; the monthly returns by fiscal year with each year's return;
+    and the allocation against its targets and bands.
+  - **Written from the standard library**, by `portable_core/formatters/charts/`.
+    Nothing is installed for them and nothing is imported until the command
+    runs. Every coordinate is a `Decimal`, so the same inputs give the same
+    bytes, and the six SVGs of the sample are golden files.
+  - **The figures are the commands' own.** Each chart reads what `pert periods`,
+    `pert risk` or `pt allocation drift` reports. The growth line is linked
+    from `pert risk`'s months in `RETURN_CONTEXT` and ends at the
+    since-inception return. Its deepest drawdown is `pert risk`'s figure.
+  - **What binds a table binds a chart.** A refused period is drawn hatched,
+    never as zero. Only a period longer than a year is annualized
+    (PORT-GIPS-B07), and a partial one is marked (H02). Cash (0%) is marked
+    and drawn dotted. Two track records are never linked (H06), and an
+    account is drawn without a benchmark.
+  - **`--format json` is `chart-1.0`**: each chart's file, SHA-256, size and
+    plotted values in full precision, or its refusal. A chart that cannot be
+    drawn writes no file, and the command fails only when every chart asked
+    for is refused.
+
 ## [0.29.1] - 2026-12-13
 
 ### Changed

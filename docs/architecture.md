@@ -103,7 +103,9 @@ A representative path — `pt sell AAPL --qty 50 --price 190.00 --date 2026-03-1
    `lot_disposition`, `realized_gain`, and updated `lot`/`position`/`cash_balance`
    rows. All or nothing.
 5. **`formatters/`** — renders per `--format`. Number presentation rules live
-   here and nowhere else.
+   here and nowhere else. `formatters/charts/` draws `pert chart`'s
+   SVG from generic forms (a line, grouped bars, a heatmap, bullets), in
+   `Decimal`, from no plotting library (ADR 0066).
 
 **`--dry-run` runs 3 and 4 and then rolls them back** (ADR 0026). The command
 writes through `CommandContext.write()`, which under `--dry-run` is a savepoint
