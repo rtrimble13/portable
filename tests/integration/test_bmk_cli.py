@@ -16,13 +16,12 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.forkserver import run_cli
 from tests.integration.conftest import ROOT, CliResult
 from tests.unit.test_json_schemas import _validator
 
@@ -63,14 +62,7 @@ class Bmk:
             "PORTABLE_BMK": str(self.file),
         }
         env.pop("PORTABLE_PORT", None)
-        completed = subprocess.run(
-            [sys.executable, "-m", cli, "--format", "json", *args],
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-            cwd=self.root,
-            env=env,
-        )
+        completed = run_cli(cli, ["--format", "json", *args], env=env, cwd=self.root)
         result = CliResult(completed)
         if expect is not None:
             assert completed.returncode == expect, (args, completed.stdout, completed.stderr)

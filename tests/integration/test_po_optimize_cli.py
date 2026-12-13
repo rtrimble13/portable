@@ -17,6 +17,7 @@ import pytest
 
 import portable_po.app
 import portable_po.argv
+from tests.conftest import OPENBLAS_CORETYPE
 from tests.integration.conftest import ROOT, CliRunner
 from tests.integration.test_global_flags_cli import _declared
 from tests.unit.test_json_schemas import _validator
@@ -348,9 +349,15 @@ def test_the_sample_hrp_target_matches_its_golden_file(
     _matches_golden(_normalised(out, fmt), name)
 
 
-def _matches_golden(out: str, name: str) -> None:
-    path = GOLDEN / name
+def _matches_golden(out: str, name: str, golden: Path = GOLDEN) -> None:
+    """Compare with a pinned solve, written under the one OpenBLAS kernel tests run on."""
+    path = golden / name
     if os.environ.get("PORTABLE_REGENERATE_GOLDEN"):
+        kernel = os.environ.get("OPENBLAS_CORETYPE")
+        assert kernel == OPENBLAS_CORETYPE, (
+            f"OPENBLAS_CORETYPE is {kernel!r}: a golden file is written only under "
+            f"{OPENBLAS_CORETYPE!r}, the kernel every test run uses (tests/conftest.py)."
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(out, encoding="utf-8", newline="\n")
     assert out == path.read_text(encoding="utf-8"), (

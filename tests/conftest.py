@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from datetime import date
@@ -22,6 +23,18 @@ from portable_core.persistence.repositories import Repositories
 from portable_core.schema import migrations as M
 
 D = Decimal
+
+# OpenBLAS, which numpy and scipy each bundle, picks its kernels by the CPU it
+# finds. Kernels for different instruction sets sum in different orders, so a
+# solve run on an AVX-512 machine and on an AVX2 one can disagree in the last
+# digits of a float, and CI's runners are not all one CPU. `po`'s pinned-solve
+# golden files (ADR 0061 §7 and §8) are compared byte for byte, so every test
+# run, and every CLI it starts, uses one kernel: Haswell, which any x86-64 CPU
+# with AVX2 runs. The CLIs inherit it through os.environ. Set the variable
+# yourself to try another kernel; a golden file is regenerated only under this
+# one (tests/integration/test_po_optimize_cli.py).
+OPENBLAS_CORETYPE = "Haswell"
+os.environ.setdefault("OPENBLAS_CORETYPE", OPENBLAS_CORETYPE)
 
 
 @pytest.fixture

@@ -60,6 +60,19 @@ Two rules specific to this repository:
 - **ADR 0067 accepted**: `risky`'s scope and first phase, with the owner's
   answers. VaR, CVaR and their backtest follow in the next release.
 
+## [0.30.1] - 2026-12-13
+
+### Changed
+
+- **The test suite forks each CLI call from a server that has already
+  started Python.** Nothing that ships changes but the coverage settings in
+  `pyproject.toml`, which now measure forked children (`patch` adds `fork`
+  and `_exit`). Each call is still a process of its own, and every one of
+  the integration tests' 2,504 calls gives the same exit code and bytes as a
+  real subprocess. The suite takes 96 s instead of 334 s on four cores, and
+  257 s instead of 536 s under coverage (`tests/forkserver.py`,
+  `CONTRIBUTING.md`).
+
 ## [0.30.0] - 2026-12-13
 
 ### Added
