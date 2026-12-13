@@ -1,8 +1,8 @@
 # ADR 0067 — `risky`: the ex-ante risk of the book as it stands, from its securities' own history, every figure in `Decimal`, and VaR backtested before it is believed
 
-- **Status:** Proposed (2026-12-13). Drafted at the start of milestone v0.4,
-  at the owner's request, before any code. The questions at the end are put
-  to the owner; nothing is built until they are answered
+- **Status:** Accepted (owner, 2026-12-13). Drafted at the start of
+  milestone v0.4, at the owner's request, before any code. The owner accepted
+  every recommendation; see Owner's answers
 - **Date:** 2026-12-13
 - **Milestone:** v0.4 (`risky`), epic #19
 - **Governs:** issues #21 (volatility and covariance) and #22 (VaR and CVaR,
@@ -325,6 +325,24 @@ factor risk (ADR 0058), forecast volatility, VaR and expected shortfall
    float estimator as it is, with `risky`'s figures rounded at a stated
    boundary and the same "rarely, not never" that ADR 0061 now records?
 6. **Phase 1 in one release, or two** (`vol` first)?
+
+## Owner's answers (2026-12-13)
+
+The owner accepted all six recommendations:
+
+1. **Frequency:** daily for VaR and its backtest, monthly for volatility, as
+   §4 says.
+2. **Ex ante:** today's book over its securities' history; the realized
+   returns stay `pert`'s.
+3. **The backtest's realized side:** the hypothetical P&L of the book held
+   at each period's start.
+4. **The minimums:** five observations in the tail, five expected
+   exceptions, and §7's floor for volatility.
+5. **The covariance in `Decimal`,** for both CLIs.
+6. **Two releases.** The question carried no recommendation of its own, so
+   the split was chosen here: part 1 moves the shared covariance to
+   `Decimal`, which moves `po`'s golden files, and adds `risky vol`; part 2
+   adds `risky var` and `risky backtest`.
 
 ## Test obligations
 

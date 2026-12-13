@@ -480,7 +480,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0064 | The standard binds what changes a number or prevents a false claim; what presents a report to someone else is out of scope |
   | 0065 | Beta, Jensen's alpha, Treynor, M², Sortino and Calmar: risk-adjusted figures over `pert risk`'s 36 months |
   | 0066 | Charts are SVG, written by `portable` itself from `pert`'s own figures, with nothing installed for them |
-  | 0067 | `risky`: the ex-ante risk of the book as it stands, from its securities' own history, every figure in `Decimal`, and VaR backtested before it is believed (proposed) |
+  | 0067 | `risky`: the ex-ante risk of the book as it stands, from its securities' own history, every figure in `Decimal`, and VaR backtested before it is believed |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager

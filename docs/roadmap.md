@@ -429,7 +429,7 @@ analytics.
 
 Python with numpy and scipy, sharing `po`'s estimation (ADR 0061). There is no C++.
 
-[ADR 0067](adr/0067-risky-ex-ante-risk-of-the-book.md), proposed, sets the scope and
+[ADR 0067](adr/0067-risky-ex-ante-risk-of-the-book.md), accepted, sets the scope and
 the first phase: the ex-ante volatility, historical VaR and CVaR of the book
 as it stands, and the backtest of that VaR.
 
