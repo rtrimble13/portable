@@ -677,6 +677,32 @@ across every account that trades, each keeping its own cash.
   `PT-E-PROPOSAL-DISAGREES` (exit 6), with no output here. Nothing is
   written.
 
+`risky vol` (`risky-vol-1.0`, ADR 0067) is the ex-ante volatility of a book:
+a `.port`'s holdings at `--as-of` or a custom `.bmk`'s weights, over the
+securities' monthly total returns.
+
+- **`rows`** hold one asset each, `asset`, `weight`, `volatility`
+  (annualized), `contribution` and `share`, and a last row, `book`, whose
+  volatility is the book's. The contributions sum to it. **`assets`**
+  repeat them with `riskless`.
+- **`volatility`** gives the book's `annualized` and `monthly` figures and
+  its `variance_annualized`. `frequency` is `monthly` and `annualized_by`
+  `sqrt(12)`.
+- **`correlation`** gives the assets with variance and their matrix. Cash
+  has none: a correlation with a constant is undefined, not zero.
+- **`covariance`** has `po optimize`'s shape, from the same estimator, and
+  its `parameters` record `arithmetic: decimal`. **`sample`** gives the
+  months read and the minimum, 24; fewer are refused with
+  `PT-E-RISKY-SHORT-SAMPLE`. An option in a `.port`'s book is refused with
+  `PT-E-RISKY-UNSUPPORTED-INSTRUMENT`.
+- **Theoretical**, as `po`'s output is: `theoretical.is_supplemental` is
+  fixed `true`, its statement is the table's first footnote, and
+  `disclaimer` is null. It is not `pert risk`'s ex-post three-year standard
+  deviation.
+- **`hashes`** of the book, the history and the parameters.
+- In `table` and `markdown` the correlations are a second table. `csv` is
+  the asset table alone.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

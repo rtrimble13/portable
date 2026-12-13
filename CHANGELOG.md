@@ -18,6 +18,48 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-13
+
+### Added
+
+- **`risky vol`: the ex-ante volatility of a book**
+  ([ADR 0067](docs/adr/0067-risky-ex-ante-risk-of-the-book.md), #21). The
+  first `risky` command; milestone v0.4 starts here.
+  - **The book as it stands:** a `.port`'s holdings at `--as-of`, or a custom
+    `.bmk`'s weights, read as `po` reads them, over the securities' monthly
+    total returns from a `.bmk` that holds them (`--history`).
+  - **Reports** the book's volatility, annualized and over one month, each
+    asset's volatility, its contribution to the book's (the contributions
+    sum to it) and its share of the risk, and the correlations of the assets
+    with variance. Cash is riskless: no variance and no correlation.
+  - **The covariance `po` estimates**, from the same files and the same code,
+    so the two CLIs measure the same book the same way; a test calls both.
+  - **Refused, not estimated:** fewer than 24 months
+    (`PT-E-RISKY-SHORT-SAMPLE`), and an option in a `.port`'s book
+    (`PT-E-RISKY-UNSUPPORTED-INSTRUMENT`), whose risk a weight misstates
+    until it is revalued under each scenario (#24).
+  - **Theoretical**, labelled so in every format, never linked to a track
+    record, and not `pert risk`'s ex-post three-year standard deviation.
+    Output schema `risky-vol-1.0`.
+  - `risky --help` imports no numerical library; the command imports it when
+    it runs.
+
+### Changed
+
+- **The covariance is estimated in `Decimal`, for `po` and `risky` alike**
+  (ADR 0067 §3). The sample, Ledoit-Wolf, OAS, EWMA and pairwise estimates
+  are closed forms in `portable_core/optimize/covariance.py`, which imports
+  no numerical library, so the same returns give the same bytes on every
+  CPU. A covariance summed by OpenBLAS differed in its last digits between
+  CPU kernels (ADR 0061). `po`'s outputs move in the sixteenth digit of
+  unrounded fields; no reported weight moved. The shrinkage intensity is
+  reported to full precision, and the covariance's parameters record
+  `arithmetic: decimal` in place of numpy's version. Resampling's draws,
+  floats from a generator, keep the numpy form, held to the `Decimal` one
+  by a test.
+- **ADR 0067 accepted**: `risky`'s scope and first phase, with the owner's
+  answers. VaR, CVaR and their backtest follow in the next release.
+
 ## [0.30.0] - 2026-12-13
 
 ### Added

@@ -1319,6 +1319,17 @@ minimum trade size, minimum position size and cardinality.
 - **#90 is complete** with this part. What remains of `po` waits on fafnir:
   a factor covariance (ADR 0058) and forecast inputs (ADR 0063).
 
+## As built: the covariance in `Decimal` (2026-12-13)
+
+[ADR 0067](0067-risky-ex-ante-risk-of-the-book.md) §3, accepted by the
+owner, moved the covariance estimators of §3 to `Decimal`, in
+`optimize/covariance.py`, for `po` and `risky` alike. A covariance is no
+longer summed by OpenBLAS, so it is the same bytes on every CPU; the
+solves that read it are not. `po`'s golden files moved in the sixteenth
+digit of unrounded fields, and no reported weight moved. Resampling's
+draws keep the numpy estimators. ADR 0067's as-built section has the
+detail.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

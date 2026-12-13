@@ -344,6 +344,57 @@ The owner accepted all six recommendations:
    `Decimal`, which moves `po`'s golden files, and adds `risky vol`; part 2
    adds `risky var` and `risky backtest`.
 
+## As built: phase 1, part 1 (2026-12-13), 0.31.0
+
+The covariance in `Decimal`, and `risky vol`. Where the code settles what
+the text above left open:
+
+- **`optimize/covariance.py`** holds the sample, Ledoit–Wolf, OAS, EWMA and
+  pairwise estimators as closed forms in `PORTABLE_CONTEXT`, 34 digits. It
+  imports nothing but the standard library and `portable_core`, and a test
+  holds it to that. `estimate_covariance` calls it for `po` and `risky`
+  alike; the upper triangle is computed and mirrored, so the matrix is
+  exactly symmetric. 200 assets over 60 months take 0.35 s.
+  - **The numpy forms stay for resampling's draws** (ADR 0061, #90 part
+    3b), which are floats from a generator, not a `History`. A test holds
+    each `Decimal` estimator to its numpy form within 1e-13 of the largest
+    entry, and the sample covariance to exact fractions within 1e-30.
+  - **`po`'s golden files moved** in the sixteenth digit of unrounded
+    fields: a constraint's value, an expected return. No reported weight
+    moved. The shrinkage is reported at its full precision, and the
+    covariance's parameters record `arithmetic: decimal` in place of
+    numpy's version, since numpy no longer computes it. The positive
+    semi-definite check is still numpy's eigenvalue, to its tolerance: it
+    decides a refusal and reports nothing.
+- **One variance.** `services/ex_ante_risk.variance` is `w′Σw` for both
+  CLIs: `po`'s book and target volatility call it, and `Book.digest()` is
+  the book hash both record. A unit test and an integration test (`po
+  optimize` beside `risky vol` on the same files) hold the two to the same
+  bytes.
+- **`risky vol` is monthly only** in this release. The daily history moves
+  to part 2, where VaR needs it, and `--frequency` arrives with it, so no
+  flag is offered that only one value of would work.
+- **The floor of 24 months** is checked on the months the covariance read:
+  the window, or under `pairwise` the fewest any asset had. It is checked
+  after estimation, so a ragged or too-short window is refused first by the
+  shared estimator, with its own reason.
+- **Cash** is the estimator's riskless asset: zero variance, a contribution
+  and share of exactly 0, and no row or column in the correlations.
+- **An option** in a `.port`'s book is refused before the history is read
+  (`PT-E-RISKY-UNSUPPORTED-INSTRUMENT`, exit 4). A bond is measured when
+  the history's `.bmk` holds it by symbol, as §5 says; otherwise the shared
+  matcher refuses it.
+- **`csv`** renders the asset table alone, since a CSV is one table; `table`
+  and `markdown` add the correlations as a second.
+- **Startup.** `risky --help` imports no numerical library: the command
+  module imports the service, and numpy with it, when it runs.
+- **Tests.** The sample indexes hold eleven months, under the floor. The
+  integration tests build a three-year `.bmk` of the sample portfolio's
+  five holdings from seeded random walks
+  (`tests/integration/risky_history.py`), which serves both as a `.bmk`
+  book and as `examples/sample.port`'s history. Its golden files in four
+  formats are in `tests/golden/risky/`.
+
 ## Test obligations
 
 - `po` and `risky` give the same covariance, byte for byte, on the same
