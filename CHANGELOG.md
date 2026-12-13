@@ -18,6 +18,8 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-13
+
 ### Changed
 
 - **A `pert` command checks each stored snapshot once.** Before a return
@@ -28,7 +30,13 @@ Two rules specific to this repository:
   any write moves, on this connection or another, and a read that rewinds
   derived state in a scratch savepoint does not. Every figure, refusal and
   problem is what it was; `pert summary` on the sample portfolio takes 2.1 s
-  instead of 7.5 s, and the test suite about a quarter less time.
+  instead of 7.5 s.
+- **Every CLI builds its command tree once per run.** The entry point built
+  it to read the global flags against it, and Typer then built it again to
+  run it. A short `pt` command takes about 0.30 s instead of 0.36 s.
+
+With both, the test suite takes 334 s instead of 401 s without coverage, and
+536 s instead of 627 s with it, on four cores.
 
 ## [0.29.0] - 2026-12-12
 
