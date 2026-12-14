@@ -1367,6 +1367,66 @@ digit of unrounded fields, and no reported weight moved. Resampling's
 draws keep the numpy estimators. ADR 0067's as-built section has the
 detail.
 
+## As built: the tax model's scale, and a solve held to its bound (2026-12-13)
+
+`po rebalance --to policy --tax-per-dollar-moved 0.05` on a two-account
+household of 386,666.00 sold the IRA's whole BRAV, a class already under its
+target, and took the book from 30,135.70 off target to 110,614.70, with
+status optimal and "-4 iterations". `po propose --tax-aware` did the same on
+another target. The replay agreed with the solve, because the replay checks
+the trades against the solve's own estimate, not against the optimum.
+
+- **Cause.** §5 put the objective "over the value of the portfolio", and
+  `optimize/tax_aware.py` divided it by the book's value. On this book a
+  dollar off target at λ = 0.05 then cost 6.5e-8 and the tie-break 1.5e-10 a
+  unit: under HiGHS's own tolerances (1e-7 for a cost, its log warns of
+  "excessively small costs"). HiGHS's presolve reduced the program to nothing,
+  claimed a bound of 2.5e-4, and postsolved to a point that costs 1.4e-2,
+  with a gap reported as 0. The same captured program with presolve off, or
+  through SciPy's HiGHS, gives 7.3e-4, the true optimum. Every HiGHS from
+  1.11 to 1.16.1 does the same, and so does the model read straight from its
+  MPS file, so CVXPY's interface is not the cause.
+- **Presolve off is not the fix.** With the costs divided by a further 100,
+  a book of about $39 million, presolve off also returns a point that is
+  not optimal. The tie-break, too, sat under the tolerances on every book,
+  so it never separated anything: `po rebalance --max-holdings 1` in
+  `tests/integration/test_po_rebalance.py` had bought a hundred BND where
+  sixty leave the same $4,000 off target and trade less.
+- **Fix: the objective is solved in dollars.** Every term already is a
+  dollar figure; it is no longer divided. A tolerance of 1e-7 is then a
+  ten-thousandth of a cent, on any size of book. The objective the proposal
+  reports was always in dollars and does not change. `TaxModel.scale` stays,
+  to refuse a book worth nothing.
+- **Guard 1, in `program.solve`: an integer solve is held to its own dual
+  bound.** The objective is evaluated by CVXPY on the returned point, not
+  read from HiGHS, and must be within the gap HiGHS is told to close of the
+  bound it reports: `mip_rel_gap` 1e-4 and `mip_abs_gap` 1e-6, HiGHS's
+  defaults, now set and recorded among the options. The allowance is
+  measured against the objective's size or one, whichever is larger, so it
+  is never tighter than HiGHS's own rule. A solve outside it is refused,
+  `PT-E-OPT-NOT-OPTIMAL`. This catches the defect above.
+- **Guard 2, in `solve_tax_model`: never worse than not trading.** Where
+  not trading breaks no constraint (no account under its cash floor, no
+  class bounded below nothing, no account already over `--max-holdings`),
+  its objective is worked in `Decimal` from the model's own inputs: λ times
+  the dollars off target the book stands at, plus its drag. A solve whose
+  objective is above it by more than the same allowance is refused,
+  `PT-E-OPT-NOT-OPTIMAL`. It does not read the solver's bound, so it holds
+  where the bound is wrong.
+- **Iterations.** HiGHS marks a method it never ran -1, and CVXPY summed
+  those in: "-4 iterations" was four methods not run. The count is now the
+  sum of the methods that ran.
+- **What moved.** On the household above: 7,390.30 off target after, with
+  428 BRAV bought from idle cash and the 300 CHAR bought on 2025-12-01 sold
+  at a loss of 189.00. The `--max-holdings 1` test now buys sixty BND. A
+  fractional buy and its sale can come back a millionth apart, as `_quantity`
+  floors the one and rounds the other; the test that held them equal now
+  holds them within a millionth.
+- **What this leaves open.** The defect in HiGHS's presolve, on a badly
+  scaled program, is not reported upstream from here. A tie-break of 1e-6 a
+  dollar on an instrument priced under ten cents is still under 1e-7 a unit,
+  and is not separated; the guards above bound what that can cost.
+
 ## Consequences
 
 - **`portable` becomes pure Python.** The build, CI and `CLAUDE.md` lose

@@ -6,6 +6,7 @@ unit is $100 of value; λ is $0.05 of tax per dollar moved.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal as D
 from typing import Any
 
@@ -18,7 +19,9 @@ from portable_core.optimize.tax_aware import (
     GroupTerm,
     LotTerm,
     TaxModel,
+    _check_against_standing,
     solve_tax_model,
+    standing_objective,
 )
 
 LAMBDA = D("0.05")
@@ -416,8 +419,12 @@ def test_a_trade_is_nothing_or_at_least_the_minimum() -> None:
 def test_the_minimum_trade_holds_after_rounding_to_a_millionth() -> None:
     found = solve_tax_model(_tilt(whole=False, min_trade="500"))
     bought = found.bought[(0, "ABC")]
+    sold = found.sold["B/XYZ/1"]
     assert bought * UNITS["ABC"] >= D(500)
-    assert found.sold["B/XYZ/1"] == bought
+    assert sold * UNITS["XYZ"] >= D(500)
+    # A buy is floored and a sale rounded to the nearest millionth, so the
+    # solver's last digits can leave them a millionth apart, never more.
+    assert abs(sold - bought) <= D("0.000001")
 
 
 def _position(*, xyz: str, abc: str, abc_target: str, min_position: str) -> TaxModel:
@@ -511,3 +518,124 @@ def test_holdings_held_out_beyond_the_most_allowed_are_refused() -> None:
 def test_an_integer_limit_out_of_range_is_refused(limits: dict[str, Any], message: str) -> None:
     with pytest.raises(PortableError, match=message):
         solve_tax_model(_tilt(**limits))
+
+
+# ── the scale of the objective, and not trading as the floor ─────────────────
+
+
+def _two_accounts() -> TaxModel:
+    """The household on which HiGHS's presolve returned a point worse than not trading.
+
+    A taxable account and an IRA, growth and value equity, 386,666.00 in all;
+    value is 30,135.70 under its target and cash 22,745.40 over it. Divided by
+    the book's value, as the objective once was, a dollar off target cost
+    6.5e-8, under HiGHS's tolerances: the solve sold the IRA's whole BRAV and
+    took the book to 110,614.70 off target, and was called optimal.
+    """
+
+    def holding(name: str, at: int, asset: str, units: str, sellable: str, tax: str) -> LotTerm:
+        return LotTerm(
+            name=name,
+            account=at,
+            asset=asset,
+            sellable=D(sellable),
+            quantity=D(units),
+            tax_per_unit=D(tax),
+            is_loss=tax.startswith("-"),
+        )
+
+    def held(name: str, cash: str, brav: str) -> AccountTerms:
+        return AccountTerms(
+            name=name,
+            whole=True,
+            cash=D(cash),
+            receivable=D(0),
+            cash_floor=D(0),
+            targets={},
+            buyable={"BRAV": D(brav)},
+        )
+
+    return TaxModel(
+        accounts=(held("Brokerage", "25132.00", "3368"), held("IRA", "36280.00", "2829")),
+        lots=(
+            holding("Brokerage/ALFA/@3", 0, "ALFA", "1500", "0", "3.65484"),
+            holding("Brokerage/BRAV/@4", 0, "BRAV", "500", "500", "4.71282"),
+            holding("Brokerage/CHAR/@5", 0, "CHAR", "1000", "0", "-1.15416"),
+            holding("Brokerage/CHAR/@7", 0, "CHAR", "300", "300", "-0.28854"),
+            holding("Brokerage/ECHO/@6", 0, "ECHO", "1000", "0", "1.82742"),
+            holding("IRA/ALFA", 1, "ALFA", "1000", "0", "0"),
+            holding("IRA/BRAV", 1, "BRAV", "1000", "1000", "0"),
+        ),
+        unit_values={
+            "ALFA": D("59.68"),
+            "BRAV": D("72.31"),
+            "CHAR": D("27.23"),
+            "ECHO": D("32.19"),
+        },
+        conflicts={},
+        tax_per_dollar_moved=LAMBDA,
+        cost_per_dollar=D(0),
+        scale=D("386666.00"),
+        groups=(
+            GroupTerm(
+                "growth",
+                D("173999.70"),
+                {(0, "ALFA"): D(1), (0, "ECHO"): D(1), (1, "ALFA"): D(1)},
+                most_bought=D(0),
+            ),
+            GroupTerm(
+                "value",
+                D("173999.70"),
+                {(0, "BRAV"): D(1), (0, "CHAR"): D(1), (1, "BRAV"): D(1)},
+            ),
+            GroupTerm(CASH, D("38666.60"), {}, holds_cash=True),
+        ),
+    )
+
+
+def test_a_large_book_is_solved_to_its_optimum_not_past_its_tolerances() -> None:
+    household = _two_accounts()
+    found = solve_tax_model(household)
+    # The IRA's BRAV is not sold. Value is bought with the idle cash: from 428
+    # units on, value and cash are both at or under target, 7,390.30 off, the
+    # growth class's excess, which may not be sold. The tie-break buys no more.
+    assert "IRA/BRAV" not in found.sold
+    assert sum(found.bought.values()) == D(428)
+    assert found.distance.quantize(D("0.01")) == D("7390.30")
+    # The CHAR bought on 2025-12-01 is sold at a loss: it moves no dollar off
+    # target that the BRAV does not put back, and saves 86.56 of tax.
+    assert found.sold == {"Brokerage/CHAR/@7": D(300)}
+    standing = standing_objective(household)
+    assert standing is not None
+    assert found.objective < standing
+    assert found.solved.iterations is None or found.solved.iterations >= 0
+
+
+def test_not_trading_is_worked_from_the_models_own_inputs() -> None:
+    # 30,135.70 off target at λ = 0.05, and no drag.
+    assert standing_objective(_two_accounts()) == D("1506.7850")
+    # One account's targets: 100 XYZ against a target of all ABC, $10,000 off.
+    assert standing_objective(_switch("0")) == D("500.00")
+
+
+def test_not_trading_is_no_floor_where_it_breaks_a_constraint() -> None:
+    # Cash under its floor: cash is to be raised, so something must be sold.
+    switch = _switch("0")
+    short = replace(switch.accounts[0], cash_floor=D(1))
+    assert standing_objective(replace(switch, accounts=(short,))) is None
+    # More holdings than allowed.
+    spread = _spread(max_holdings=1)
+    crowded = replace(spread, lots=(*spread.lots, lot("B/ABC/1", "ABC", "1", "0")))
+    assert standing_objective(crowded) is None
+    assert standing_objective(replace(crowded, max_holdings=2)) is not None
+
+
+def test_a_solve_worse_than_not_trading_is_refused() -> None:
+    household = _two_accounts()
+    # The objective the wrong solve reached, in dollars: λ x 110,614.70 - 86.56.
+    with pytest.raises(PortableError) as refused:
+        _check_against_standing(household, D("5444.18"))
+    assert refused.value.code == "PT-E-OPT-NOT-OPTIMAL"
+    assert "worse than not trading" in str(refused.value)
+    # Within the gap HiGHS is given, it stands.
+    _check_against_standing(household, D("1506.80"))

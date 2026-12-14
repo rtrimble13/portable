@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from decimal import Decimal as D
 from decimal import localcontext
+from types import SimpleNamespace
+from typing import Any
 
 import cvxpy as cp
 import numpy as np
@@ -23,10 +25,14 @@ from portable_core.optimize import minimum_variance, to_covariance, weights_from
 from portable_core.optimize.blocks import budget, long_only, variance, weights
 from portable_core.optimize.program import (
     FEASIBILITY_TOLERANCE,
+    MIP_ABSOLUTE_GAP,
+    MIP_RELATIVE_GAP,
     Program,
     SolverName,
+    _check_bound,
     _options,
     check_feasibility,
+    mip_allowance,
     solve,
 )
 
@@ -186,6 +192,41 @@ def test_integer_programs_go_to_highs_on_one_thread() -> None:
     assert ("threads", "1") in solved.options
     assert x.value is not None
     assert [int(v) for v in x.value] == [2, 2, 2]
+
+
+def test_an_integer_solve_records_the_gap_it_was_given_and_its_iterations() -> None:
+    x = cp.Variable(3, integer=True)
+    solved = solve(Program(cp.Minimize(total_of(x)), {"at least": x >= D("1.5")}))
+    assert ("mip_rel_gap", str(float(MIP_RELATIVE_GAP))) in solved.options
+    assert ("mip_abs_gap", str(float(MIP_ABSOLUTE_GAP))) in solved.options
+    # HiGHS marks a method it never ran -1; those are not counted as iterations.
+    assert solved.iterations is None or solved.iterations >= 0
+
+
+def _claimed(objective: float, bound: float, *, offset: float = 0.0) -> Any:
+    """A problem as HiGHS left it: its objective on the point, and its bound."""
+    info = SimpleNamespace(objective_function_value=objective - offset, mip_dual_bound=bound)
+    return SimpleNamespace(
+        solver_stats=SimpleNamespace(extra_stats=info),
+        objective=SimpleNamespace(value=objective),
+        value=objective,
+    )
+
+
+def test_an_integer_solve_further_from_its_bound_than_its_gap_is_refused() -> None:
+    # What HiGHS 1.16.1's presolve returned on the tax model divided by the
+    # book's value, called optimal with a gap of 0 (ADR 0061, the tax model's scale).
+    with pytest.raises(ValidationError) as refused:
+        _check_bound(_claimed(0.014079990169810638, 0.0002541624528662973), SolverName.HIGHS)
+    assert refused.value.code == "PT-E-OPT-NOT-OPTIMAL"
+    # Within the gap, measured past CVXPY's constant offset, it stands.
+    _check_bound(_claimed(1506.785, 1506.70, offset=1000.0), SolverName.HIGHS)
+
+
+def test_the_gap_allowed_is_never_tighter_than_highs_own() -> None:
+    assert mip_allowance(D(0)) == MIP_RELATIVE_GAP
+    assert mip_allowance(D("-0.5")) == MIP_RELATIVE_GAP
+    assert mip_allowance(D(1000)) == MIP_RELATIVE_GAP * 1000
 
 
 def test_a_solve_records_what_produced_it() -> None:

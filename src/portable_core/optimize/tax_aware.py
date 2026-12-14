@@ -11,8 +11,10 @@ are integers. One binary per instrument whose loss could be harvested decides
 whether its losses are harvested, or the instruments a loss sale of it would
 wash are bought; never both.
 
-**The objective**, every term in dollars and the whole divided by the
-portfolio's value (§5's "over the value of the portfolio")::
+**The objective**, every term in dollars, and solved in dollars: not
+divided by the portfolio's value, as §5 first had it, because that put a
+dollar off target under HiGHS's tolerances (ADR 0061, the tax model's
+scale)::
 
     λ * (dollars off target) + Σ tax + Σ drag + (cost + tie-break) * (dollars traded)
 
@@ -83,9 +85,9 @@ from cvxpy.atoms.affine.hstack import hstack
 from cvxpy.atoms.affine.sum import sum as total_of
 
 from portable_core.errors import ValidationError
-from portable_core.errors.kinds import E_OPT_INPUT, E_OPT_UNCONVERGED
+from portable_core.errors.kinds import E_OPT_INPUT, E_OPT_NOT_OPTIMAL, E_OPT_UNCONVERGED
 from portable_core.optimize.convert import Array, _float
-from portable_core.optimize.program import Program, Solved, SolverName, solve
+from portable_core.optimize.program import Program, Solved, SolverName, mip_allowance, solve
 
 __all__ = [
     "CASH",
@@ -97,6 +99,7 @@ __all__ = [
     "TaxModel",
     "TaxSolution",
     "solve_tax_model",
+    "standing_objective",
 ]
 
 #: Dollars per dollar traded: a millionth. Small enough never to outweigh a
@@ -201,7 +204,8 @@ class TaxModel:
     tax_per_dollar_moved: Decimal
     #: A penalty per dollar traded, in the solve only.
     cost_per_dollar: Decimal
-    #: The portfolio's value: the objective is divided by it.
+    #: The portfolio's value. A model over nothing is refused; the objective
+    #: is in dollars, not divided by it (ADR 0061, the tax model's scale).
     scale: Decimal
     #: A portfolio-level target's classes. Given, they replace each account's
     #: own targets, which are then empty.
@@ -356,7 +360,6 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         )
     lots, accounts = model.lots, model.accounts
     unit = {a: _scalar(v, f"the unit value of {a}") for a, v in model.unit_values.items()}
-    scale = _scalar(model.scale, "the portfolio's value")
 
     sells = _Split([accounts[t.account].whole for t in lots], "sell") if lots else None
     # An excluded buy keeps its variable, bounded at zero, so a book with
@@ -558,9 +561,15 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
                 "Drag is given only for what the model trades.",
             )
         drag = drag + _scalar(per_dollar_held, f"the drag on {asset}") * asset_value(i, asset)
-    objective = (lam * distance + tax + drag + per_dollar * traded) / scale
+    # In dollars, not over the portfolio's value as §5 first had it: divided
+    # by it, a dollar off target at λ = 0.05 costs 6.5e-8 on a $386,666 book,
+    # under HiGHS's own tolerances of 1e-7, and its presolve then returned a
+    # point worse than not trading, as optimal. In dollars those tolerances
+    # are a ten-thousandth of a cent.
+    objective = lam * distance + tax + drag + per_dollar * traded
     program = Program(objective=cp.Minimize(objective), constraints=constraints)
     solved = solve(program, solver=SolverName.HIGHS)
+    _check_against_standing(model, _read(objective.value))
 
     sold: dict[str, Decimal] = {}
     if sells is not None:
@@ -592,12 +601,89 @@ def solve_tax_model(model: TaxModel) -> TaxSolution:
         bought=bought,
         harvested=harvested,
         deferred=frozenset(binaries) - harvested,
-        objective=_figures(_read(objective.value) * model.scale),
+        objective=_figures(_read(objective.value)),
         tax=_read(tax.value),
         distance=_read(distance.value),
         solved=solved,
         drag=_read(drag.value),
     )
+
+
+def standing_objective(model: TaxModel) -> Decimal | None:
+    """The objective of not trading, in `Decimal`; None where not trading breaks a constraint.
+
+    Worked here from the model's own inputs, not from the solver: λ times the
+    dollars off target the book stands at, plus its drag. Not trading pays no
+    tax, trades nothing and so costs nothing. It breaks a constraint only where
+    an account's cash is already under its floor (cash to be raised), a class
+    is bounded below nothing, or an account already holds more than
+    :attr:`TaxModel.max_holdings`.
+    """
+    accounts = model.accounts
+    held: dict[tuple[int, str], Decimal] = {}
+    for t in model.lots:
+        held[(t.account, t.asset)] = held.get((t.account, t.asset), Decimal(0)) + t.quantity
+    if any(a.cash < a.cash_floor for a in accounts):
+        return None
+    if any(g.most_bought is not None and g.most_bought < 0 for g in model.groups):
+        return None
+    if model.max_holdings is not None:
+        for i, account in enumerate(accounts):
+            holding = sum(1 for (j, _), units in held.items() if j == i and units > 0)
+            if holding + account.fixed_holdings > model.max_holdings:
+                return None
+
+    def value(i: int, asset: str) -> Decimal:
+        return held.get((i, asset), Decimal(0)) * model.unit_values[asset]
+
+    lines: list[Decimal] = []
+    if model.groups:
+        cash = sum((a.cash + a.receivable for a in accounts), Decimal(0))
+        for group in model.groups:
+            total = group.fixed + sum(
+                (share * value(i, asset) for (i, asset), share in group.members.items()),
+                Decimal(0),
+            )
+            lines.append(total + (cash if group.holds_cash else Decimal(0)) - group.target)
+    else:
+        for i, account in enumerate(accounts):
+            assets = (set(account.targets) | {a for (j, a) in held if j == i}) - {CASH}
+            lines.extend(
+                value(i, asset) - account.targets.get(asset, Decimal(0)) for asset in assets
+            )
+            lines.append(
+                account.cash + account.receivable - account.targets.get(CASH, Decimal(0))
+            )
+    distance = sum((abs(line) for line in lines), Decimal(0)) / 2
+    drag = sum(
+        (per_dollar * value(i, asset) for (i, asset), per_dollar in model.drag.items()),
+        Decimal(0),
+    )
+    return model.tax_per_dollar_moved * distance + drag
+
+
+def _check_against_standing(model: TaxModel, found: Decimal) -> None:
+    """Refuse a solve whose objective is worse than not trading. ADR 0061 §6.
+
+    Where not trading is allowed, the optimum is never above it, and a solve
+    HiGHS finished honestly is within its gap of the optimum. This is checked
+    against the model's own inputs, not the solver's bound, so it holds even
+    where the bound is wrong.
+    """
+    standing = standing_objective(model)
+    if standing is None:
+        return
+    if found - standing > mip_allowance(standing):
+        raise ValidationError(
+            f"the solve's objective, {found:.2f}, is worse than not trading's, "
+            f"{standing:.2f}, though the solver called it optimal",
+            code=E_OPT_NOT_OPTIMAL,
+            remedy="No trades are proposed that are worse than not trading. It is a defect "
+            "in the solve; report it with the inputs.",
+            objective=str(_figures(found)),
+            standing=str(_figures(standing)),
+            allowance=str(mip_allowance(standing)),
+        )
 
 
 def _integer_constraints(
