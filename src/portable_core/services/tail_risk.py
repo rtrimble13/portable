@@ -23,7 +23,7 @@ avoid. A loss is a negative return, so a positive figure is a loss.
 from __future__ import annotations
 
 import decimal
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 from typing import Final
@@ -32,7 +32,15 @@ from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.optimize.blocks import Tail, tail
 from portable_core.optimize.estimate import Scenarios
 
-__all__ = ["DEFAULT_CONFIDENCE", "TailFigures", "TailSetting", "figures", "setting"]
+__all__ = [
+    "DEFAULT_CONFIDENCE",
+    "TailFigures",
+    "TailSetting",
+    "figures",
+    "losses",
+    "of_losses",
+    "setting",
+]
 
 #: The confidence when a request states none; the result says it was the default.
 DEFAULT_CONFIDENCE: Final = Decimal("0.95")
@@ -91,17 +99,39 @@ def setting(scenarios: Scenarios, confidence: Decimal | None) -> TailSetting:
 def figures(weights: Mapping[str, Decimal], found: TailSetting) -> TailFigures:
     """The monthly CVaR and VaR of *weights* over *found*'s scenarios, in ``Decimal``."""
     held = [weights[asset] for asset in found.scenarios.assets]
-    cut = found.tail
+    return of_losses(losses(held, found.rows), found.tail)
+
+
+def losses(
+    weights: Sequence[Decimal], rows: Iterable[Sequence[Decimal]]
+) -> tuple[Decimal, ...]:
+    """Each scenario's loss, ``-sum(w_i r_i)``, in the order of *rows*.
+
+    *weights* are in the order of each row's columns. `risky`'s historical
+    VaR reads its scenarios through this, so its losses are `po`'s.
+    """
     with decimal.localcontext(PORTABLE_CONTEXT):
-        losses = sorted(
-            -sum((w * r for w, r in zip(held, row, strict=True)), Decimal(0))
-            for row in found.rows
+        return tuple(
+            -sum((w * r for w, r in zip(weights, row, strict=True)), Decimal(0)) for row in rows
         )
-        worst = losses[::-1]
+
+
+def of_losses(found: Sequence[Decimal], cut: Tail) -> TailFigures:
+    """CVaR and VaR of *found* equally likely losses, at *cut*'s confidence.
+
+    The one definition of both, for `po` and `risky` (ADR 0067 §5): CVaR is
+    the mean of the worst ``(1 - a) T`` losses, the last by its fraction;
+    VaR is the ``ceil(a T)``-th smallest loss.
+    """
+    if len(found) != cut.scenarios:
+        raise ValueError(f"{len(found)} losses for a tail cut from {cut.scenarios}")
+    with decimal.localcontext(PORTABLE_CONTEXT):
+        ordered = sorted(found)
+        worst = ordered[::-1]
         total = sum(worst[: cut.whole], Decimal(0))
         if cut.fraction > 0:
             total += cut.fraction * worst[cut.whole]
         cvar = total / cut.size
-        at = int((found.confidence * found.count).to_integral_value(rounding=ROUND_CEILING))
-        var = losses[max(at, 1) - 1]
+        at = int((cut.confidence * cut.scenarios).to_integral_value(rounding=ROUND_CEILING))
+        var = ordered[max(at, 1) - 1]
     return TailFigures(cvar=cvar, var=var)

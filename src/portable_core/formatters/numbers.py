@@ -37,6 +37,7 @@ __all__ = [
     "machine",
     "money",
     "price",
+    "probability",
     "quantity",
     "rate",
     "render_return",
@@ -125,6 +126,21 @@ def ratio(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
         return f"{value.quantize(Decimal('0.01')):,}"
 
 
+def probability(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
+    """A probability, such as a p-value, to four places; ``< 0.0001`` below that.
+
+    A p-value is never shown as ``0.0000``, which would claim a certainty no
+    test gives. For `table` and `markdown`; JSON and CSV carry it whole.
+    """
+    if value is None:
+        return null
+    floor = Decimal("0.0001")
+    with money_context():
+        if 0 < value < floor:
+            return "< 0.0001"
+        return f"{value.quantize(floor)}"
+
+
 def scientific(value: Decimal | None, *, null: str = NULL_TEXT) -> str:
     """A solver's diagnostic, a residual or a tolerance, to two significant figures.
 
@@ -154,6 +170,8 @@ def human(value: object, kind: ColumnKind, *, null: str = NULL_TEXT) -> str:
             return render_return(value)  # type: ignore[arg-type]
         case ColumnKind.RATIO:
             return ratio(value)  # type: ignore[arg-type]
+        case ColumnKind.PROBABILITY:
+            return probability(value)  # type: ignore[arg-type]
         case ColumnKind.BOOL:
             return "yes" if value else "no"
         case ColumnKind.INTEGER:

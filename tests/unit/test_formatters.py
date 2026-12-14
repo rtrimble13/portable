@@ -26,7 +26,7 @@ from portable_core.formatters import (
     content_hash,
     render,
 )
-from portable_core.formatters.numbers import machine, money, quantity, rate
+from portable_core.formatters.numbers import machine, money, probability, quantity, rate
 
 pytestmark = pytest.mark.unit
 
@@ -521,3 +521,12 @@ def test_sections_render_in_order_with_their_footnotes_then_the_page_notes(
 def test_a_page_of_sections_is_not_one_csv() -> None:
     with pytest.raises(UsageError, match="several tables"):
         _render(_page(), OutputFormat.CSV)
+
+
+def test_a_probability_is_never_shown_as_zero() -> None:
+    """A p-value below 0.0001 says so: ``0.0000`` would claim a certainty no test gives."""
+    assert probability(Decimal("0.6775866262921265")) == "0.6776"
+    assert probability(Decimal("1")) == "1.0000"
+    assert probability(Decimal("0")) == "0.0000"
+    assert probability(Decimal("2.1E-17")) == "< 0.0001"
+    assert probability(None) == "—"

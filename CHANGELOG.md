@@ -18,6 +18,53 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-14
+
+### Added
+
+- **`risky var`: historical VaR and CVaR of a book**
+  ([ADR 0067](docs/adr/0067-risky-ex-ante-risk-of-the-book.md) §5, #22).
+  - **The book as it stands**, as `risky vol` reads it, revalued under each
+    period of its securities' own total returns: daily by default, one
+    return per session of the history `.bmk`'s calendar, over 500 sessions;
+    or `--frequency monthly` with a `--window` stated.
+  - **At each `--confidence`** (0.95 unless stated, and more than one may
+    be): VaR and CVaR, positive for a loss, by the definitions `po`
+    reports CVaR by, from the same code; for a `.port` also in dollars, to
+    the cent. Every figure is labelled with its horizon, confidence,
+    method, window and last period.
+  - **One period's horizon.** Nothing is scaled by the square root of time.
+  - **Cash** earns the stated `--riskless-rate`, required when the book
+    holds cash; zero may be stated and is never assumed.
+  - **Refused, not estimated:** a tail of fewer than 5 losses, and an asset
+    without a return in every period (`PT-E-RISKY-SHORT-SAMPLE`); an
+    option. Output schema `risky-var-1.0`.
+- **`risky backtest`: that VaR tested out of sample** (ADR 0067 §6, #22).
+  - Each of the last `--periods` periods (250 sessions by default) against
+    the VaR of the book held at the end of the period before it, estimated
+    from the `--window` periods before it (500): a `.port`'s holdings rolled
+    back and valued that day, or a `.bmk`'s membership in force. The
+    realized side is that book's hypothetical P&L.
+  - **Kupiec's proportion of failures, Christoffersen's independence and
+    the conditional coverage**, each with its likelihood ratio and p-value
+    in `Decimal` and whether it falls below `--significance` (0.05 unless
+    stated), and every exception's date, loss and VaR. Christoffersen's
+    test is null, with the reason, where it is undefined. Not rejecting is
+    never called acceptance.
+  - **Refused:** fewer than 5 expected exceptions (`PT-E-RISKY-SHORT-SAMPLE`),
+    and a `.port` that cannot be valued at a period end of the span. Output
+    schema `risky-backtest-1.0`.
+- **Daily total returns** from a `.bmk`, by the walk the monthly ones are
+  sampled from, so a month's daily returns compound to its monthly return.
+- **`ColumnKind.PROBABILITY`**: a p-value in `table` and `markdown`, to four
+  places, and `< 0.0001` below that, never `0.0000`.
+
+### Changed
+
+- `po`'s CVaR and `risky`'s VaR read one tail definition
+  (`tail_risk.of_losses`). Nothing `po` reports moved.
+- ADR 0067 records phase 1, part 2 as built, completing phase 1.
+
 ## [0.33.0] - 2026-12-14
 
 ### Fixed

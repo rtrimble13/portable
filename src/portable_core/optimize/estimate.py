@@ -49,6 +49,7 @@ __all__ = [
     "CovarianceMethod",
     "Coverage",
     "ExpectedReturns",
+    "Frequency",
     "History",
     "Provenance",
     "Ragged",
@@ -104,6 +105,15 @@ class ReturnsMethod(enum.StrEnum):
     BLACK_LITTERMAN = "black_litterman"
 
 
+class Frequency(enum.StrEnum):
+    """How often a history's returns are measured (ADR 0067 §4)."""
+
+    #: One return per calendar month, to its last session: `po`'s, and `risky vol`'s.
+    MONTHLY = "monthly"
+    #: One return per session of the `.bmk`'s calendar: `risky var` and `risky backtest`'s.
+    DAILY = "daily"
+
+
 class ScenarioMethod(enum.StrEnum):
     """How CVaR's scenarios are drawn."""
 
@@ -132,7 +142,14 @@ def _decimal(value: Any) -> Decimal:
 
 @dataclass(frozen=True, slots=True)
 class History:
-    """Each asset's monthly total returns over a window of month ends.
+    """Each asset's total returns over a window of period ends: monthly, or daily.
+
+    The periods are named :attr:`months` for `po`, whose histories are all
+    monthly; a daily history's are sessions, and its :attr:`previous` is the
+    session before the first, which the first return is measured from.
+    Nothing here estimates from a daily history: :func:`estimate_covariance`,
+    :func:`expected_returns` and :func:`scenarios` refuse one, since each
+    annualizes by x12 (ADR 0067 §4).
 
     An asset's returns are a subset of :attr:`months`: a month it has none for
     is one before its first close, and it is reported as short. An asset in
@@ -148,12 +165,17 @@ class History:
     months: tuple[date, ...]
     returns: Mapping[str, Mapping[date, Decimal]]
     riskless: frozenset[str] = frozenset()
+    frequency: Frequency = Frequency.MONTHLY
+    #: The period end before the first: a daily history's first return starts there.
+    previous: date | None = None
 
     def __post_init__(self) -> None:
         if len(set(self.assets)) != len(self.assets) or not self.assets:
             raise ValueError("a history names at least one asset, each once")
         if list(self.months) != sorted(set(self.months)):
             raise ValueError("a history's months are ascending and distinct")
+        if self.previous is not None and self.months and self.previous >= self.months[0]:
+            raise ValueError("a history's previous period end precedes its first")
         for asset in self.assets:
             if (asset in self.riskless) == (asset in self.returns):
                 raise ValueError(f"{asset} is either riskless or has returns, not both")
@@ -176,6 +198,11 @@ class History:
         """A SHA-256 of everything an estimate reads: the input hash it records."""
         months = ",".join(m.isoformat() for m in self.months)
         lines = [f"source={self.source}", f"months={months}"]
+        # A monthly history hashes as it did before daily ones existed, so
+        # `po`'s recorded input hashes stand.
+        if self.frequency is not Frequency.MONTHLY:
+            previous = self.previous.isoformat() if self.previous else "none"
+            lines.append(f"frequency={self.frequency}; previous={previous}")
         for asset in self.assets:
             if asset in self.riskless:
                 lines.append(f"{asset}=riskless")
@@ -279,6 +306,11 @@ class _Window:
 
 def _window(history: History, ragged: Ragged | None) -> _Window:
     """The months an estimate reads, under the ragged policy stated."""
+    if history.frequency is not Frequency.MONTHLY:
+        raise _refuse(
+            f"a {history.frequency} history: every estimate here is monthly, annualized x12",
+            remedy="Read a monthly history for a covariance, a mean or scenarios.",
+        )
     coverage = tuple(
         Coverage(
             asset=a,

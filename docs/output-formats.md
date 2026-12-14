@@ -703,6 +703,61 @@ securities' monthly total returns.
 - In `table` and `markdown` the correlations are a second table. `csv` is
   the asset table alone.
 
+`risky var` (`risky-var-1.0`, ADR 0067 §5) is the historical VaR and CVaR
+of the same book, revalued under each period of its securities' own total
+returns: daily by default, over 500 sessions, or `--frequency monthly` with
+a `--window` stated.
+
+- **`rows`** and **`measures`** hold one confidence each (`--confidence`,
+  0.95 unless stated, and it may be given more than once): its `tail_size`,
+  `(1 - a) T`, its `var` and `cvar`, positive for a loss, and for a `.port`
+  `var_amount` and `cvar_amount` in dollars, to the cent; null for a `.bmk`.
+  Each carries its full `label`: "One-session 95% historical VaR, 500
+  sessions to 2025-12-31".
+- VaR is the `ceil(a T)`-th smallest loss and CVaR the mean of the worst
+  `(1 - a) T`, the last by its fraction: the definitions `po` reports CVaR
+  by, from the same code. **`horizon`** is one period, and
+  **`scaled_by_time`** is fixed `false`.
+- **`window`** gives the periods, whether they were the default, the first
+  and last, the session the first daily return is measured from, and the
+  source. **`worst`** and **`best`** are the book's largest and smallest
+  loss in one period of it.
+- **`riskless_rate`** is the annual rate cash earns, as stated with
+  `--riskless-rate`; a book holding cash is refused without it. Cash earns
+  a twelfth of it a month, or the days since the session before over 365 a
+  session.
+- **Refused:** a tail of fewer than 5 losses, and an asset without a return
+  in every period, with `PT-E-RISKY-SHORT-SAMPLE`; an option with
+  `PT-E-RISKY-UNSUPPORTED-INSTRUMENT`. Theoretical, as `risky vol` is.
+
+`risky backtest` (`risky-backtest-1.0`, ADR 0067 §6) tests that VaR out of
+sample. For each of the last `--periods` periods to `--as-of` (250 sessions
+by default), VaR is estimated from the `--window` periods before it (500)
+over the book held at the end of the period before it: a `.port`'s holdings
+rolled back to that date and valued there, or a `.bmk`'s membership in
+force. It is compared with that book's hypothetical loss over the period.
+
+- **`rows`** and **`results`** hold one confidence each: the `periods`
+  tested, the exceptions `expected`, `(1 - a) N`, and `observed`, and the
+  four `transitions`. **`kupiec`**, **`independence`** (Christoffersen's)
+  and **`conditional_coverage`** each give their `degrees_of_freedom`,
+  likelihood-ratio `statistic`, `p_value` and whether it is `rejected` at
+  the stated `significance` (0.05 unless stated). Not rejecting is not
+  acceptance, and `risky` calls no model accepted.
+- Christoffersen's test is null, with `undefined_because`, where no period
+  follows an exception or none follows a period without one; so then is the
+  conditional coverage. Kupiec's has closed forms with no exceptions and
+  with every period one.
+- **`exceptions`** list every period whose loss exceeded its VaR, with both.
+  In `table` and `markdown` they are a second table; `csv` is the result
+  table alone. p-values are shown to four places in a human format, and as
+  `< 0.0001` below that, never as zero.
+- **Refused:** fewer than 5 expected exceptions, or a window whose tail
+  holds fewer than 5, with `PT-E-RISKY-SHORT-SAMPLE`; a `.port` not valued
+  on a date a book is read, with the code of the valuation's refusal.
+- **`hashes`** of every book held (its date and digest), the history and
+  the parameters.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and

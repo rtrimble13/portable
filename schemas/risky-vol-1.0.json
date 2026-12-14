@@ -70,7 +70,7 @@
           }
         },
         "frequency": {
-          "description": "The returns' periodicity. Monthly in this version; daily joins with VaR (ADR 0067 §4).",
+          "description": "The returns' periodicity: monthly. `risky var` and `risky backtest` read daily returns; a volatility is estimated from monthly ones (ADR 0067 §4).",
           "const": "monthly"
         },
         "annualized_by": { "const": "sqrt(12)" },

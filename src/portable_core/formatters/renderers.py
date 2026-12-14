@@ -44,6 +44,7 @@ _NUMERIC_KINDS = frozenset(
         ColumnKind.INTEGER,
         ColumnKind.RETURN,
         ColumnKind.RATIO,
+        ColumnKind.PROBABILITY,
     }
 )
 

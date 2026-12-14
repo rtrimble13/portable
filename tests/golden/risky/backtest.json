@@ -1,0 +1,390 @@
+{
+  "$schema": "risky-backtest-1.0.json",
+  "as_of": "2025-12-31",
+  "command": "backtest",
+  "data": {
+    "book": {
+      "distinct": 1,
+      "name": "Risky test history, custom weights",
+      "source": "bmk"
+    },
+    "columns": [
+      {
+        "header": "Confidence",
+        "key": "confidence",
+        "kind": "rate"
+      },
+      {
+        "header": "Periods",
+        "key": "periods",
+        "kind": "integer"
+      },
+      {
+        "header": "Expected",
+        "key": "expected",
+        "kind": "ratio"
+      },
+      {
+        "header": "Exceptions",
+        "key": "observed",
+        "kind": "integer"
+      },
+      {
+        "header": "Kupiec LR",
+        "key": "kupiec_statistic",
+        "kind": "ratio"
+      },
+      {
+        "header": "Kupiec p",
+        "key": "kupiec_p",
+        "kind": "probability"
+      },
+      {
+        "header": "Independence LR",
+        "key": "independence_statistic",
+        "kind": "ratio"
+      },
+      {
+        "header": "Independence p",
+        "key": "independence_p",
+        "kind": "probability"
+      },
+      {
+        "header": "Conditional LR",
+        "key": "conditional_statistic",
+        "kind": "ratio"
+      },
+      {
+        "header": "Conditional p",
+        "key": "conditional_p",
+        "kind": "probability"
+      }
+    ],
+    "confidence_default": false,
+    "footnotes": [
+      "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01).",
+      "Tested: 500 sessions, 2024-02-01 to 2025-12-31. Each against the historical VaR of the book held at the end of the session before it (the membership in force that day), estimated from the 250 sessions before it, in Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close.",
+      "Realized: the hypothetical P&L, the book held through the period with no trade, fee or flow. An exception is a loss greater than the VaR.",
+      "1 distinct set(s) of weights held over the span.",
+      "Kupiec: the exception rate against 1 - a, chi-squared with one degree of freedom. Independence (Christoffersen): whether an exception makes the next more likely, with one. Conditional coverage: the two summed, with two.",
+      "Each p-value is set beside a significance of 0.05 (the default): below it, the test rejects. Not rejecting is not acceptance.",
+      "Each confidence expects at least 5 exceptions, or it is refused."
+    ],
+    "frequency": "daily",
+    "hashes": {
+      "books": "8b97b8bdd534c858feed1dbd97444c80af784d16bea51005d9fe844ef5a4be35",
+      "history": "b8aca09e86808527e7c92b1bc1cf6d54b99973a88aa644efff703f5f7ee075e5",
+      "parameters": "8a9792fe73474e53872ec51541c2bbe7797c8520316fafb8016fffe43b48c8ef"
+    },
+    "history": {
+      "first": "2023-02-16",
+      "last": "2025-12-31",
+      "source": "Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "method": "historical simulation",
+    "minimum_expected_exceptions": 5,
+    "realized": "hypothetical",
+    "results": [
+      {
+        "conditional_coverage": {
+          "degrees_of_freedom": 2,
+          "p_value": "0.2349959052880778708635320279525688",
+          "rejected": false,
+          "statistic": "2.896374378591669376138620972259694",
+          "undefined_because": null
+        },
+        "confidence": "0.95",
+        "exceptions": [
+          {
+            "loss": "0.01299509833711509936301997300740202",
+            "period": "2024-02-23",
+            "var": "0.01195150491762897116985289516095017"
+          },
+          {
+            "loss": "0.01478417555896063762596962139006796",
+            "period": "2024-04-29",
+            "var": "0.01077661542382092788435184448769079"
+          },
+          {
+            "loss": "0.01373765068772647593715254345370541",
+            "period": "2024-05-21",
+            "var": "0.009932335332133335103386473503711115"
+          },
+          {
+            "loss": "0.01528218785948907224855201908147814",
+            "period": "2024-05-22",
+            "var": "0.01077661542382092788435184448769079"
+          },
+          {
+            "loss": "0.01182166035404785006839790823076966",
+            "period": "2024-06-14",
+            "var": "0.01077661542382092788435184448769079"
+          },
+          {
+            "loss": "0.01509221991788999259403938346814772",
+            "period": "2024-09-11",
+            "var": "0.009932335332133335103386473503711115"
+          },
+          {
+            "loss": "0.01671559670736759909471135409666215",
+            "period": "2024-09-17",
+            "var": "0.009932335332133335103386473503711115"
+          },
+          {
+            "loss": "0.01379612387115417053410701734893446",
+            "period": "2024-09-18",
+            "var": "0.01077661542382092788435184448769079"
+          },
+          {
+            "loss": "0.01282501992959400159544912264517364",
+            "period": "2024-10-28",
+            "var": "0.01138413616182873199964518763141538"
+          },
+          {
+            "loss": "0.01348836756818218056071561316036327",
+            "period": "2024-11-07",
+            "var": "0.01138413616182873199964518763141538"
+          },
+          {
+            "loss": "0.01364881801486230810541585434495800",
+            "period": "2024-11-14",
+            "var": "0.01138413616182873199964518763141538"
+          },
+          {
+            "loss": "0.01419176135197418714922611184503233",
+            "period": "2024-11-15",
+            "var": "0.01138413616182873199964518763141538"
+          },
+          {
+            "loss": "0.01361588662374632376868921348970625",
+            "period": "2024-12-06",
+            "var": "0.01182166035404785006839790823076966"
+          },
+          {
+            "loss": "0.01937823824379037493302566724817395",
+            "period": "2024-12-10",
+            "var": "0.01282501992959400159544912264517364"
+          },
+          {
+            "loss": "0.01404054954042456119838963705168348",
+            "period": "2025-02-06",
+            "var": "0.01282501992959400159544912264517364"
+          },
+          {
+            "loss": "0.02538882648386544463770217686265867",
+            "period": "2025-03-14",
+            "var": "0.01282501992959400159544912264517364"
+          },
+          {
+            "loss": "0.01492945384500673547576085360529440",
+            "period": "2025-06-18",
+            "var": "0.01226095397179918482012385262150517"
+          },
+          {
+            "loss": "0.01516774535283289223689299767054846",
+            "period": "2025-07-14",
+            "var": "0.01282501992959400159544912264517364"
+          },
+          {
+            "loss": "0.01624549483576089607763719187587770",
+            "period": "2025-09-12",
+            "var": "0.01226095397179918482012385262150517"
+          },
+          {
+            "loss": "0.01296752925148473825775389728223626",
+            "period": "2025-10-17",
+            "var": "0.01226095397179918482012385262150517"
+          },
+          {
+            "loss": "0.01386595070657275286323048477869977",
+            "period": "2025-11-03",
+            "var": "0.01146832775902300848950593371610682"
+          },
+          {
+            "loss": "0.01939322626162198634673999652126575",
+            "period": "2025-11-20",
+            "var": "0.01207409150544761532746928120104510"
+          },
+          {
+            "loss": "0.01239253799430108929754748691842511",
+            "period": "2025-11-28",
+            "var": "0.01146832775902300848950593371610682"
+          }
+        ],
+        "expected": "25.00",
+        "independence": {
+          "degrees_of_freedom": 1,
+          "p_value": "0.09887979358619133340395129804830835",
+          "rejected": false,
+          "statistic": "2.723519131358210693207356500478069",
+          "undefined_because": null
+        },
+        "kupiec": {
+          "degrees_of_freedom": 1,
+          "p_value": "0.6775866262921265325120770319669242",
+          "rejected": false,
+          "statistic": "0.1728552472334586829312644717816253",
+          "undefined_because": null
+        },
+        "observed": 23,
+        "periods": 500,
+        "transitions": {
+          "n00": 456,
+          "n01": 20,
+          "n10": 20,
+          "n11": 3
+        }
+      },
+      {
+        "conditional_coverage": {
+          "degrees_of_freedom": 2,
+          "p_value": "0.6991402770776541474865270682446181",
+          "rejected": false,
+          "statistic": "0.7158077487356845625173003643332900",
+          "undefined_because": null
+        },
+        "confidence": "0.975",
+        "exceptions": [
+          {
+            "loss": "0.01478417555896063762596962139006796",
+            "period": "2024-04-29",
+            "var": "0.01379020101798493503016832222010855"
+          },
+          {
+            "loss": "0.01528218785948907224855201908147814",
+            "period": "2024-05-22",
+            "var": "0.01382781617157419037311614311576019"
+          },
+          {
+            "loss": "0.01509221991788999259403938346814772",
+            "period": "2024-09-11",
+            "var": "0.01374492199263827152400653123843991"
+          },
+          {
+            "loss": "0.01671559670736759909471135409666215",
+            "period": "2024-09-17",
+            "var": "0.01382781617157419037311614311576019"
+          },
+          {
+            "loss": "0.01419176135197418714922611184503233",
+            "period": "2024-11-15",
+            "var": "0.01373765068772647593715254345370541"
+          },
+          {
+            "loss": "0.01937823824379037493302566724817395",
+            "period": "2024-12-10",
+            "var": "0.01379612387115417053410701734893446"
+          },
+          {
+            "loss": "0.01404054954042456119838963705168348",
+            "period": "2025-02-06",
+            "var": "0.01379612387115417053410701734893446"
+          },
+          {
+            "loss": "0.02538882648386544463770217686265867",
+            "period": "2025-03-14",
+            "var": "0.01404054954042456119838963705168348"
+          },
+          {
+            "loss": "0.01492945384500673547576085360529440",
+            "period": "2025-06-18",
+            "var": "0.01379612387115417053410701734893446"
+          },
+          {
+            "loss": "0.01516774535283289223689299767054846",
+            "period": "2025-07-14",
+            "var": "0.01404054954042456119838963705168348"
+          },
+          {
+            "loss": "0.01624549483576089607763719187587770",
+            "period": "2025-09-12",
+            "var": "0.01364881801486230810541585434495800"
+          },
+          {
+            "loss": "0.01386595070657275286323048477869977",
+            "period": "2025-11-03",
+            "var": "0.01361588662374632376868921348970625"
+          },
+          {
+            "loss": "0.01939322626162198634673999652126575",
+            "period": "2025-11-20",
+            "var": "0.01386595070657275286323048477869977"
+          }
+        ],
+        "expected": "12.500",
+        "independence": {
+          "degrees_of_freedom": 1,
+          "p_value": "0.4042809126229993755587956901436619",
+          "rejected": false,
+          "statistic": "0.6955562108243333735456510869627527",
+          "undefined_because": null
+        },
+        "kupiec": {
+          "degrees_of_freedom": 1,
+          "p_value": "0.8868368081008773260874800370346618",
+          "rejected": false,
+          "statistic": "0.02025153791135118897164927737053729",
+          "undefined_because": null
+        },
+        "observed": 13,
+        "periods": 500,
+        "transitions": {
+          "n00": 473,
+          "n01": 13,
+          "n10": 13,
+          "n11": 0
+        }
+      }
+    ],
+    "riskless_rate": null,
+    "rows": [
+      {
+        "conditional_p": "0.2349959052880778708635320279525688",
+        "conditional_statistic": "2.896374378591669376138620972259694",
+        "confidence": "0.95",
+        "expected": "25.00",
+        "independence_p": "0.09887979358619133340395129804830835",
+        "independence_statistic": "2.723519131358210693207356500478069",
+        "kupiec_p": "0.6775866262921265325120770319669242",
+        "kupiec_statistic": "0.1728552472334586829312644717816253",
+        "observed": 23,
+        "periods": 500
+      },
+      {
+        "conditional_p": "0.6991402770776541474865270682446181",
+        "conditional_statistic": "0.7158077487356845625173003643332900",
+        "confidence": "0.975",
+        "expected": "12.500",
+        "independence_p": "0.4042809126229993755587956901436619",
+        "independence_statistic": "0.6955562108243333735456510869627527",
+        "kupiec_p": "0.8868368081008773260874800370346618",
+        "kupiec_statistic": "0.02025153791135118897164927737053729",
+        "observed": 13,
+        "periods": 500
+      }
+    ],
+    "significance": {
+      "is_default": true,
+      "level": "0.05"
+    },
+    "tested": {
+      "first": "2024-02-01",
+      "is_default": false,
+      "last": "2025-12-31",
+      "periods": 500
+    },
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01)."
+    },
+    "title": "VaR backtest: Risky test history, custom weights, to 2025-12-31 (theoretical, daily, hypothetical P&L)",
+    "window": {
+      "is_default": false,
+      "periods": 250
+    }
+  },
+  "disclaimer": null,
+  "portfolio": "Risky test history, custom weights",
+  "schema_version": "1.0",
+  "warnings": []
+}

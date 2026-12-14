@@ -49,6 +49,8 @@ class ColumnKind(StrEnum):
     RETURN = "return"
     #: A dimensionless ratio, such as a Sharpe ratio: two places (ADR 0051).
     RATIO = "ratio"
+    #: A probability, such as a test's p-value: four places, ``< 0.0001`` below.
+    PROBABILITY = "probability"
 
 
 @dataclass(frozen=True, slots=True)

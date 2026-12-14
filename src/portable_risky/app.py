@@ -17,7 +17,7 @@ import typer
 from portable_core import __version__
 from portable_core.cli.runner import configure_logging
 from portable_risky import state
-from portable_risky.commands import vol
+from portable_risky.commands import backtest, var, vol
 
 app = typer.Typer(
     name="risky",
@@ -92,3 +92,5 @@ def main(
 
 
 app.command("vol")(vol.vol_command)
+app.command("var")(var.var_command)
+app.command("backtest")(backtest.backtest_command)
