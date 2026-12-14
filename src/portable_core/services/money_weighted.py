@@ -380,7 +380,9 @@ def _require_only_rate(
     final balance is zero at this rate alone (Teichroew, Robichek and
     Montalbano's pure investment). Rounding leaves an exact zero within
     :data:`_PV_TOLERANCE` of the gross that made the balance, which counts
-    as zero.
+    as zero: it is neither refused nor reported as negative. A balance that
+    is truly a few billionths of a cent above zero, after a withdrawal of
+    nearly everything, can be computed a few billionths below it.
 
     Raises:
         ValidationError: the first amount is not money in, or a balance
@@ -400,10 +402,13 @@ def _require_only_rate(
             balance = balance * growth + moment.amount
             gross = gross * growth + abs(moment.amount)
             previous = moment.years
-            if balance < -_PV_TOLERANCE * gross:
+            # Compounding goes on from the balance as computed; only what is
+            # tested and reported is read within the floor as zero.
+            counted = _ZERO if abs(balance) <= _PV_TOLERANCE * gross else balance
+            if counted < 0:
                 raise _not_unique(scope, anchor, last, g, moment, balance, "falls below zero")
-            if lowest is None or balance < lowest[0]:
-                lowest = (balance, moment.on)
+            if lowest is None or counted < lowest[0]:
+                lowest = (counted, moment.on)
     assert lowest is not None  # the first amount is in and precedes the end
     return lowest
 

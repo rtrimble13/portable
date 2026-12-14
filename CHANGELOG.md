@@ -18,7 +18,7 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
-## [0.32.0] - 2026-12-13
+## [0.33.0] - 2026-12-14
 
 ### Fixed
 
@@ -47,6 +47,24 @@ Two rules specific to this repository:
     `PT-E-OPT-NOT-OPTIMAL`.
   - A HiGHS solve's iterations count only the methods it ran: "-4
     iterations" was four methods it never ran, each marked -1.
+
+## [0.32.0] - 2026-12-13
+
+### Fixed
+
+- **`pert mwr` no longer reports a lowest balance a hair below zero**
+  ([ADR 0046](docs/adr/0046-money-weighted-return.md) §3, as built;
+  `PORT-GIPS-C04`). The test that a money-weighted rate is the only one
+  compounds the flows forward at the rate and counts a balance within its
+  rounding floor as zero. It did not refuse such a balance, but it reported
+  it as computed: after a withdrawal of nearly everything, at a very high
+  rate, a balance truly about 2e-9 came out as -7e-11, and
+  `only_rate.lowest_balance` gave that negative figure. A balance within the
+  floor is now reported as `0`. No rate, refusal or other figure changes;
+  the only figure that moves is `lowest_balance`, and only where it was
+  within rounding of zero; where several balances now count as zero, its
+  date is the first of them. The property
+  test found it, and pins the example.
 
 ## [0.31.0] - 2026-12-13
 
