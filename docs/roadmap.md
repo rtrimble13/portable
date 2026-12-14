@@ -633,6 +633,18 @@ stale a forecast may be, and whether backfilled forecasts and fallbacks are used
   marks their requirements out of scope, with report reissue (#64,
   [ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)); what
   changes a number or prevents a false claim stays in force.
+- **An investment policy statement command.** The IPS is written by
+  alpha-tango's `investment-policy` skill, as an `ips/1.0` TOML file kept
+  beside the `.port` (alpha-tango ADR 0007, 2026-12-14). `portable` already
+  stores what of an IPS changes a number: the allocation policy, targets and
+  absolute bands (ADR 0048), and the assigned benchmark (ADR 0050, 0056); its
+  `po` constraints file carries the tactical ranges and limits, and `po` and
+  `risky` measure the policy benchmark. The rest of an IPS is prose and owner
+  judgement, outside what `portable` computes. Revisit when a second consumer
+  needs IPS validation that a skill cannot give it. Two smaller requests are
+  deferred until the skill shows a need for them: a reference from the `.port`
+  to the IPS that governs it (its version and hash), and the tactical ranges
+  shown in `pt allocation drift` beside each class's band.
 - **A compliance claim.** Not a roadmap item at any version. Compliance is an
   entity-wide assertion that cannot be made for a single portfolio or by an
   individual, and a lint rule enforces the language.
