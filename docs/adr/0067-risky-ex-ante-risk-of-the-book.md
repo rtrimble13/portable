@@ -395,7 +395,7 @@ the text above left open:
   book and as `examples/sample.port`'s history. Its golden files in four
   formats are in `tests/golden/risky/`.
 
-## As built: phase 1, part 2 (2026-12-13), 0.32.0
+## As built: phase 1, part 2 (2026-12-14), 0.33.0
 
 Daily history, `risky var` and `risky backtest`, completing phase 1. Where
 the code settles what the text above left open:

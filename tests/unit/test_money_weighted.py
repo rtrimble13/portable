@@ -155,6 +155,30 @@ def test_port_gips_c04_far_from_the_rate_newton_does_not_crawl() -> None:
     assert _rate(series, anchor)[1] > 0
 
 
+def test_port_gips_c04_a_balance_within_rounding_of_zero_counts_as_zero() -> None:
+    """479,533 in, then 85% of 154% of it out a day later, and almost all of
+    the rest five months on: every amount after the first is money out, so
+    the rate is the only one. It is near e^98 a year, and at it the balance
+    after the second withdrawal is truly about 2e-9, but compounding nearly
+    1e19 times over five months leaves it computed at -7e-11. That is within
+    the rounding floor, so it is neither refused nor reported as negative:
+    the lowest balance is zero, on that day. Found by the property test."""
+    anchor = date(2020, 12, 31)
+    series = _series(
+        anchor,
+        (date(2020, 12, 31), "479533"),
+        (date(2021, 1, 1), "-627708.70"),
+        (date(2021, 6, 11), "-93979.07"),
+        (date(2021, 9, 30), "-17900.77"),
+    )
+    last = series[-1].on
+    g, _ = solve(series, scope="B", anchor=anchor, last=last)
+    assert D(98) < g < D(99)
+    lowest, on = _require_only_rate(series, g, scope="B", anchor=anchor, last=last)
+    assert (lowest, on) == (D(0), date(2021, 6, 11))
+    assert not lowest.is_signed()
+
+
 def test_everything_lost_has_no_rate() -> None:
     anchor = date(2024, 1, 1)
     series = _series(anchor, (date(2024, 1, 1), "100"), (date(2024, 6, 1), "50"))

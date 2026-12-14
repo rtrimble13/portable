@@ -18,7 +18,7 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
-## [0.32.0] - 2026-12-13
+## [0.33.0] - 2026-12-14
 
 ### Added
 
@@ -64,6 +64,24 @@ Two rules specific to this repository:
 - `po`'s CVaR and `risky`'s VaR read one tail definition
   (`tail_risk.of_losses`). Nothing `po` reports moved.
 - ADR 0067 records phase 1, part 2 as built, completing phase 1.
+
+## [0.32.0] - 2026-12-13
+
+### Fixed
+
+- **`pert mwr` no longer reports a lowest balance a hair below zero**
+  ([ADR 0046](docs/adr/0046-money-weighted-return.md) §3, as built;
+  `PORT-GIPS-C04`). The test that a money-weighted rate is the only one
+  compounds the flows forward at the rate and counts a balance within its
+  rounding floor as zero. It did not refuse such a balance, but it reported
+  it as computed: after a withdrawal of nearly everything, at a very high
+  rate, a balance truly about 2e-9 came out as -7e-11, and
+  `only_rate.lowest_balance` gave that negative figure. A balance within the
+  floor is now reported as `0`. No rate, refusal or other figure changes;
+  the only figure that moves is `lowest_balance`, and only where it was
+  within rounding of zero; where several balances now count as zero, its
+  date is the first of them. The property
+  test found it, and pins the example.
 
 ## [0.31.0] - 2026-12-13
 
