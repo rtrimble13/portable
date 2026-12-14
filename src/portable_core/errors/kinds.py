@@ -308,6 +308,9 @@ E_OPT_INFEASIBLE: Final = "PT-E-OPT-INFEASIBLE"
 E_OPT_UNBOUNDED: Final = "PT-E-OPT-UNBOUNDED"
 E_OPT_UNCONVERGED: Final = "PT-E-OPT-UNCONVERGED"
 E_OPT_CONSTRAINT_VIOLATED: Final = "PT-E-OPT-CONSTRAINT-VIOLATED"
+#: ADR 0061, the tax model's scale: a solve called optimal that its own bound,
+#: or a point checked here, shows is not.
+E_OPT_NOT_OPTIMAL: Final = "PT-E-OPT-NOT-OPTIMAL"
 #: ADR 0061 §6, issue #15: a proposal whose replay and own estimate disagree.
 E_PROPOSAL_DISAGREES: Final = "PT-E-PROPOSAL-DISAGREES"
 
@@ -389,6 +392,7 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_OPT_UNBOUNDED,
     E_OPT_UNCONVERGED,
     E_OPT_CONSTRAINT_VIOLATED,
+    E_OPT_NOT_OPTIMAL,
     E_PROPOSAL_DISAGREES,
     E_RISKY_SHORT_SAMPLE,
     E_RISKY_UNSUPPORTED_INSTRUMENT,
