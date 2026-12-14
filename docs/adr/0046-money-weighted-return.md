@@ -347,6 +347,14 @@ series and refuses the three-rate one.
   - **A sweep of 4,000 random series**, 1,000 of them deposits only, needed
     at most 28 steps. Every deposits-only series was measured, and no
     series refused for want of convergence.
+- **A balance within the floor is zero, in the report as well as the
+  test.** The floor counted it as zero for the refusal, but the lowest
+  balance was reported as computed. The property test found a series, every
+  amount after the first money out, whose rate is near e^98 a year: at it,
+  the balance after a withdrawal of nearly everything is truly about 2e-9
+  and is computed at -7e-11, from compounding by nearly 1e19 over five
+  months. It was accepted, rightly, and reported negative, wrongly. Such a
+  balance is now reported as `0`; compounding goes on from it as computed.
 - **Rehearsed on fafnir's prices** (`docs/reconciliation-rehearsal.md`).
   Every level's since-inception rate matches an IRR solved outside
   `portable` to 0.0000 bp: four static levels with no flow after funding,

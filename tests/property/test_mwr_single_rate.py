@@ -21,7 +21,7 @@ from decimal import Decimal as D
 from itertools import pairwise
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from portable_core.domain.periods import years
@@ -77,6 +77,9 @@ def _outcome(series: list[Moment]) -> tuple[D, D] | str:
 
 @settings(max_examples=150, deadline=None)
 @given(st.integers(1_000, 1_000_000), st.lists(_STEP, min_size=1, max_size=8))
+# Nearly everything withdrawn a day after a 54% gain: the balance at the rate
+# is truly about 2e-9 and computed at -7e-11, within the rounding floor.
+@example(opening=479533, steps=[(1, 54, -85), (1, 0, 0), (160, 1, -84), (110, 0, 0)])
 def test_port_gips_c04_a_rate_is_returned_only_if_it_is_the_only_one(
     opening: int, steps: list[tuple[int, int, int]]
 ) -> None:
