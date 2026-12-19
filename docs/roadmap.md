@@ -457,6 +457,50 @@ is fitted here; see
 
 ---
 
+## Operation Longevity Planning — `spend`, a TIPS ladder and the annual budget
+
+**Decisions approved 2026-12-19 (G0); no milestone started.** A retirement-income
+plan on the ARVA framework (Waring and Siegel 2015, extended by
+[Sharkansky 2025](https://doi.org/10.1080/0015198X.2025.2541567)): a ladder of TIPS
+held to maturity pays for essential spending, a risky sleeve pays for the rest, and
+the sleeve pays out a fraction of its value each year,
+`f_t = w_t / Σ_{k=t..T} w_k / (1 + d)^(k − t)`. The project spans portable, beans,
+fit, fafnir and alpha-tango, and its master roadmap is in fafnir:
+[operation-longevity-master-roadmap.md](https://github.com/rtrimble13/fafnir/blob/main/doc/plans/operation-longevity-master-roadmap.md).
+Its issues carry `project:longevity` and an `LP-` milestone.
+
+What it means for portable:
+
+- **A new thin CLI, `spend`** (working name), reads a plan file kept beside the
+  `.port` and gives the ladder target, the split between ladder and sleeve, and the
+  year's budget. Its arithmetic lives in `portable_core`, in `Decimal`; no solver
+  and no floats are needed.
+- **`po` keeps the risky sleeve**: what it holds, the tax-aware trades, and
+  `po rebalance --raise` to fund each year's budget. The ladder sits outside the
+  allocation policy and is never sold.
+- **portable calls neither beans nor fit.** alpha-tango's portfolio-management skill
+  chains the tools, and `spend` reads beans' schedule and fit's ladder as files,
+  printing their hashes. fafnir is still read through `duk` alone (ADR 0032).
+- **TIPS in the book stay here.** The index ratio, adjusted principal, coupons,
+  accrued interest, the par floor and the yearly taxable accretion are computed in
+  `Decimal`. fit does the analytics (real yields, building a ladder), and fafnir
+  holds the data. Until LP-7, TIPS cannot be held correctly: `InstrumentType.BOND`
+  is nominal, and a TIPS entered as one misstates value, accrual and tax.
+- **The discount rate `d` is a stated input with no default**: real, geometric and
+  annual, read from `duk forecast cma` once it exists. The budget is pre-tax, and
+  RMDs and account rules stay out of scope (#33).
+
+| Milestone | Scope | Depends on |
+|---|---|---|
+| LP-0 | ADR 0068: the scope, `spend`, the plan file, what is refused, the line against #33 | G0 |
+| LP-1 | `spend budget` over a stated ladder schedule and a custom `.bmk` sleeve with a stated `d`; goldens on `PMT` and the paper's Table D1 | LP-0; after #22 |
+| LP-2 | The ladder outside `po`'s allocation policy, never traded by `po rebalance` or `po propose` | LP-1 |
+| LP-4 | The floor: beans' schedule and fit's ladder read as files; the floor gap, the ladder target and the sleeve | LP-1; beans LP-3 |
+| LP-7 | Inflation-indexed bonds in the book (a migration): replay, the rebuild test, Treasury's index ratios as goldens, cross-checked against fit | fafnir LP-5; fit LP-6 |
+| LP-8 | The confidence check and `d` from fafnir: a block bootstrap of the sleeve's history, the split at a confidence, horizons from a mortality table | LP-1; forecasts VM-A11 |
+
+---
+
 ## v1.0 and cross-cutting
 
 | Item | Priority |
@@ -632,7 +676,10 @@ stale a forecast may be, and whether backfilled forecasts and fallbacks are used
   reader, and a tool used for planning, not filing. `docs/gips-standard.md`
   marks their requirements out of scope, with report reissue (#64,
   [ADR 0064](adr/0064-the-standard-binds-what-changes-a-number.md)); what
-  changes a number or prevents a false claim stays in force.
+  changes a number or prevents a false claim stays in force. Operation Longevity
+  Planning's spending budget is not a retirement-account rule: it is planning
+  arithmetic on the book, and it leaves contribution limits, RMDs and penalties
+  out, saying so in every report.
 - **An investment policy statement command.** The IPS is written by
   alpha-tango's `investment-policy` skill, as an `ips/1.0` TOML file kept
   beside the `.port` (alpha-tango ADR 0007, 2026-12-14). `portable` already
