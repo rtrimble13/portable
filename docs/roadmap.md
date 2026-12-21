@@ -302,6 +302,12 @@ in-kind lots and short sales.
 
 ## v0.3 — `po`, optimization
 
+**Status (2026-12-21): built.** Every item below is done and its issue closed
+(#13 to #18, #36 and #90, under the epic #12); the last, #90's part 3b, shipped in
+0.28.0. What `po` still waits on is fafnir's: a factor covariance and forecast inputs
+([ADR 0058](adr/0058-factor-data-is-read-through-duk-and-no-factor-engine-lives-here.md),
+[ADR 0063](adr/0063-forecasts-are-read-through-duk.md)).
+
 Decided in [ADR 0061](adr/0061-po-from-first-principles.md): Python on CVXPY,
 with Clarabel for continuous problems and HiGHS for integer ones. `.port` and
 `.bmk` are the inputs. Every proposal is checked in `Decimal` by replaying it
