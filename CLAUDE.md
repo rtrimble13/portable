@@ -482,6 +482,7 @@ its `CHANGELOG.md` section, or the version gate in `make check` fails.
   | 0065 | Beta, Jensen's alpha, Treynor, M², Sortino and Calmar: risk-adjusted figures over `pert risk`'s 36 months |
   | 0066 | Charts are SVG, written by `portable` itself from `pert`'s own figures, with nothing installed for them |
   | 0067 | `risky`: the ex-ante risk of the book as it stands, from its securities' own history, every figure in `Decimal`, and VaR backtested before it is believed |
+  | 0068 | `spend`: an ARVA spending budget from the book, a TIPS ladder for the floor, `po`'s sleeve for the rest, every figure in `Decimal` (Operation Longevity Planning; no code yet) |
 
 - `docs/architecture.md` — how the pieces fit, how to add a module
 - `docs/domain-model.md` — the concepts, written for a portfolio manager
