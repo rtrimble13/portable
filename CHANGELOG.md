@@ -18,6 +18,8 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-25
+
 ### Added
 
 - **`spend`, a new CLI, and `spend budget`: the year's ARVA spending budget**
