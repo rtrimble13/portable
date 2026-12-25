@@ -15,9 +15,9 @@ import pytest
 from scipy.stats import chi2
 
 from portable_core.errors import ValidationError
-from portable_core.services import var_backtest
+from portable_core.services import distributions, var_backtest
+from portable_core.services.distributions import chi_squared_tail
 from portable_core.services.var_backtest import (
-    chi_squared_tail,
     christoffersen,
     conditional_coverage,
     kupiec,
@@ -133,8 +133,8 @@ def test_the_chi_squared_tail_against_scipy(statistic: str) -> None:
 def test_the_series_and_the_continued_fraction_agree_where_they_meet() -> None:
     """Below 6 the error function is a series, above it a continued fraction."""
     for z in ("4", "5", "5.99"):
-        series = var_backtest._erfc(D(z))
-        fraction = var_backtest._erfc_fraction(D(z))
+        series = distributions._erfc(D(z))
+        fraction = distributions._erfc_fraction(D(z))
         assert abs(series / fraction - 1) < D("1E-40")
 
 

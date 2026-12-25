@@ -12,9 +12,10 @@ from hypothesis import strategies as st
 from portable_core.decimals import PORTABLE_CONTEXT
 from portable_core.errors import ValidationError
 from portable_core.optimize.estimate import Frequency, History, ScenarioMethod, scenarios
-from portable_core.services import historical_var, tail_risk
-from portable_core.services.historical_var import (
+from portable_core.services import tail_risk
+from portable_core.services.value_at_risk import (
     book_losses,
+    confidence_text,
     require_rate,
     require_tail,
     riskless_returns,
@@ -175,5 +176,5 @@ def test_a_monthly_history_hashes_as_it_did_before_daily_ones() -> None:
 
 
 def test_confidence_reads_as_a_percent() -> None:
-    assert historical_var.confidence_text(D("0.95")) == "95%"
-    assert historical_var.confidence_text(D("0.975")) == "97.5%"
+    assert confidence_text(D("0.95")) == "95%"
+    assert confidence_text(D("0.975")) == "97.5%"

@@ -18,6 +18,33 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-25
+
+### Added
+
+- **`risky var --method`: parametric, Monte Carlo and bootstrapped VaR and
+  CVaR** ([ADR 0067](docs/adr/0067-risky-ex-ante-risk-of-the-book.md) §9,
+  phase 2, completing #22). Historical simulation stays the default, and its
+  figures did not move.
+  - **`parametric`**: a stated `--distribution`, `normal` or `student_t` with
+    its `--degrees-of-freedom`, in closed form from the covariance `po` and
+    `risky vol` estimate, over one period (`--covariance`, Ledoit-Wolf unless
+    stated) and the window's mean (`--mean zero` for none). The window's own
+    skewness and excess kurtosis are reported beside it.
+  - **`monte_carlo`**: `--scenario-count` scenarios drawn from that same fit
+    with a stated `--seed`, in `Decimal`, so a seed gives the same bytes on
+    every CPU. Each figure carries the exact one it estimates.
+  - **`block_bootstrap`**: the window's periods redrawn in runs of
+    `--block-length`, by `po`'s rows for the same seed.
+  - **Refused:** a window whose tail holds fewer than 5 losses, by every
+    method; an option; and a flag the method needs and was not given, or was
+    given and does not read.
+- **`risky backtest --method`**: any of them tested out of sample, by the
+  same flags and the same code.
+- **Output schemas** `risky-var-1.1` and `risky-backtest-1.1` add `model` and
+  `simulation`, and `risky var`'s `fit`, `simulated_tail_size` and
+  `closed_form`, all null for historical simulation.
+
 ## [0.34.0] - 2026-12-14
 
 ### Added

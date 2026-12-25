@@ -1,0 +1,672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/risky-var-1.1.json",
+  "title": "risky var",
+  "description": "VaR and CVaR of a book as it stands (ADR 0067 §5 and §9, issue #22), by one `method`. The book is a .port's holdings at --as-of, or a custom .bmk's declared weights, revalued under each period of its securities' own total returns, daily by default over 500 sessions, or monthly. Historical simulation reads VaR, the ceil(a T)-th smallest loss, and CVaR, the mean of the worst (1 - a) T, the last by its fraction, from those losses: `po`'s definitions. Parametric fits the normal or Student-t in `model` and gives both in closed form. Monte Carlo draws `simulation.scenarios` from that same fit and reads them as historical simulation does, each measure carrying the closed form it estimates. Block bootstrap redraws the window's periods in runs. One row and one `measures` entry per confidence, each labelled in full. A positive figure is a loss. The horizon is one period and nothing is scaled by the square root of time. For a .port each figure is also in dollars, the fraction times the book's market value, to the cent. Cash is riskless at the stated --riskless-rate, a twelfth of it a month or the days elapsed over 365 a session. A tail of fewer than 5 losses is refused with PT-E-RISKY-SHORT-SAMPLE, as is an asset without a return in every period; an option with PT-E-RISKY-UNSUPPORTED-INSTRUMENT. Theoretical: `theoretical.is_supplemental` is always true, and the figures are never linked to a track record (PORT-GIPS-J04, I11). The GIPS disclaimer is null: this is not a performance report. Every decimal is a string at full precision. 1.1 adds `model`, `simulation`, `fit` and, on each measure, `simulated_tail_size` and `closed_form`, all null for historical simulation, whose figures are unchanged.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "var"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "book",
+        "method",
+        "model",
+        "simulation",
+        "fit",
+        "frequency",
+        "horizon",
+        "scaled_by_time",
+        "window",
+        "confidence_default",
+        "riskless_rate",
+        "measures",
+        "worst",
+        "best",
+        "sample",
+        "hashes"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "confidence",
+              "tail",
+              "var",
+              "cvar",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "confidence": {
+                "$ref": "#/$defs/decimal"
+              },
+              "tail": {
+                "$ref": "#/$defs/decimal"
+              },
+              "var": {
+                "$ref": "#/$defs/decimal"
+              },
+              "cvar": {
+                "$ref": "#/$defs/decimal"
+              },
+              "var_amount": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "cvar_amount": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "closed_form_var": {
+                "$ref": "#/$defs/decimal"
+              },
+              "closed_form_cvar": {
+                "$ref": "#/$defs/decimal"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "theoretical": {
+          "type": "object",
+          "required": [
+            "is_supplemental",
+            "statement"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "is_supplemental": {
+              "const": true
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "book": {
+          "type": "object",
+          "required": [
+            "source",
+            "name",
+            "as_of",
+            "total_market_value",
+            "weights"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "enum": [
+                "bmk",
+                "port"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "as_of": {
+              "$ref": "#/$defs/date"
+            },
+            "total_market_value": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "weights": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "asset",
+                  "weight",
+                  "riskless"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "asset": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "weight": {
+                    "$ref": "#/$defs/decimal"
+                  },
+                  "riskless": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "method": {
+          "enum": [
+            "historical simulation",
+            "parametric",
+            "monte carlo simulation",
+            "block bootstrap"
+          ]
+        },
+        "model": {
+          "description": "The distribution fitted to the window, as asked for; null for a method that fits none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "distribution",
+                "degrees_of_freedom",
+                "mean",
+                "covariance"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "distribution": {
+                  "enum": [
+                    "normal",
+                    "student_t"
+                  ]
+                },
+                "degrees_of_freedom": {
+                  "description": "The Student-t's, as stated; null for a normal.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 1000
+                    }
+                  ]
+                },
+                "mean": {
+                  "description": "historical: the book's mean return over the window. zero: none, but for cash at its stated rate.",
+                  "type": "object",
+                  "required": [
+                    "method",
+                    "is_default"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "historical",
+                        "zero"
+                      ]
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "covariance": {
+                  "description": "The estimator `po` and `risky vol` use, over one period and never annualized.",
+                  "type": "object",
+                  "required": [
+                    "method",
+                    "is_default",
+                    "ewma_lambda"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "ledoit_wolf",
+                        "sample",
+                        "oas",
+                        "ewma"
+                      ]
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    },
+                    "ewma_lambda": {
+                      "$ref": "#/$defs/decimalOrNull"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "simulation": {
+          "description": "What was drawn, and how to draw it again; null for a method that draws nothing.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "scenarios",
+                "seed",
+                "generator",
+                "block_length"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "scenarios": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "seed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "generator": {
+                  "const": "PCG64"
+                },
+                "block_length": {
+                  "description": "A bootstrap's run of consecutive periods; null for Monte Carlo.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "fit": {
+          "description": "The fit, and the window's own shape beside the one assumed; null where nothing is fitted.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "mean",
+                "volatility",
+                "shrinkage",
+                "sample_skewness",
+                "sample_excess_kurtosis",
+                "implied_degrees_of_freedom"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "mean": {
+                  "description": "The book's fitted mean return over one period: positive is a gain.",
+                  "$ref": "#/$defs/decimal"
+                },
+                "volatility": {
+                  "description": "sqrt(w' Sigma w) over one period, never annualized.",
+                  "$ref": "#/$defs/decimal"
+                },
+                "shrinkage": {
+                  "description": "The covariance's shrinkage intensity; null for sample and ewma.",
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "sample_skewness": {
+                  "description": "Of the book's returns over the window, moments over n; null when the return never moved. A normal's is zero.",
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "sample_excess_kurtosis": {
+                  "description": "Of the same returns, by the same moments. A normal's is zero.",
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "implied_degrees_of_freedom": {
+                  "description": "Of the Student-t with that kurtosis, 4 + 6 / excess; null unless the excess is above zero. Reported, never used.",
+                  "$ref": "#/$defs/decimalOrNull"
+                }
+              }
+            }
+          ]
+        },
+        "frequency": {
+          "enum": [
+            "daily",
+            "monthly"
+          ]
+        },
+        "horizon": {
+          "description": "One period of the frequency: a one-session or one-month VaR.",
+          "enum": [
+            "one session",
+            "one month"
+          ]
+        },
+        "scaled_by_time": {
+          "description": "Always false: nothing is scaled by the square root of time (ADR 0067 §4).",
+          "const": false
+        },
+        "window": {
+          "type": "object",
+          "required": [
+            "periods",
+            "is_default",
+            "first",
+            "last",
+            "previous",
+            "source"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "periods": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "first": {
+              "$ref": "#/$defs/date"
+            },
+            "last": {
+              "$ref": "#/$defs/date"
+            },
+            "previous": {
+              "description": "The session a daily window's first return is measured from; null for monthly.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/date"
+                }
+              ]
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "confidence_default": {
+          "type": "boolean"
+        },
+        "riskless_rate": {
+          "description": "The annual rate cash earns, as stated; null when none was, which a book holding cash refuses.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/decimal"
+            }
+          ]
+        },
+        "measures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "confidence",
+              "label",
+              "tail_size",
+              "var",
+              "cvar",
+              "var_amount",
+              "cvar_amount",
+              "simulated_tail_size",
+              "closed_form"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "confidence": {
+                "$ref": "#/$defs/decimal"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tail_size": {
+                "description": "(1 - a) T: the losses the window's tail holds, whatever the method. At least 5, or the confidence is refused with PT-E-RISKY-SHORT-SAMPLE.",
+                "$ref": "#/$defs/decimal"
+              },
+              "var": {
+                "$ref": "#/$defs/decimal"
+              },
+              "cvar": {
+                "$ref": "#/$defs/decimal"
+              },
+              "var_amount": {
+                "description": "In dollars for a .port, to the cent; null for a .bmk, which holds no money.",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/decimal"
+                  }
+                ]
+              },
+              "cvar_amount": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "simulated_tail_size": {
+                "description": "(1 - a) N: the scenarios a simulation's tail holds, at least 5; null for a method that draws none.",
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "closed_form": {
+                "description": "Monte Carlo's exact answer, the parametric figure of the same fit: the gap is the simulation's own error. Null for every other method.",
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "var",
+                      "cvar"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "var": {
+                        "$ref": "#/$defs/decimal"
+                      },
+                      "cvar": {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "worst": {
+          "description": "The book's largest loss in one period of the window: positive is a loss.",
+          "$ref": "#/$defs/decimal"
+        },
+        "best": {
+          "description": "The book's smallest loss in one period of the window: negative is a gain.",
+          "$ref": "#/$defs/decimal"
+        },
+        "sample": {
+          "type": "object",
+          "required": [
+            "observations",
+            "minimum_tail"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "observations": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minimum_tail": {
+              "const": 5
+            }
+          }
+        },
+        "hashes": {
+          "type": "object",
+          "required": [
+            "book",
+            "history",
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "book": {
+              "$ref": "#/$defs/sha256"
+            },
+            "history": {
+              "$ref": "#/$defs/sha256"
+            },
+            "parameters": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "historical simulation"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "null"
+              },
+              "simulation": {
+                "type": "null"
+              },
+              "fit": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "parametric"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "object"
+              },
+              "simulation": {
+                "type": "null"
+              },
+              "fit": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "monte carlo simulation"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "object"
+              },
+              "simulation": {
+                "type": "object"
+              },
+              "fit": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "block bootstrap"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "null"
+              },
+              "simulation": {
+                "type": "object"
+              },
+              "fit": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "$ref": "envelope-1.0.json#/$defs/decimal"
+    },
+    "decimalOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/decimal"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "dateOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/date"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

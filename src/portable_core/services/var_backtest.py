@@ -1,12 +1,13 @@
 """The VaR backtest: exceptions counted, and Kupiec's and Christoffersen's tests of them.
 
-ADR 0067 §6. A VaR model that has never been backtested is an assertion
-(#22). For each period ``t`` of the tested span, VaR is estimated from the
-``W`` periods before ``t``, over the book as it was held at the close before
-``t``, and compared with that book's loss over ``t``: its **hypothetical**
-P&L, the book held through the period with no trade, fee or flow inside it,
-which is what the VaR forecast (the owner's answer to question 3). An
-**exception** is a loss greater than the VaR.
+ADR 0067 §6, of any method `risky var` reports (§9). A VaR model that has
+never been backtested is an assertion (#22). For each period ``t`` of the
+tested span, VaR is estimated from the ``W`` periods before ``t``, over the
+book as it was held at the close before ``t``, and compared with that book's
+loss over ``t``: its **hypothetical** P&L, the book held through the period
+with no trade, fee or flow inside it, which is what the VaR forecast (the
+owner's answer to question 3). An **exception** is a loss greater than the
+VaR.
 
 * **Kupiec's proportion of failures:** the likelihood ratio of the observed
   exception rate against ``1 - a``, chi-squared with one degree of freedom.
@@ -46,18 +47,20 @@ from portable_core.errors.kinds import E_INVARIANT_BROKEN, E_OPT_INPUT, E_RISKY_
 from portable_core.optimize.blocks import tail
 from portable_core.optimize.estimate import Frequency, History
 from portable_core.persistence.index_repositories import IndexRepositories
+from portable_core.services.distributions import chi_squared_tail
 from portable_core.services.ex_ante_risk import Hashes
-from portable_core.services.historical_var import (
+from portable_core.services.index_construction import inputs_of
+from portable_core.services.optimization_inputs import session_window, window_months
+from portable_core.services.value_at_risk import (
     book_losses,
     confidence_text,
     read_history,
     require_rate,
+    require_scenarios,
     require_tail,
     riskless_returns,
-    value_at_risk,
 )
-from portable_core.services.index_construction import inputs_of
-from portable_core.services.optimization_inputs import session_window, window_months
+from portable_core.services.var_models import HISTORICAL, Forecaster, VarModel
 
 __all__ = [
     "DEFAULT_PERIODS",
@@ -70,7 +73,6 @@ __all__ = [
     "Test",
     "Transitions",
     "backtest",
-    "chi_squared_tail",
     "christoffersen",
     "conditional_coverage",
     "kupiec",
@@ -87,14 +89,8 @@ DEFAULT_PERIODS: Final = 250
 #: The significance each test's p-value is set beside unless another is stated.
 DEFAULT_SIGNIFICANCE: Final = Decimal("0.05")
 
-#: The working precision of every logarithm, exponential and tail here.
+#: The working precision of every logarithm here.
 _WIDE = decimal.Context(prec=60, rounding=decimal.ROUND_HALF_EVEN)
-_SERIES = decimal.Context(prec=90, rounding=decimal.ROUND_HALF_EVEN)
-
-#: pi to 100 digits: the error function's normalization needs its square root.
-_PI: Final = Decimal(
-    "3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117068"
-)
 
 _ZERO = Decimal(0)
 _ONE = Decimal(1)
@@ -102,64 +98,6 @@ _ONE = Decimal(1)
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-# ── the chi-squared tail, in Decimal ─────────────────────────────────────────
-
-
-def _erfc(z: Decimal) -> Decimal:
-    """The complementary error function at ``z >= 0``, to at least 40 digits."""
-    if z < 0:
-        raise ValueError("the tail is taken at z >= 0 only")
-    if z < 6:
-        # erf(z) = 2/sqrt(pi) sum (-1)^n z^(2n+1) / (n! (2n+1)). Below 6 the
-        # largest term is under 1e15, so 90 digits leave 60 after cancelling,
-        # and 1 - erf(6) ~ 2e-17 leaves more than 40.
-        with decimal.localcontext(_SERIES):
-            square = z * z
-            term = z
-            total = z
-            n = 0
-            while True:
-                n += 1
-                term = -term * square / n
-                step = term / (2 * n + 1)
-                total += step
-                if abs(step) < Decimal("1E-80"):
-                    break
-            return 1 - 2 * total / _PI.sqrt()
-    return _erfc_fraction(z)
-
-
-def _erfc_fraction(z: Decimal) -> Decimal:
-    """``erfc(z) = exp(-z^2)/sqrt(pi) / (z + (1/2)/(z + 1/(z + (3/2)/(z + ...))))``.
-
-    Evaluated from the bottom: at ``z >= 6`` two hundred levels converge far
-    past 60 digits, and they agree with the series below 6 to 40 (a test).
-    """
-    with decimal.localcontext(_WIDE):
-        fraction = z
-        for k in range(200, 0, -1):
-            fraction = z + (Decimal(k) / 2) / fraction
-        return (-(z * z)).exp() / _PI.sqrt() / fraction
-
-
-def chi_squared_tail(statistic: Decimal, degrees: int) -> Decimal:
-    """``P(X > statistic)`` for chi-squared *degrees* of freedom, one or two.
-
-    One: ``erfc(sqrt(x / 2))``. Two: ``exp(-x / 2)``.
-    """
-    if statistic < 0:
-        raise ValueError("a likelihood ratio is never below zero")
-    with decimal.localcontext(_WIDE):
-        if degrees == 1:
-            found = _erfc((statistic / 2).sqrt())
-        elif degrees == 2:
-            found = (-statistic / 2).exp()
-        else:
-            raise ValueError(f"{degrees} degrees of freedom: only one or two are used here")
-    with decimal.localcontext(PORTABLE_CONTEXT):
-        return +found
 
 
 def _xlnp(count: int, p: Decimal) -> Decimal:
@@ -299,10 +237,11 @@ class BacktestRequest:
     riskless_rate: Decimal | None = None
     window_default: bool = False
     periods_default: bool = False
+    model: VarModel = HISTORICAL
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
         return (
-            ("method", "historical simulation"),
+            *self.model.parameters(),
             ("realized", "hypothetical"),
             ("frequency", str(self.frequency)),
             ("window", str(self.window)),
@@ -435,7 +374,7 @@ def backtest(
     through: date,
     name: str,
 ) -> BacktestReport:
-    """Backtest the historical VaR of the book *book_at* gives at each period end.
+    """Backtest *request*'s VaR of the book *book_at* gives at each period end.
 
     ``W + N`` periods are read to *through*; the last ``N`` are tested, each
     against the VaR of the book held at the end of the period before it,
@@ -443,6 +382,7 @@ def backtest(
     """
     for confidence in request.confidences:
         require_tail(confidence, request.window, f"each window of {name}")
+        require_scenarios(confidence, request.model)
         _require_exceptions(confidence, request.periods)
     total = request.window + request.periods
     ends = period_ends(index, through=through, frequency=request.frequency, count=total)
@@ -481,6 +421,7 @@ def backtest(
     hits: dict[Decimal, list[bool]] = {c: [] for c in request.confidences}
     breaches: dict[Decimal, list[Breach]] = {c: [] for c in request.confidences}
     digests = []
+    forecaster = Forecaster(request.model, request.confidences)
     for t in tested:
         book = held_at[ends[t]]
         digests.append(f"{ends[t].isoformat()}={book.digest()}")
@@ -501,8 +442,11 @@ def backtest(
         losses = series[key]
         window = losses[t - request.window - offset : t - offset]
         loss = losses[t - offset]
-        for confidence in request.confidences:
-            var = value_at_risk(window, confidence).var
+        forecast = forecaster.forecast(
+            weights, history, cash, window, range(t - request.window, t)
+        )
+        for confidence, figures in zip(request.confidences, forecast.figures, strict=True):
+            var = figures.var
             hit = loss > var
             hits[confidence].append(hit)
             if hit:

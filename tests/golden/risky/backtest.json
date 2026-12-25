@@ -1,5 +1,5 @@
 {
-  "$schema": "risky-backtest-1.0.json",
+  "$schema": "risky-backtest-1.1.json",
   "as_of": "2025-12-31",
   "command": "backtest",
   "data": {
@@ -83,6 +83,7 @@
     },
     "method": "historical simulation",
     "minimum_expected_exceptions": 5,
+    "model": null,
     "realized": "hypothetical",
     "results": [
       {
@@ -367,6 +368,7 @@
       "is_default": true,
       "level": "0.05"
     },
+    "simulation": null,
     "tested": {
       "first": "2024-02-01",
       "is_default": false,
