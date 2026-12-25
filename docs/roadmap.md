@@ -445,7 +445,9 @@ computed in `Decimal` for both (#21). *Done* in 0.34.0: daily history,
 `risky var`, historical VaR and CVaR at each confidence, and `risky
 backtest`, the exceptions against the book's hypothetical P&L with Kupiec's,
 Christoffersen's and the conditional-coverage test (#22, in part), completing
-ADR 0067's phase 1. *Next*: phase 2, parametric and Monte Carlo VaR (#22).
+ADR 0067's phase 1. *Done* in 0.35.0: parametric (normal or Student-t), Monte
+Carlo and block-bootstrap VaR and CVaR, each backtested by the same command,
+completing #22 and phase 2. *Next*: phase 3, exposure without factors (#20).
 
 Factor exposures of the portfolio, and risk split into factor and specific
 parts, read fafnir's factor data and estimate nothing here; see

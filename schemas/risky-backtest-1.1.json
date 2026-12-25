@@ -1,0 +1,764 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/risky-backtest-1.1.json",
+  "title": "risky backtest",
+  "description": "The backtest of a book's VaR, by any method `risky var` reports and from the same code (ADR 0067 §6 and §9, issue #22). For each of the last N periods to --as-of, VaR is estimated from the W periods before it over the book held at the end of the period before it (a .port's holdings rolled back to that date, or a .bmk's membership in force), and compared with that book's hypothetical loss over the period; an exception is a loss greater than the VaR. Per confidence: the periods tested, the exceptions expected and observed, the four transition counts, Kupiec's proportion-of-failures test (chi-squared, 1 degree), Christoffersen's independence test (1) and the conditional coverage, their sum (2), each with its likelihood ratio, p-value and whether the p-value falls below the stated significance, and every exception's date, loss and VaR. Christoffersen's test is null, with the reason, when no period follows an exception or none follows a period without one; so then is the conditional coverage. Fewer than 5 expected exceptions, or a tail of fewer than 5 in any window, is refused with PT-E-RISKY-SHORT-SAMPLE. Theoretical: never linked to a track record (PORT-GIPS-J04, I11). The GIPS disclaimer is null. Every decimal is a string at full precision. 1.1 adds `model` and `simulation`, both null for historical simulation, whose figures are unchanged.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "backtest"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "book",
+        "method",
+        "model",
+        "simulation",
+        "realized",
+        "frequency",
+        "window",
+        "tested",
+        "history",
+        "confidence_default",
+        "significance",
+        "riskless_rate",
+        "minimum_expected_exceptions",
+        "results",
+        "hashes"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "confidence",
+              "periods",
+              "expected",
+              "observed",
+              "kupiec_statistic",
+              "kupiec_p",
+              "independence_statistic",
+              "independence_p",
+              "conditional_statistic",
+              "conditional_p"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "confidence": {
+                "$ref": "#/$defs/decimal"
+              },
+              "periods": {
+                "type": "integer"
+              },
+              "expected": {
+                "$ref": "#/$defs/decimal"
+              },
+              "observed": {
+                "type": "integer"
+              },
+              "kupiec_statistic": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "kupiec_p": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "independence_statistic": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "independence_p": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "conditional_statistic": {
+                "$ref": "#/$defs/decimalOrNull"
+              },
+              "conditional_p": {
+                "$ref": "#/$defs/decimalOrNull"
+              }
+            }
+          }
+        },
+        "theoretical": {
+          "type": "object",
+          "required": [
+            "is_supplemental",
+            "statement"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "is_supplemental": {
+              "const": true
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "book": {
+          "type": "object",
+          "required": [
+            "source",
+            "name",
+            "distinct"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "enum": [
+                "bmk",
+                "port"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "distinct": {
+              "description": "Distinct sets of weights held over the tested span.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "method": {
+          "enum": [
+            "historical simulation",
+            "parametric",
+            "monte carlo simulation",
+            "block bootstrap"
+          ]
+        },
+        "model": {
+          "description": "The distribution fitted to the window, as asked for; null for a method that fits none.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "distribution",
+                "degrees_of_freedom",
+                "mean",
+                "covariance"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "distribution": {
+                  "enum": [
+                    "normal",
+                    "student_t"
+                  ]
+                },
+                "degrees_of_freedom": {
+                  "description": "The Student-t's, as stated; null for a normal.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 1000
+                    }
+                  ]
+                },
+                "mean": {
+                  "description": "historical: the book's mean return over the window. zero: none, but for cash at its stated rate.",
+                  "type": "object",
+                  "required": [
+                    "method",
+                    "is_default"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "historical",
+                        "zero"
+                      ]
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "covariance": {
+                  "description": "The estimator `po` and `risky vol` use, over one period and never annualized.",
+                  "type": "object",
+                  "required": [
+                    "method",
+                    "is_default",
+                    "ewma_lambda"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "method": {
+                      "enum": [
+                        "ledoit_wolf",
+                        "sample",
+                        "oas",
+                        "ewma"
+                      ]
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    },
+                    "ewma_lambda": {
+                      "$ref": "#/$defs/decimalOrNull"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "simulation": {
+          "description": "What was drawn, and how to draw it again; null for a method that draws nothing.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "scenarios",
+                "seed",
+                "generator",
+                "block_length"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "scenarios": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "seed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "generator": {
+                  "const": "PCG64"
+                },
+                "block_length": {
+                  "description": "A bootstrap's run of consecutive periods; null for Monte Carlo.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "realized": {
+          "description": "The hypothetical P&L: the book held through each period, with no trade, fee or flow (ADR 0067 §6).",
+          "const": "hypothetical"
+        },
+        "frequency": {
+          "enum": [
+            "daily",
+            "monthly"
+          ]
+        },
+        "window": {
+          "type": "object",
+          "required": [
+            "periods",
+            "is_default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "periods": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "is_default": {
+              "type": "boolean"
+            }
+          }
+        },
+        "tested": {
+          "type": "object",
+          "required": [
+            "periods",
+            "is_default",
+            "first",
+            "last"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "periods": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "first": {
+              "$ref": "#/$defs/date"
+            },
+            "last": {
+              "$ref": "#/$defs/date"
+            }
+          }
+        },
+        "history": {
+          "type": "object",
+          "required": [
+            "source",
+            "first",
+            "last"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "first": {
+              "$ref": "#/$defs/date"
+            },
+            "last": {
+              "$ref": "#/$defs/date"
+            }
+          }
+        },
+        "confidence_default": {
+          "type": "boolean"
+        },
+        "significance": {
+          "type": "object",
+          "required": [
+            "level",
+            "is_default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/decimal"
+            },
+            "is_default": {
+              "type": "boolean"
+            }
+          }
+        },
+        "riskless_rate": {
+          "$ref": "#/$defs/decimalOrNull"
+        },
+        "minimum_expected_exceptions": {
+          "const": 5
+        },
+        "results": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "confidence",
+              "periods",
+              "expected",
+              "observed",
+              "transitions",
+              "kupiec",
+              "independence",
+              "conditional_coverage",
+              "exceptions"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "confidence": {
+                "$ref": "#/$defs/decimal"
+              },
+              "periods": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expected": {
+                "description": "(1 - a) N: at least 5, or the confidence is refused with PT-E-RISKY-SHORT-SAMPLE.",
+                "$ref": "#/$defs/decimal"
+              },
+              "observed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "transitions": {
+                "type": "object",
+                "required": [
+                  "n00",
+                  "n01",
+                  "n10",
+                  "n11"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "n00": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "n01": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "n10": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "n11": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "kupiec": {
+                "type": "object",
+                "required": [
+                  "degrees_of_freedom",
+                  "statistic",
+                  "p_value",
+                  "rejected",
+                  "undefined_because"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "degrees_of_freedom": {
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  },
+                  "statistic": {
+                    "description": "The likelihood ratio; null where the test is undefined.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    ]
+                  },
+                  "p_value": {
+                    "$ref": "#/$defs/decimalOrNull"
+                  },
+                  "rejected": {
+                    "description": "p_value below the stated significance; null where undefined. Not rejecting is not acceptance.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "undefined_because": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              "independence": {
+                "type": "object",
+                "required": [
+                  "degrees_of_freedom",
+                  "statistic",
+                  "p_value",
+                  "rejected",
+                  "undefined_because"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "degrees_of_freedom": {
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  },
+                  "statistic": {
+                    "description": "The likelihood ratio; null where the test is undefined.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    ]
+                  },
+                  "p_value": {
+                    "$ref": "#/$defs/decimalOrNull"
+                  },
+                  "rejected": {
+                    "description": "p_value below the stated significance; null where undefined. Not rejecting is not acceptance.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "undefined_because": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              "conditional_coverage": {
+                "type": "object",
+                "required": [
+                  "degrees_of_freedom",
+                  "statistic",
+                  "p_value",
+                  "rejected",
+                  "undefined_because"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "degrees_of_freedom": {
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  },
+                  "statistic": {
+                    "description": "The likelihood ratio; null where the test is undefined.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/decimal"
+                      }
+                    ]
+                  },
+                  "p_value": {
+                    "$ref": "#/$defs/decimalOrNull"
+                  },
+                  "rejected": {
+                    "description": "p_value below the stated significance; null where undefined. Not rejecting is not acceptance.",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "undefined_because": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              "exceptions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "period",
+                    "loss",
+                    "var"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "period": {
+                      "$ref": "#/$defs/date"
+                    },
+                    "loss": {
+                      "$ref": "#/$defs/decimal"
+                    },
+                    "var": {
+                      "$ref": "#/$defs/decimal"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "hashes": {
+          "type": "object",
+          "required": [
+            "books",
+            "history",
+            "parameters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "books": {
+              "$ref": "#/$defs/sha256"
+            },
+            "history": {
+              "$ref": "#/$defs/sha256"
+            },
+            "parameters": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "historical simulation"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "null"
+              },
+              "simulation": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "parametric"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "object"
+              },
+              "simulation": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "monte carlo simulation"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "object"
+              },
+              "simulation": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "block bootstrap"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "model": {
+                "type": "null"
+              },
+              "simulation": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "$ref": "envelope-1.0.json#/$defs/decimal"
+    },
+    "decimalOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/decimal"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "dateOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/date"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

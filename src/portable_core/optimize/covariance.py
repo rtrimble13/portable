@@ -17,6 +17,7 @@ are floats from a generator (ADR 0061, #90 part 3b).
 
 Each function takes the observations as rows (one a period) and returns the
 per-period covariance, unannualized, with what the method found on the way.
+:func:`cholesky` factors one, for `risky`'s Monte Carlo draws.
 """
 
 from __future__ import annotations
@@ -26,13 +27,17 @@ from decimal import Decimal, localcontext
 
 from portable_core.decimals import PORTABLE_CONTEXT
 
-__all__ = ["Matrix", "ewma", "ledoit_wolf", "oas", "sample", "sample_pair"]
+__all__ = ["Matrix", "cholesky", "ewma", "ledoit_wolf", "oas", "sample", "sample_pair"]
 
 #: A square matrix, by rows.
 Matrix = tuple[tuple[Decimal, ...], ...]
 
 _ZERO = Decimal(0)
 _ONE = Decimal(1)
+
+#: A pivot this small beside its own variance is zero: the asset is a
+#: combination of those before it, and rounding is all that is left.
+_NO_PIVOT = Decimal("1E-24")
 
 
 def _shape(rows: Sequence[Sequence[Decimal]]) -> tuple[int, int]:
@@ -165,3 +170,36 @@ def ewma(rows: Sequence[Sequence[Decimal]], lam: Decimal) -> Matrix:
                 value = sum((w * d[i] * d[j] for w, d in zip(weights, dev, strict=True)), _ZERO)
                 out[i][j] = out[j][i] = value
         return _frozen(out)
+
+
+def cholesky(matrix: Matrix) -> Matrix:
+    """The lower-triangular ``L`` with ``L L' = matrix``.
+
+    A singular covariance, one asset a combination of others, has a zero
+    pivot: its column is zero, and what the others leave of it is rounding.
+
+    Raises:
+        ValueError: when a pivot is below zero past rounding, or a zero one
+            leaves a covariance unexplained: *matrix* is not a covariance.
+    """
+    size = len(matrix)
+    lower = [[_ZERO] * size for _ in range(size)]
+    with localcontext(PORTABLE_CONTEXT):
+        for j in range(size):
+            row = lower[j]
+            variance = matrix[j][j]
+            pivot = variance - sum((v * v for v in row[:j]), _ZERO)
+            rounding = _NO_PIVOT * variance
+            if variance < 0 or pivot < -rounding:
+                raise ValueError(f"pivot {j} is {pivot}: not positive semi-definite")
+            root = _ZERO if pivot <= rounding else pivot.sqrt()
+            row[j] = root
+            for i in range(j + 1, size):
+                left = matrix[i][j] - sum(
+                    (a * b for a, b in zip(lower[i][:j], row[:j], strict=True)), _ZERO
+                )
+                if root != 0:
+                    lower[i][j] = left / root
+                elif left * left > 4 * _NO_PIVOT * variance * matrix[i][i]:
+                    raise ValueError(f"pivot {j} is zero with {left} left in row {i}")
+        return _frozen(lower)

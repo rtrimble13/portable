@@ -265,8 +265,8 @@ years expects three exceptions, which no test can tell from chance.
 | Command | Reports | Schema |
 |---|---|---|
 | `risky vol` | the book's ex-ante volatility, each asset's volatility and contribution, and the correlation matrix | `risky-vol-1.0` |
-| `risky var` | historical VaR and CVaR at each confidence, in percent and dollars | `risky-var-1.0` |
-| `risky backtest` | the exceptions, Kupiec, Christoffersen and conditional coverage | `risky-backtest-1.0` |
+| `risky var` | historical VaR and CVaR at each confidence, in percent and dollars; from phase 2 by any `--method` | `risky-var-1.0`, then `1.1` |
+| `risky backtest` | the exceptions, Kupiec, Christoffersen and conditional coverage | `risky-backtest-1.0`, then `1.1` |
 
 - Each takes the book as `po` does (a `.port`, or `--model MODEL.bmk`), the
   history's `--history HISTORY.bmk`, `--as-of`, `--frequency`, `--window`,
@@ -467,6 +467,75 @@ the code settles what the text above left open:
   test with numpy's inverted-CDF quantile; the statistics against scipy;
   and a `.port` priced daily over 2025. Golden files in four formats for
   each command are in `tests/golden/risky/`.
+
+## As built: phase 2 (2026-12-25), 0.35.0
+
+Parametric, Monte Carlo and block-bootstrap VaR, by `--method` on `risky var`
+and `risky backtest` alike, completing #22. Where the code settles what the
+text above left open:
+
+- **One model, two commands.** `services/var_models.py` holds the method and
+  everything it needs stated, and a `Forecaster` that both commands hand the
+  same window. A test takes an exception's VaR from the backtest and asks
+  `risky var` for it on the session before: the same bytes, by every method.
+  `services/historical_var.py` is renamed `value_at_risk.py`, the name §2
+  gave it, since it no longer measures only one.
+- **The covariance** is the shared estimator's, over one period of either
+  frequency and never annualized (`estimate.period_covariance`). A monthly
+  one, ×12, is `po`'s and `risky vol`'s to the byte. Ledoit–Wolf is the
+  default, as it is for `risky vol`, and stated as one. It reads only the
+  assets held at a weight other than zero, and only the window.
+- **The distribution has no default.** A normal understates a fat tail and a
+  Student-t's degrees of freedom are a judgment, so `--distribution` is
+  required, and `--degrees-of-freedom` with `student_t`: a whole number from
+  3, below which it has no variance, to 1,000. They are not estimated from
+  the window. The window's skewness and excess kurtosis are reported beside
+  the fit, with the degrees of freedom that kurtosis implies, so the owner
+  can see whether the shape assumed is the shape observed.
+- **The Student-t keeps the covariance's variance.** It is scaled by
+  `sqrt((v − 2) / v)`, so its degrees of freedom change the tail's shape and
+  not the volatility. Under Monte Carlo it is the multivariate t: one scale
+  for every asset in a scenario, so they fall together.
+- **The mean** is the book's over the window by default, as historical
+  simulation implies, so the methods differ in shape alone. `--mean zero`
+  takes no drift from the window; cash earns its stated rate either way.
+- **In `Decimal`, the draws included.** `po`'s Monte Carlo set is numpy's
+  `multivariate_normal`, factored in LAPACK, whose last digits can follow the
+  CPU. `risky` reports what it draws, so §3 rules that out:
+  `optimize/draws.py` takes whole numbers from the same PCG64, whose stream
+  for a seed numpy guarantees, and makes normals of them in `Decimal` by the
+  polar method; `covariance.cholesky` correlates them. This departs from §9's
+  "from `po`'s scenario sets" for Monte Carlo alone: one seed gives `po` and
+  `risky` different draws of the same distribution. Pinned draws in the tests
+  fail if a numpy release ever moves the stream.
+- **Monte Carlo adds nothing to a linear book, and says so.** Every holding
+  `risky` accepts is linear in its price, so the simulated figure has an exact
+  answer: the parametric one from the same fit. Each measure carries it as
+  `closed_form`, which makes the simulation's error a stated number. The
+  method earns its place in phase 5, when options are revalued under each
+  scenario (#24) and no closed form exists. There is still no C++: 10,000
+  scenarios of 30 assets are drawn in 5 s, and a backtest draws once.
+- **The bootstrap** resamples the window's periods in runs, by the rows `po`
+  draws for the same seed and block length. Over one period it stays near the
+  historical figure.
+- **The five-loss tail is asked of the window, whatever the method** (§7). A
+  curve through 99 returns, or 10,000 draws from it, adds no observations to
+  them. A simulation's own tail holds five scenarios too. Fewer periods than
+  assets are refused, as `po` refuses them.
+- **A flag the method does not read is refused**, never ignored: ignored, it
+  would label a figure with a setting that did not make it. So is one the
+  method needs and was not given, each naming the flag. `--scenario-count`
+  and `--seed` have no default, as in `po`.
+- **Options** are refused under every method, before any fit
+  (`PT-E-RISKY-UNSUPPORTED-INSTRUMENT`), until #24 revalues them.
+- **Quantiles in `Decimal`** (`services/distributions.py`): Newton's method on
+  the normal's and Student-t's tails, the latter a finite sum for whole
+  degrees of freedom, held to scipy and to their own inverse at 1e-38. The
+  chi-squared tail moved there from the backtest.
+- **Schemas** `risky-var-1.1` and `risky-backtest-1.1` add `model` and
+  `simulation`, and `risky var`'s add `fit`, `simulated_tail_size` and
+  `closed_form`: all null for historical simulation, which stays the default.
+  Its figures, labels and hashes did not move.
 
 ## Test obligations
 

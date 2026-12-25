@@ -1,4 +1,4 @@
-"""`risky backtest` through the CLI. ADR 0067 §6, §7; issue #22.
+"""`risky backtest` through the CLI. ADR 0067 §6, §7, §9; issue #22.
 
 The history is :mod:`tests.integration.risky_history`. Its custom weights
 never change, so a `.bmk` book is the same every session; the sample
@@ -32,7 +32,7 @@ from tests.unit.test_var_backtest import _independence, _kupiec
 
 pytestmark = pytest.mark.integration
 
-SCHEMA = "risky-backtest-1.0.json"
+SCHEMA = "risky-backtest-1.1.json"
 GOLDEN = ROOT / "tests" / "golden" / "risky"
 AS_OF = "2025-12-31"
 SPAN = ("--window", "250", "--periods", "500")
@@ -156,6 +156,38 @@ def _tested_sessions(result: dict[str, Any]) -> list[str]:
             days.append(on.isoformat())
         on = date.fromordinal(on.toordinal() + 1)
     return days[-result["periods"] :]
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        ("--method", "parametric", "--distribution", "normal"),
+        (
+            *("--method", "monte_carlo", "--distribution", "student_t"),
+            *("--degrees-of-freedom", "6", "--scenario-count", "500", "--seed", "7"),
+        ),
+        (
+            *("--method", "block_bootstrap", "--block-length", "5"),
+            *("--scenario-count", "500", "--seed", "7"),
+        ),
+    ],
+    ids=["parametric", "monte_carlo", "block_bootstrap"],
+)
+def test_the_var_tested_is_the_var_risky_var_reports(
+    run_risky: CliRunner, history: str, method: tuple[str, ...]
+) -> None:
+    """Every exception's VaR, asked again of `risky var` on the session before it."""
+    data = _backtest(run_risky, "--bmk", history, "--window", "250", *method)["data"]
+    assert data["method"] != "historical simulation"
+    exceptions = data["results"][0]["exceptions"]
+    assert exceptions
+    tested = _tested_sessions({"periods": 251})
+    for breach in (exceptions[0], exceptions[-1]):
+        before = tested[tested.index(breach["period"]) - 1]
+        reported = run_risky(
+            *("--bmk", history, "--as-of", before, "var", "--window", "250", *method)
+        ).json()
+        assert breach["var"] == reported["data"]["measures"][0]["var"]
 
 
 def test_too_few_expected_exceptions_are_refused(run_risky: CliRunner, history: str) -> None:

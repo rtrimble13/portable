@@ -27,8 +27,10 @@ app = typer.Typer(
         "Built so far: `risky vol`, the book's ex-ante volatility, each asset's "
         "volatility and part of the book's, and their correlations, from the covariance "
         "`po` estimates, in Decimal. Theoretical: never linked to a track record "
-        "(PORT-GIPS-J04), and not `pert risk`'s ex-post standard deviation. VaR, CVaR "
-        "and their backtest come next (#22).\n\n"
+        "(PORT-GIPS-J04), and not `pert risk`'s ex-post standard deviation. `risky var`, the "
+        "book's VaR and CVaR over one period: historical, parametric (normal or "
+        "Student-t), Monte Carlo or block bootstrap. `risky backtest`, any of them tested "
+        "out of sample.\n\n"
         "Exit codes: 0 ok, 1 generic, 2 usage, 3 portfolio/file, 4 validation, "
         "5 data unavailable, 6 reconciliation break."
     ),

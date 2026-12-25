@@ -703,10 +703,10 @@ securities' monthly total returns.
 - In `table` and `markdown` the correlations are a second table. `csv` is
   the asset table alone.
 
-`risky var` (`risky-var-1.0`, ADR 0067 §5) is the historical VaR and CVaR
-of the same book, revalued under each period of its securities' own total
+`risky var` (`risky-var-1.1`, ADR 0067 §5 and §9) is the VaR and CVaR of
+the same book, revalued under each period of its securities' own total
 returns: daily by default, over 500 sessions, or `--frequency monthly` with
-a `--window` stated.
+a `--window` stated. `--method` is `historical` unless stated.
 
 - **`rows`** and **`measures`** hold one confidence each (`--confidence`,
   0.95 unless stated, and it may be given more than once): its `tail_size`,
@@ -718,6 +718,26 @@ a `--window` stated.
   `(1 - a) T`, the last by its fraction: the definitions `po` reports CVaR
   by, from the same code. **`horizon`** is one period, and
   **`scaled_by_time`** is fixed `false`.
+- **`method`** says how they were read. `historical simulation` reads them
+  from the window's losses; `parametric` from a distribution fitted to it,
+  in closed form; `monte carlo simulation` from scenarios drawn from that
+  same fit; `block bootstrap` from the window's periods redrawn in runs.
+- **`model`** is the distribution asked for: `normal` or `student_t` with
+  its `degrees_of_freedom`, neither with a default; its `mean`
+  (`historical`, or `zero`) and `covariance` (`ledoit_wolf` unless stated),
+  each with `is_default`. **`fit`** is what the window gave: the `mean` and
+  `volatility` over one period, never annualized, and the window's own
+  `sample_skewness` and `sample_excess_kurtosis`, with the degrees of
+  freedom that kurtosis implies, reported and never used. Both are null for
+  a method that fits nothing.
+- **`simulation`** gives the `scenarios`, `seed`, `generator` and
+  `block_length`: the same four, the same bytes. Null where nothing is drawn.
+  Each measure's `simulated_tail_size` counts the scenarios in its tail,
+  beside `tail_size`, which is the window's whatever the method.
+- **`closed_form`**, on a Monte Carlo measure, is the exact `var` and
+  `cvar` it estimates, the parametric figure from the same fit: the gap is
+  the simulation's error. In `table`, `markdown` and `csv` they are two
+  columns, there for that method alone.
 - **`window`** gives the periods, whether they were the default, the first
   and last, the session the first daily return is measured from, and the
   source. **`worst`** and **`best`** are the book's largest and smallest
@@ -726,12 +746,16 @@ a `--window` stated.
   `--riskless-rate`; a book holding cash is refused without it. Cash earns
   a twelfth of it a month, or the days since the session before over 365 a
   session.
-- **Refused:** a tail of fewer than 5 losses, and an asset without a return
-  in every period, with `PT-E-RISKY-SHORT-SAMPLE`; an option with
-  `PT-E-RISKY-UNSUPPORTED-INSTRUMENT`. Theoretical, as `risky vol` is.
+- **Refused, by every method:** a window whose tail holds fewer than 5
+  losses, or a simulation's fewer than 5 scenarios, and an asset without a
+  return in every period, with `PT-E-RISKY-SHORT-SAMPLE`; an option with
+  `PT-E-RISKY-UNSUPPORTED-INSTRUMENT`; a flag the method needs and was not
+  given, or does not read, with `PT-E-OPT-INPUT`. Theoretical, as
+  `risky vol` is.
 
-`risky backtest` (`risky-backtest-1.0`, ADR 0067 §6) tests that VaR out of
-sample. For each of the last `--periods` periods to `--as-of` (250 sessions
+`risky backtest` (`risky-backtest-1.1`, ADR 0067 §6 and §9) tests that VaR
+out of sample, by the same `--method` and its flags, given in `method`,
+`model` and `simulation` as above. For each of the last `--periods` periods to `--as-of` (250 sessions
 by default), VaR is estimated from the `--window` periods before it (500)
 over the book held at the end of the period before it: a `.port`'s holdings
 rolled back to that date and valued there, or a `.bmk`'s membership in

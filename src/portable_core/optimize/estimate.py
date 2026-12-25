@@ -56,11 +56,13 @@ __all__ = [
     "ReturnsMethod",
     "ScenarioMethod",
     "Scenarios",
+    "bootstrap_rows",
     "covariance_of",
     "estimate_covariance",
     "expected_returns",
     "ledoit_wolf",
     "oas",
+    "period_covariance",
     "scenarios",
 ]
 
@@ -147,9 +149,9 @@ class History:
     The periods are named :attr:`months` for `po`, whose histories are all
     monthly; a daily history's are sessions, and its :attr:`previous` is the
     session before the first, which the first return is measured from.
-    Nothing here estimates from a daily history: :func:`estimate_covariance`,
-    :func:`expected_returns` and :func:`scenarios` refuse one, since each
-    annualizes by x12 (ADR 0067 §4).
+    :func:`estimate_covariance`, :func:`expected_returns` and
+    :func:`scenarios` refuse a daily history, since each annualizes by x12
+    (ADR 0067 §4); :func:`period_covariance` annualizes nothing, and reads either.
 
     An asset's returns are a subset of :attr:`months`: a month it has none for
     is one before its first close, and it is reported as short. An asset in
@@ -258,7 +260,11 @@ class Provenance:
 
 @dataclass(frozen=True, slots=True)
 class CovarianceEstimate:
-    """An annualized covariance, by asset, and what it came from."""
+    """A covariance, by asset, and what it came from.
+
+    Annualized, or per period from :func:`period_covariance`: the
+    provenance's ``annualization`` says which.
+    """
 
     assets: tuple[str, ...]
     #: Exactly symmetric, positive semi-definite: :func:`to_covariance` passed it.
@@ -306,11 +312,20 @@ class _Window:
 
 def _window(history: History, ragged: Ragged | None) -> _Window:
     """The months an estimate reads, under the ragged policy stated."""
+    _require_monthly(history)
+    return _covered(history, ragged)
+
+
+def _require_monthly(history: History) -> None:
     if history.frequency is not Frequency.MONTHLY:
         raise _refuse(
             f"a {history.frequency} history: every estimate here is monthly, annualized x12",
             remedy="Read a monthly history for a covariance, a mean or scenarios.",
         )
+
+
+def _covered(history: History, ragged: Ragged | None) -> _Window:
+    """:func:`_window`, at either frequency."""
     coverage = tuple(
         Coverage(
             asset=a,
@@ -370,19 +385,25 @@ def _matrix(history: History, assets: Sequence[str], months: Sequence[date]) -> 
     )
 
 
-def _enough(observations: int, assets: int, *, allow_fewer: bool) -> None:
+def _enough(
+    observations: int, assets: int, *, allow_fewer: bool | None, unit: str = "month"
+) -> None:
+    """Refuse a sample smaller than its assets; None where accepting it is not offered."""
     if observations < 2:
         raise _refuse(
-            f"{observations} month(s) are not enough to estimate anything",
+            f"{observations} {unit}(s) are not enough to estimate anything",
             remedy="A covariance needs at least two observations: a longer window.",
             observations=observations,
         )
     if observations < assets and not allow_fewer:
         raise _refuse(
-            f"{observations} months for {assets} assets: fewer observations than assets",
-            remedy=(
-                "A longer window or fewer assets. To estimate from them anyway, accept it "
-                "on purpose: the result states that it was."
+            f"{observations} {unit}s for {assets} assets: fewer observations than assets",
+            remedy="A longer window or fewer assets."
+            + (
+                ""
+                if allow_fewer is None
+                else " To estimate from them anyway, accept it on purpose: the result "
+                "states that it was."
             ),
             observations=observations,
             assets=assets,
@@ -520,15 +541,7 @@ def covariance_of(
     return _monthly(x, method, ewma_lambda)[0]
 
 
-def estimate_covariance(
-    history: History,
-    method: CovarianceMethod,
-    *,
-    ragged: Ragged | None = None,
-    ewma_lambda: Decimal | None = None,
-    allow_fewer_observations: bool = False,
-) -> CovarianceEstimate:
-    """The annualized covariance of *history*'s assets, by *method*. ADR 0061 §3."""
+def _require_lambda(method: CovarianceMethod, ewma_lambda: Decimal | None) -> None:
     if (method is CovarianceMethod.EWMA) != (ewma_lambda is not None):
         raise _refuse(
             "a lambda is stated with EWMA, and only then",
@@ -540,6 +553,95 @@ def estimate_covariance(
             f"a lambda of {ewma_lambda} is not between 0 and 1",
             remedy="State a decay between 0 and 1, exclusive.",
         )
+
+
+def period_covariance(
+    history: History, method: CovarianceMethod, *, ewma_lambda: Decimal | None = None
+) -> CovarianceEstimate:
+    """The covariance of *history*'s assets over one of its periods, never annualized.
+
+    The estimator :func:`estimate_covariance` annualizes, at either
+    frequency, for `risky`'s one-period VaR (ADR 0067 §4, §5): a monthly
+    history's, x12, is that function's. Every asset has a return in every
+    period, or the history is refused as ragged.
+    """
+    _require_lambda(method, ewma_lambda)
+    window = _covered(history, None)
+    risky = history.risky
+    _enough(
+        len(window.months),
+        len(risky),
+        allow_fewer=None,
+        unit="month" if history.frequency is Frequency.MONTHLY else "session",
+    )
+    matrix, found = _monthly_decimal(
+        _decimal_rows(history, risky, window.months), method, ewma_lambda
+    )
+    return _covariance_result(
+        history,
+        method,
+        window,
+        matrix,
+        parameters=(
+            ("frequency", str(history.frequency)),
+            ("annualization", "none"),
+            *found,
+            ("arithmetic", "decimal"),
+        ),
+        periods_per_year=1,
+    )
+
+
+def _covariance_result(
+    history: History,
+    method: CovarianceMethod,
+    window: _Window,
+    period: _cov.Matrix,
+    *,
+    parameters: tuple[tuple[str, str], ...],
+    periods_per_year: int,
+) -> CovarianceEstimate:
+    """*period*, over the assets with variance, x *periods_per_year*, over every asset."""
+    # Computed in Decimal (ADR 0067 §3), the upper triangle mirrored, so the
+    # matrix is exactly symmetric and the same bytes on every CPU.
+    where = {a: i for i, a in enumerate(history.risky)}
+    with localcontext(PORTABLE_CONTEXT):
+        rows = tuple(
+            tuple(
+                period[where[a]][where[b]] * periods_per_year
+                if a in where and b in where
+                else Decimal(0)
+                for b in history.assets
+            )
+            for a in history.assets
+        )
+    estimate = CovarianceEstimate(
+        assets=history.assets,
+        matrix=rows,
+        provenance=Provenance(
+            source=history.source,
+            method=str(method),
+            parameters=parameters,
+            months=window.months,
+            input_hash=history.digest(),
+        ),
+        coverage=window.coverage,
+        short=window.short,
+    )
+    estimate.array()  # Refused here if it is not positive semi-definite.
+    return estimate
+
+
+def estimate_covariance(
+    history: History,
+    method: CovarianceMethod,
+    *,
+    ragged: Ragged | None = None,
+    ewma_lambda: Decimal | None = None,
+    allow_fewer_observations: bool = False,
+) -> CovarianceEstimate:
+    """The annualized covariance of *history*'s assets, by *method*. ADR 0061 §3."""
+    _require_lambda(method, ewma_lambda)
     if ragged is Ragged.PAIRWISE and method is not CovarianceMethod.SAMPLE:
         raise _refuse(
             f"a pairwise history has no {method} estimate: shrinkage and decay need one "
@@ -570,34 +672,14 @@ def estimate_covariance(
         parameters.extend(found)
     parameters.append(("arithmetic", "decimal"))
 
-    # Computed in Decimal (ADR 0067 §3), the upper triangle mirrored, so the
-    # matrix is exactly symmetric and the same bytes on every CPU.
-    where = {a: i for i, a in enumerate(risky)}
-    with localcontext(PORTABLE_CONTEXT):
-        rows = tuple(
-            tuple(
-                monthly[where[a]][where[b]] * PERIODS_PER_YEAR
-                if a in where and b in where
-                else Decimal(0)
-                for b in history.assets
-            )
-            for a in history.assets
-        )
-    estimate = CovarianceEstimate(
-        assets=history.assets,
-        matrix=rows,
-        provenance=Provenance(
-            source=history.source,
-            method=str(method),
-            parameters=tuple(parameters),
-            months=window.months,
-            input_hash=history.digest(),
-        ),
-        coverage=window.coverage,
-        short=window.short,
+    return _covariance_result(
+        history,
+        method,
+        window,
+        monthly,
+        parameters=tuple(parameters),
+        periods_per_year=PERIODS_PER_YEAR,
     )
-    estimate.array()  # Refused here if it is not positive semi-definite.
-    return estimate
 
 
 # ── expected returns ─────────────────────────────────────────────────────────
@@ -803,6 +885,21 @@ def _count_and_seed(count: int | None, seed: int | None) -> tuple[int, int]:
     return count, seed
 
 
+def bootstrap_rows(periods: int, count: int, block_length: int, seed: int) -> tuple[int, ...]:
+    """The *count* periods, by position, a block bootstrap of *periods* draws from *seed*.
+
+    Runs of *block_length* consecutive periods, each starting anywhere a
+    whole run fits, the last cut short. `po`'s scenarios and `risky`'s are
+    these rows.
+    """
+    if not 1 <= block_length <= periods:
+        raise ValueError(f"a block of {block_length} from {periods} periods")
+    rng = np.random.Generator(np.random.PCG64(seed))
+    blocks = -(-count // block_length)
+    starts = rng.integers(0, periods - block_length + 1, size=blocks).tolist()
+    return tuple(s + k for s in starts for k in range(block_length))[:count]
+
+
 def scenarios(
     history: History,
     method: ScenarioMethod,
@@ -896,11 +993,8 @@ def scenarios(
                 f"a block length of {block_length} is not between 1 and the {n} months",
                 remedy="State the block length: consecutive months drawn together.",
             )
-        rng = np.random.Generator(np.random.PCG64(chosen))
-        blocks = -(-draws // block_length)
-        starts = rng.integers(0, n - block_length + 1, size=blocks)
-        rows = np.concatenate([np.arange(s, s + block_length) for s in starts])[:draws]
-        values = base[rows]
+        rows = bootstrap_rows(n, draws, block_length, chosen)
+        values = base[list(rows)]
         parameters += [
             ("count", str(draws)),
             ("block_length", str(block_length)),

@@ -1,10 +1,12 @@
-"""Historical VaR and CVaR of a book as it stands, in ``Decimal``. ADR 0067 §5.
+"""VaR and CVaR of a book as it stands, in ``Decimal``. ADR 0067 §5, §9.
 
-`risky var` revalues today's book under each period of its securities' own
-history: in period ``t`` the book returns ``sum(w_i r_i,t)`` with today's
-weights, and loses the negative of that. VaR and CVaR are read from those
+`risky var` revalues today's book under its securities' own history: in
+period ``t`` the book returns ``sum(w_i r_i,t)`` with today's weights, and
+loses the negative of that. Historical VaR and CVaR are read from those
 losses by :mod:`portable_core.services.tail_risk`, the definitions `po`'s
-CVaR is reported by, so the two never differ in what they mean (#22).
+CVaR is reported by, so the two never differ in what they mean (#22). The
+parametric, Monte Carlo and bootstrap figures are
+:mod:`portable_core.services.var_models`'s, over the same window.
 
 * **One period's horizon.** A daily VaR is a one-session VaR, a monthly one
   a one-month VaR. Nothing is scaled by the square root of time, which
@@ -18,9 +20,10 @@ CVaR is reported by, so the two never differ in what they mean (#22).
   before over 365, a day. A book holding cash is refused without a rate;
   zero may be stated, and is never assumed.
 
-What is refused, never estimated (ADR 0067 §5, §7): a tail of fewer than
-:data:`MIN_TAIL` observations at any confidence asked for; an asset of the
-book without a return in every period of the window; an option.
+What is refused, never estimated (ADR 0067 §5, §7), whatever the method: a
+window whose tail holds fewer than :data:`MIN_TAIL` observations at any
+confidence asked for; an asset of the book without a return in every period
+of the window; an option.
 """
 
 from __future__ import annotations
@@ -43,11 +46,18 @@ from portable_core.persistence.index_repositories import IndexRepositories
 from portable_core.services import tail_risk
 from portable_core.services.ex_ante_risk import Hashes
 from portable_core.services.optimization_inputs import daily_history_for, history_for
+from portable_core.services.var_models import (
+    HISTORICAL,
+    Fit,
+    Forecaster,
+    Shape,
+    VarModel,
+    shape_of,
+)
 
 __all__ = [
     "ACCRUAL_DAYS",
     "DEFAULT_SESSIONS",
-    "METHOD",
     "MIN_TAIL",
     "VarLine",
     "VarReport",
@@ -58,6 +68,7 @@ __all__ = [
     "measure",
     "read_history",
     "require_rate",
+    "require_scenarios",
     "require_tail",
     "riskless_returns",
     "value_at_risk",
@@ -71,8 +82,6 @@ DEFAULT_SESSIONS: Final = 500
 
 #: Cash's daily accrual: the stated annual rate times the days elapsed over 365.
 ACCRUAL_DAYS: Final = 365
-
-METHOD: Final = "historical simulation"
 
 _ZERO = Decimal(0)
 
@@ -96,10 +105,11 @@ class VarRequest:
     #: The annual rate cash earns; required when the book holds cash.
     riskless_rate: Decimal | None = None
     window_default: bool = False
+    model: VarModel = HISTORICAL
 
     def parameters(self) -> tuple[tuple[str, str], ...]:
         return (
-            ("method", METHOD),
+            *self.model.parameters(),
             ("frequency", str(self.frequency)),
             ("window", str(self.window)),
             ("confidences", ",".join(str(c) for c in self.confidences)),
@@ -150,20 +160,52 @@ def require_rate(
         )
 
 
+def _needed(confidence: Decimal) -> int:
+    """The fewest observations whose tail at *confidence* holds :data:`MIN_TAIL`."""
+    with decimal.localcontext(PORTABLE_CONTEXT):
+        return int(
+            (Decimal(MIN_TAIL) / (1 - confidence)).to_integral_value(
+                rounding=decimal.ROUND_CEILING
+            )
+        )
+
+
+def require_scenarios(confidence: Decimal, model: VarModel) -> None:
+    """Refuse a simulation whose own tail holds fewer than :data:`MIN_TAIL` scenarios.
+
+    Raises:
+        ValidationError: ``PT-E-RISKY-SHORT-SAMPLE``.
+    """
+    if model.scenarios is None:
+        return
+    cut = tail(confidence, model.scenarios)
+    if cut.size < MIN_TAIL:
+        needed = _needed(confidence)
+        raise ValidationError(
+            f"{model.scenarios} scenarios at {confidence_text(confidence)} leave "
+            f"{cut.size.normalize():f} in the tail: fewer than the {MIN_TAIL} a tail is "
+            "read from",
+            code=E_RISKY_SHORT_SAMPLE,
+            remedy=f"Draw at least {needed} (--scenario-count); ten thousand is usual.",
+            scenarios=model.scenarios,
+            confidence=str(confidence),
+            minimum_tail=MIN_TAIL,
+            minimum_scenarios=needed,
+        )
+
+
 def require_tail(confidence: Decimal, observations: int, what: str) -> None:
     """Refuse a tail of fewer than :data:`MIN_TAIL` observations (ADR 0067 §7).
+
+    Of the window, whatever the method: a distribution fitted to a short
+    sample, or drawn from one, is no better founded than its quantile.
 
     Raises:
         ValidationError: ``PT-E-RISKY-SHORT-SAMPLE``.
     """
     cut = tail(confidence, observations)
     if cut.size < MIN_TAIL:
-        with decimal.localcontext(PORTABLE_CONTEXT):
-            needed = int(
-                (Decimal(MIN_TAIL) / (1 - confidence)).to_integral_value(
-                    rounding=decimal.ROUND_CEILING
-                )
-            )
+        needed = _needed(confidence)
         raise ValidationError(
             f"{observations} observations at {confidence_text(confidence)} leave "
             f"{cut.size.normalize():f} in the tail of {what}: fewer than the {MIN_TAIL} a "
@@ -268,7 +310,7 @@ class VarLine:
     """VaR and CVaR at one confidence: positive is a loss."""
 
     confidence: Decimal
-    #: ``(1 - a) T``: the losses the tail holds.
+    #: ``(1 - a) T``: the losses the window's tail holds, whatever the method.
     tail_size: Decimal
     var: Decimal
     cvar: Decimal
@@ -277,6 +319,11 @@ class VarLine:
     cvar_amount: Decimal | None
     #: "One-session 95% historical VaR, 500 sessions to 2025-12-31".
     label: str
+    #: ``(1 - a) N``: the scenarios a simulation's tail holds. None without one.
+    simulated_tail_size: Decimal | None = None
+    #: Monte Carlo's exact answer for a book of linear weights: the parametric
+    #: figure of the same fit, so the gap is the simulation's own error.
+    closed_form: tail_risk.TailFigures | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +341,10 @@ class VarReport:
     best: Decimal
     hashes: Hashes
     warnings: tuple[str, ...] = ()
+    #: The distribution fitted, and the window's own shape beside it: a
+    #: parametric or Monte Carlo figure's, and None for the others.
+    fit: Fit | None = None
+    shape: Shape | None = None
 
 
 def measure(
@@ -307,6 +358,7 @@ def measure(
     on = through or book.as_of
     for confidence in request.confidences:
         require_tail(confidence, request.window, f"{book.name} on {book.as_of.isoformat()}")
+        require_scenarios(confidence, request.model)
     history = read_history(
         book, index, through=on, frequency=request.frequency, window=request.window
     )
@@ -317,9 +369,13 @@ def measure(
     count = len(losses)
     last = history.months[-1]
     unit = "sessions" if request.frequency is Frequency.DAILY else "months"
+    model = request.model
+    forecast = Forecaster(model, request.confidences).forecast(
+        weights, history, cash, losses, range(count)
+    )
     lines = []
-    for confidence in request.confidences:
-        figures = value_at_risk(losses, confidence)
+    for at, confidence in enumerate(request.confidences):
+        figures = forecast.figures[at]
         total = book.total_market_value
         lines.append(
             VarLine(
@@ -331,9 +387,13 @@ def measure(
                 cvar_amount=_amount(figures.cvar, total),
                 label=(
                     f"One-{'session' if request.frequency is Frequency.DAILY else 'month'} "
-                    f"{confidence_text(confidence)} historical VaR, {count} {unit} to "
+                    f"{confidence_text(confidence)} {model.short_label}, {count} {unit} to "
                     f"{last.isoformat()}"
                 ),
+                simulated_tail_size=(
+                    None if model.scenarios is None else tail(confidence, model.scenarios).size
+                ),
+                closed_form=forecast.closed_form[at] if forecast.closed_form else None,
             )
         )
     warnings = []
@@ -358,4 +418,6 @@ def measure(
             parameters=_sha256("\n".join(f"{k}={v}" for k, v in request.parameters())),
         ),
         warnings=tuple(warnings),
+        fit=forecast.fit,
+        shape=shape_of(losses) if model.fitted else None,
     )

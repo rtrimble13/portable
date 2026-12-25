@@ -1,0 +1,222 @@
+{
+  "$schema": "risky-var-1.1.json",
+  "as_of": "2025-12-31",
+  "command": "var",
+  "data": {
+    "best": "-0.01599631955048170033057930184994261",
+    "book": {
+      "as_of": "2025-12-31",
+      "name": "Sample Portfolio",
+      "source": "port",
+      "total_market_value": "819681.51",
+      "weights": [
+        {
+          "asset": "AAPL",
+          "riskless": false,
+          "weight": "0.1533888448941589520544388027003317"
+        },
+        {
+          "asset": "ACME",
+          "riskless": false,
+          "weight": "0.02283813868144957911762582030183894"
+        },
+        {
+          "asset": "NEWCO",
+          "riskless": false,
+          "weight": "0.002818167753960925628296775902630767"
+        },
+        {
+          "asset": "T-4.25-2030",
+          "riskless": false,
+          "weight": "0.06080414086685937322167972289627468"
+        },
+        {
+          "asset": "VTI",
+          "riskless": false,
+          "weight": "0.3734443759747612215871503555082022"
+        },
+        {
+          "asset": "cash",
+          "riskless": true,
+          "weight": "0.3867063318288099483908085226907217"
+        }
+      ]
+    },
+    "columns": [
+      {
+        "header": "Confidence",
+        "key": "confidence",
+        "kind": "rate"
+      },
+      {
+        "header": "Tail",
+        "key": "tail",
+        "kind": "ratio"
+      },
+      {
+        "header": "VaR",
+        "key": "var",
+        "kind": "rate"
+      },
+      {
+        "header": "CVaR",
+        "key": "cvar",
+        "kind": "rate"
+      },
+      {
+        "header": "VaR ($)",
+        "key": "var_amount",
+        "kind": "money"
+      },
+      {
+        "header": "CVaR ($)",
+        "key": "cvar_amount",
+        "kind": "money"
+      },
+      {
+        "header": "Exact VaR",
+        "key": "closed_form_var",
+        "kind": "rate"
+      },
+      {
+        "header": "Exact CVaR",
+        "key": "closed_form_cvar",
+        "kind": "rate"
+      },
+      {
+        "header": "Measure",
+        "key": "label",
+        "kind": "text"
+      }
+    ],
+    "confidence_default": false,
+    "fit": {
+      "implied_degrees_of_freedom": "28.89753602191445746791273687800869",
+      "mean": "0.0009126014835930455581170580807372514",
+      "sample_excess_kurtosis": "0.240987702346082971690321092005315",
+      "sample_skewness": "-0.04900321326679617880905184904784569",
+      "shrinkage": "0.02034745517123866684906877056258355",
+      "volatility": "0.005037720149282877576459339876038857"
+    },
+    "footnotes": [
+      "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01).",
+      "Window: the book's weights on 2025-12-31 revalued under each of 500 daily total returns, 2024-02-01 to 2025-12-31, in Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close (the default window).",
+      "Fitted: a distribution, Student-t, 5 degrees of freedom, with volatility sqrt(w' Sigma w) over one session, from the ledoit_wolf covariance (the default) `po` and `risky vol` estimate, and mean the book's mean return over the window (the default).",
+      "The Student-t is scaled to that volatility, so its degrees of freedom change the tail's shape and not the variance.",
+      "Monte Carlo: 2,000 scenarios of every asset together, seed 7, PCG64. Every holding here is linear in its price, so the simulation has an exact answer, the parametric figure: it adds sampling error to it, and no information.",
+      "Over one session: mean 9.1 bps, volatility 50.4 bps, shrinkage 0.0203.",
+      "The window's own shape: skewness -0.05, excess kurtosis 0.24; a normal has zero of each. A Student-t with that kurtosis has 28.9 degrees of freedom.",
+      "Horizon: one session. Nothing is scaled by the square root of time, which would assume independent, identically distributed returns.",
+      "VaR is the loss that ceil(a T) of the scenarios do not exceed; CVaR is the mean of the worst (1 - a) T, the last by its fraction: the definitions `po` reports CVaR by. A positive figure is a loss.",
+      "Each tail of the window holds at least 5 losses, or the confidence is refused.",
+      "Over the window the book's largest loss in one session was 1.50%, and its largest gain 1.60%.",
+      "Cash is riskless, at 4.00% a year as stated: each session earns it times the days since the session before, over 365.",
+      "Dollars: each fraction times the book's market value on its date, 819,681.51, to the cent."
+    ],
+    "frequency": "daily",
+    "hashes": {
+      "book": "32addd323a40b0ea565493e43c8cddda3c3a942fe381fef87a4c0fbf3a0f1131",
+      "history": "b0a7cca04c6d3285a6c004fc49f0874a40e277a4919dab178170c96d1a64e7fb",
+      "parameters": "dfb62a87adb7bff0cc79a1e233e08c025d9086a77372d767ba0bf4ce65dd28ff"
+    },
+    "horizon": "one session",
+    "measures": [
+      {
+        "closed_form": {
+          "cvar": "0.01036526329802779681065029112322992",
+          "var": "0.006950522794020990617931321738795853"
+        },
+        "confidence": "0.95",
+        "cvar": "0.01047135759143819131231059498592482",
+        "cvar_amount": "8583.18",
+        "label": "One-session 95% Monte Carlo VaR (Student-t, 5 degrees of freedom; 2,000 scenarios, seed 7), 500 sessions to 2025-12-31",
+        "simulated_tail_size": "100.00",
+        "tail_size": "25.00",
+        "var": "0.006592111629781314349349105427262857",
+        "var_amount": "5403.43"
+      },
+      {
+        "closed_form": {
+          "cvar": "0.01646167295408832157480760485585770",
+          "var": "0.01221803255826591052081027501555225"
+        },
+        "confidence": "0.99",
+        "cvar": "0.01754686972053533423503863626256882",
+        "cvar_amount": "14382.84",
+        "label": "One-session 99% Monte Carlo VaR (Student-t, 5 degrees of freedom; 2,000 scenarios, seed 7), 500 sessions to 2025-12-31",
+        "simulated_tail_size": "20.00",
+        "tail_size": "5.00",
+        "var": "0.01246635681448670799162441247176990",
+        "var_amount": "10218.44"
+      }
+    ],
+    "method": "monte carlo simulation",
+    "model": {
+      "covariance": {
+        "ewma_lambda": null,
+        "is_default": true,
+        "method": "ledoit_wolf"
+      },
+      "degrees_of_freedom": 5,
+      "distribution": "student_t",
+      "mean": {
+        "is_default": true,
+        "method": "historical"
+      }
+    },
+    "riskless_rate": "0.04",
+    "rows": [
+      {
+        "closed_form_cvar": "0.01036526329802779681065029112322992",
+        "closed_form_var": "0.006950522794020990617931321738795853",
+        "confidence": "0.95",
+        "cvar": "0.01047135759143819131231059498592482",
+        "cvar_amount": "8583.18",
+        "label": "One-session 95% Monte Carlo VaR (Student-t, 5 degrees of freedom; 2,000 scenarios, seed 7), 500 sessions to 2025-12-31",
+        "tail": "25.00",
+        "var": "0.006592111629781314349349105427262857",
+        "var_amount": "5403.43"
+      },
+      {
+        "closed_form_cvar": "0.01646167295408832157480760485585770",
+        "closed_form_var": "0.01221803255826591052081027501555225",
+        "confidence": "0.99",
+        "cvar": "0.01754686972053533423503863626256882",
+        "cvar_amount": "14382.84",
+        "label": "One-session 99% Monte Carlo VaR (Student-t, 5 degrees of freedom; 2,000 scenarios, seed 7), 500 sessions to 2025-12-31",
+        "tail": "5.00",
+        "var": "0.01246635681448670799162441247176990",
+        "var_amount": "10218.44"
+      }
+    ],
+    "sample": {
+      "minimum_tail": 5,
+      "observations": 500
+    },
+    "scaled_by_time": false,
+    "simulation": {
+      "block_length": null,
+      "generator": "PCG64",
+      "scenarios": 2000,
+      "seed": 7
+    },
+    "theoretical": {
+      "is_supplemental": true,
+      "statement": "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01)."
+    },
+    "title": "Monte Carlo VaR and CVaR: Sample Portfolio, 2025-12-31 (theoretical, daily)",
+    "window": {
+      "first": "2024-02-01",
+      "is_default": true,
+      "last": "2025-12-31",
+      "periods": 500,
+      "previous": "2024-01-31",
+      "source": "Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close"
+    },
+    "worst": "0.01502112505542410159094777461505164"
+  },
+  "disclaimer": null,
+  "portfolio": "Sample Portfolio",
+  "schema_version": "1.0",
+  "warnings": []
+}

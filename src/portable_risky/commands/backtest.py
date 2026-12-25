@@ -1,4 +1,6 @@
-"""`risky backtest` -- historical VaR tested against the book's hypothetical losses.
+"""`risky backtest` -- a VaR tested against the book's hypothetical losses.
+
+Any VaR `risky var` reports, by the same flags and the same code (ADR 0067 §9).
 
 Thin: it reads the flags, opens the book and its history, and calls
 :func:`portable_core.services.var_backtest.backtest` with the book as it was
@@ -15,6 +17,7 @@ The service, and with it numpy, is imported when the command runs, not when
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Final
 
@@ -24,13 +27,30 @@ from portable_core.errors import UsageError
 from portable_core.formatters import Column, ColumnKind, CommandResult, OutputFormat, Table
 from portable_risky import state
 from portable_risky.commands.common import choice, confidences, number, open_book
+from portable_risky.commands.model import (
+    BlockLengthOption,
+    CovarianceOption,
+    DegreesOption,
+    DistributionOption,
+    EwmaOption,
+    MeanOption,
+    MethodOption,
+    ScenarioCountOption,
+    SeedOption,
+    method_name,
+    model_data,
+    model_notes,
+    simulation_data,
+    var_model,
+)
 
 if TYPE_CHECKING:
     from portable_core.services.var_backtest import BacktestReport, Test
+    from portable_core.services.var_models import VarModel
 
 __all__ = ["SCHEMA", "backtest_command"]
 
-SCHEMA: Final = "risky-backtest-1.0.json"
+SCHEMA: Final = "risky-backtest-1.1.json"
 
 
 def backtest_command(
@@ -88,8 +108,17 @@ def backtest_command(
             help="The annual rate cash earns. Required when a book holds cash; 0 is allowed.",
         ),
     ] = None,
+    method: MethodOption = "historical",
+    distribution: DistributionOption = None,
+    degrees_of_freedom: DegreesOption = None,
+    mean: MeanOption = None,
+    covariance: CovarianceOption = None,
+    ewma_lambda: EwmaOption = None,
+    scenario_count: ScenarioCountOption = None,
+    seed: SeedOption = None,
+    block_length: BlockLengthOption = None,
 ) -> None:
-    """Backtest the book's historical VaR: exceptions, Kupiec and Christoffersen."""
+    """Backtest the book's VaR, historical by default: exceptions, Kupiec, Christoffersen."""
     state.dispatch(
         lambda: _run(
             history=history,
@@ -99,6 +128,17 @@ def backtest_command(
             confidence=confidence,
             significance=significance,
             riskless_rate=riskless_rate,
+            model=lambda: var_model(
+                method=method,
+                distribution=distribution,
+                degrees_of_freedom=degrees_of_freedom,
+                mean=mean,
+                covariance=covariance,
+                ewma_lambda=ewma_lambda,
+                scenario_count=scenario_count,
+                seed=seed,
+                block_length=block_length,
+            ),
         )
     )
 
@@ -112,11 +152,12 @@ def _run(
     confidence: list[str] | None,
     significance: str | None,
     riskless_rate: str | None,
+    model: Callable[[], VarModel],
 ) -> CommandResult:
     from portable_core.optimize.estimate import Frequency
     from portable_core.services import var_backtest
-    from portable_core.services.historical_var import DEFAULT_SESSIONS
     from portable_core.services.tail_risk import DEFAULT_CONFIDENCE
+    from portable_core.services.value_at_risk import DEFAULT_SESSIONS
 
     chosen = choice(Frequency, frequency, "--frequency")
     window_n, window_default = _count(window, "--window", chosen, DEFAULT_SESSIONS)
@@ -141,6 +182,7 @@ def _run(
         riskless_rate=number(riskless_rate, "--riskless-rate"),
         window_default=window_default,
         periods_default=periods_default,
+        model=model(),
     )
     on = state.as_of()
     opened = open_book(history, on, read_today=False)
@@ -188,11 +230,12 @@ def _notes(found: BacktestReport) -> list[str]:
         f"Tested: {request.periods} {unit}, {found.first.isoformat()} to "
         f"{found.last.isoformat()}"
         + (" (the default)" if request.periods_default else "")
-        + f". Each against the historical VaR of the book held at the end of the "
-        f"{unit[:-1]} before it ({held}), estimated from the {request.window} {unit} "
-        "before it"
+        + f". Each against the {method_name(request.model)} VaR of the book held at the "
+        f"end of the {unit[:-1]} before it ({held}), estimated from the {request.window} "
+        f"{unit} before it"
         + (" (the default window)" if request.window_default else "")
         + f", in {found.history.source}.",
+        *model_notes(request.model, unit[:-1]),
         "Realized: the hypothetical P&L, the book held through the period with no trade, "
         "fee or flow. An exception is a loss greater than the VaR.",
         f"{found.books} distinct set(s) of weights held over the span.",
@@ -289,7 +332,9 @@ def _data(found: BacktestReport) -> dict[str, Any]:
     return {
         "theoretical": {"is_supplemental": True, "statement": THEORETICAL},
         "book": {"source": str(found.source), "name": found.name, "distinct": found.books},
-        "method": "historical simulation",
+        "method": request.model.name,
+        "model": model_data(request.model),
+        "simulation": simulation_data(request.model),
         "realized": "hypothetical",
         "frequency": str(request.frequency),
         "window": {"periods": request.window, "is_default": request.window_default},

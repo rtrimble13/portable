@@ -1,5 +1,5 @@
 {
-  "$schema": "risky-var-1.0.json",
+  "$schema": "risky-var-1.1.json",
   "as_of": "2025-12-31",
   "command": "var",
   "data": {
@@ -80,6 +80,7 @@
       }
     ],
     "confidence_default": false,
+    "fit": null,
     "footnotes": [
       "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01).",
       "Historical simulation: the book's weights on 2025-12-31 revalued under each of 500 daily total returns, 2024-02-01 to 2025-12-31, in Risky test history, custom weights: daily total returns from its stored unadjusted closes, splits and dividends, each dividend reinvested at its ex-date close (the default window).",
@@ -99,25 +100,30 @@
     "horizon": "one session",
     "measures": [
       {
+        "closed_form": null,
         "confidence": "0.95",
         "cvar": "0.0098437975851166130576335662170905",
         "cvar_amount": "8068.78",
         "label": "One-session 95% historical VaR, 500 sessions to 2025-12-31",
+        "simulated_tail_size": null,
         "tail_size": "25.00",
         "var": "0.007373372102316803839117641468371549",
         "var_amount": "6043.82"
       },
       {
+        "closed_form": null,
         "confidence": "0.99",
         "cvar": "0.01349112607336835387490131348460213",
         "cvar_amount": "11058.43",
         "label": "One-session 99% historical VaR, 500 sessions to 2025-12-31",
+        "simulated_tail_size": null,
         "tail_size": "5.00",
         "var": "0.01219991525343650321134279937247435",
         "var_amount": "10000.04"
       }
     ],
     "method": "historical simulation",
+    "model": null,
     "riskless_rate": "0.04",
     "rows": [
       {
@@ -144,6 +150,7 @@
       "observations": 500
     },
     "scaled_by_time": false,
+    "simulation": null,
     "theoretical": {
       "is_supplemental": true,
       "statement": "Theoretical, ex ante: the book as it stands on its date, measured over its securities' own history, not over any period it was held (PORT-GIPS-I11). Supplemental information, never linked to a track record (PORT-GIPS-J04), and not the ex-post three-year standard deviation `pert risk` reports (PORT-GIPS-F01)."
