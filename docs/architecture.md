@@ -16,6 +16,7 @@ flowchart TB
     PERT[pert · performance]
     PO[po · optimization]
     RISKY[risky · risk]
+    SPEND[spend · spending]
   end
   subgraph core[portable_core]
     CLIPLUMB[cli/ · shared plumbing]
@@ -36,6 +37,7 @@ flowchart TB
   PERT --> CLIPLUMB
   PO --> CLIPLUMB
   RISKY --> CLIPLUMB
+  SPEND --> CLIPLUMB
   CLIPLUMB --> SVC
   CLIPLUMB --> FMT
   SVC --> DOM

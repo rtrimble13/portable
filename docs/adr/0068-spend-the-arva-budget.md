@@ -248,11 +248,52 @@ record.
 
 | Milestone | Scope here | Depends on |
 |---|---|---|
-| LP-1 (#124) | `spend budget`: the plan file, `f_t`, the ladder as a stated schedule, the sleeve from a custom `.bmk`; goldens on `PMT` and the paper's Table D1 (7.46% at 30 years for 100% stock at 6.9%) | this ADR; after #22 |
+| LP-1 (#124, built in 0.36.0) | `spend budget`: the plan file, `f_t`, the ladder as a stated schedule, the sleeve from the `.port`'s classes, `po`'s target `.bmk` recorded by hash; goldens on `PMT` and the paper's Table D1 (7.46% at 30 years for 100% stock at 6.9%) | this ADR; after #22 |
 | LP-2 (#125) | The ladder outside the allocation policy, never traded by `po` | LP-1 |
 | LP-4 (#126) | The floor, from beans#56's schedule and fit's ladder file | LP-1; beans#56; fit LP-6 (fit#12) for the ladder file |
 | LP-7 (#127) | Inflation-indexed bonds in the book, under their own ADR | fafnir LP-5 (fafnir#505); fit LP-6 (fit#12) |
 | LP-8 (#128) | The confidence check, and `d` from `duk forecast cma`; horizons from a mortality table | LP-1; forecasts VM-A11 |
+
+## As built at LP-1 (0.36.0, #124)
+
+`spend budget --plan FILE` over `--port`, in `src/portable_spend/`, with the
+arithmetic in `services/decumulation.py` and the plan read by
+`services/spending_plan.py`. Output schema `spend-budget-1.0`. The ADR left
+five points open, and LP-1 settled them as follows.
+
+- **The sleeve is the `.port`'s classes, not a `.bmk`.** The plan names the
+  sleeve's and the ladder's classes (ADR 0048), and the sleeve is what the
+  book holds of them at the end of `--as-of`, valued as `pt mark` values it.
+  A `.bmk` holds weights, not dollars, so it cannot give a withdrawal. `po`'s
+  target `.bmk` is optional in the plan (`sleeve.target`). It is recorded by
+  its SHA-256, and refused with `PT-E-SPEND-INPUT-CHANGED` when the plan
+  names another hash.
+- **Every class held must be placed.** A holding with no class, or a class
+  the plan names for neither part, is refused with `PT-E-SPEND-UNASSIGNED`,
+  and that includes `cash`. Nothing held is left out to make the sum work.
+- **Amounts are stated in the dollars of one date.** That date is
+  `plan.dollars_of`, and it covers the reserve and the ladder's cash flows. A
+  date in another month needs `--price-level`, the price level on `--as-of`
+  over that on `dollars_of`, and the plan is refused without one
+  (`PT-E-SPEND-PRICE-LEVEL`). Within one month the level is exactly 1, since
+  CPI is monthly. Real amounts are never added to today's dollars
+  unconverted. LP-5 makes CPI-U NSA readable through `duk`, and LP-7 reads
+  the ladder from holdings.
+- **`d`'s conversions are exact or stated.**
+  - A nominal rate is deflated as `1 + r = (1 + n) / (1 + i)`.
+  - An arithmetic rate is compounded to the median of a lognormal return,
+    `1 + g = (1 + a) / sqrt(1 + (sigma / (1 + a))^2)`.
+  - Each step is printed. The plan must say which basis and form it uses,
+    and neither is assumed.
+- **The plan year runs anniversary to anniversary** from `plan.start`. A 29
+  February start falls on 28 February in other years. A date before the
+  start, or after year T, is refused (`PT-E-SPEND-OUTSIDE-PLAN`).
+
+Two more codes cover the rest: `PT-E-SPEND-PLAN`, for a plan file `spend`
+cannot honour (an unknown key, a missing year, a zero weight, a reserve that
+leaves nothing to spend), and `PT-E-SPEND-UNPRICED`. A list missing a year is
+refused, never read as zero. The note on probabilities in §10 arrives with
+LP-8, the first milestone that reports one.
 
 ## Test obligations
 

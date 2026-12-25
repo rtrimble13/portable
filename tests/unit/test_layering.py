@@ -109,7 +109,7 @@ ALLOWED: dict[str, frozenset[str]] = {
 }
 
 CLI_PACKAGES: frozenset[str] = frozenset(
-    {"portable_pt", "portable_pert", "portable_po", "portable_risky"}
+    {"portable_pt", "portable_pert", "portable_po", "portable_risky", "portable_spend"}
 )
 
 

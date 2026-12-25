@@ -467,7 +467,7 @@ is fitted here; see
 
 ## Operation Longevity Planning — `spend`, a TIPS ladder and the annual budget
 
-**Decisions approved 2026-12-19 (G0), recorded in [ADR 0068](adr/0068-spend-the-arva-budget.md) at LP-0 (2026-12-25); no code yet.** A retirement-income
+**Decisions approved 2026-12-19 (G0), recorded in [ADR 0068](adr/0068-spend-the-arva-budget.md) at LP-0 (2026-12-25). LP-1, `spend budget`, is built (0.36.0).** A retirement-income
 plan on the ARVA framework (Waring and Siegel 2015, extended by
 [Sharkansky 2025](https://doi.org/10.1080/0015198X.2025.2541567)): a ladder of TIPS
 held to maturity pays for essential spending, a risky sleeve pays for the rest, and
@@ -479,7 +479,7 @@ Its issues carry `project:longevity` and an `LP-` milestone.
 
 What it means for portable:
 
-- **A new thin CLI, `spend`** (working name), reads a plan file kept beside the
+- **A new thin CLI, `spend`**, reads a plan file kept beside the
   `.port` and gives the ladder target, the split between ladder and sleeve, and the
   year's budget. Its arithmetic lives in `portable_core`, in `Decimal`; no solver
   and no floats are needed.
@@ -501,7 +501,7 @@ What it means for portable:
 | Milestone | Scope | Depends on |
 |---|---|---|
 | LP-0 | [ADR 0068](adr/0068-spend-the-arva-budget.md): the scope, `spend`, the plan file, what is refused, the line against #33. *Done* 2026-12-25 | G0 |
-| LP-1 ([#124](https://github.com/rtrimble13/portable/issues/124)) | `spend budget` over a stated ladder schedule and a custom `.bmk` sleeve with a stated `d`; goldens on `PMT` and the paper's Table D1 | LP-0; after #22 |
+| LP-1 ([#124](https://github.com/rtrimble13/portable/issues/124)) | `spend budget` over a stated ladder schedule and the sleeve's classes in the `.port`, with a stated `d` and its source, `po`'s target `.bmk` recorded by its hash; goldens on `PMT` and the paper's Table D1. *Built* in 0.36.0 | LP-0; after #22 |
 | LP-2 ([#125](https://github.com/rtrimble13/portable/issues/125)) | The ladder outside `po`'s allocation policy, never traded by `po rebalance` or `po propose` | LP-1 |
 | LP-4 ([#126](https://github.com/rtrimble13/portable/issues/126)) | The floor: beans' schedule and fit's ladder read as files; the floor gap, the ladder target and the sleeve | LP-1; beans#56 (LP-3) |
 | LP-7 ([#127](https://github.com/rtrimble13/portable/issues/127)) | Inflation-indexed bonds in the book (a migration): replay, the rebuild test, Treasury's index ratios as goldens, cross-checked against fit | fafnir LP-5 ([fafnir#505](https://github.com/rtrimble13/fafnir/issues/505)); fit LP-6 ([fit#12](https://github.com/rtrimble13/fit/issues/12)) |

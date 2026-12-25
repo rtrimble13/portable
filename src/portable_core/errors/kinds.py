@@ -321,6 +321,24 @@ E_RISKY_SHORT_SAMPLE: Final = "PT-E-RISKY-SHORT-SAMPLE"
 #: is revalued under every scenario (#24).
 E_RISKY_UNSUPPORTED_INSTRUMENT: Final = "PT-E-RISKY-UNSUPPORTED-INSTRUMENT"
 
+#: ADR 0068: what `spend` will not compute. A plan file it cannot read, or
+#: that states something it cannot honour.
+E_SPEND_PLAN: Final = "PT-E-SPEND-PLAN"
+#: ADR 0068 §5: the plan states no d, or no source for it. There is no default.
+E_SPEND_NO_RATE: Final = "PT-E-SPEND-NO-RATE"
+#: ADR 0068 §6: the date asked for is before the plan's start or after its year T.
+E_SPEND_OUTSIDE_PLAN: Final = "PT-E-SPEND-OUTSIDE-PLAN"
+#: ADR 0068 §10: a holding the plan cannot place in the sleeve or the ladder:
+#: unclassified, or of a class the plan names for neither.
+E_SPEND_UNASSIGNED: Final = "PT-E-SPEND-UNASSIGNED"
+#: ADR 0068 §10: a holding with no price, or a stale one, so the sleeve has no value.
+E_SPEND_UNPRICED: Final = "PT-E-SPEND-UNPRICED"
+#: ADR 0068 §6: amounts stated in another month's dollars, and no price level to
+#: bring them to the date asked for.
+E_SPEND_PRICE_LEVEL: Final = "PT-E-SPEND-PRICE-LEVEL"
+#: ADR 0068 §10: an input file whose hash is not the one the plan names.
+E_SPEND_INPUT_CHANGED: Final = "PT-E-SPEND-INPUT-CHANGED"
+
 #: Every code above, for `pt introspect` and for the uniqueness test.
 ERROR_CODES: Final[tuple[str, ...]] = (
     E_USAGE,
@@ -396,6 +414,13 @@ ERROR_CODES: Final[tuple[str, ...]] = (
     E_PROPOSAL_DISAGREES,
     E_RISKY_SHORT_SAMPLE,
     E_RISKY_UNSUPPORTED_INSTRUMENT,
+    E_SPEND_PLAN,
+    E_SPEND_NO_RATE,
+    E_SPEND_OUTSIDE_PLAN,
+    E_SPEND_UNASSIGNED,
+    E_SPEND_UNPRICED,
+    E_SPEND_PRICE_LEVEL,
+    E_SPEND_INPUT_CHANGED,
     E_AFTER_TAX_DIVIDEND_UNDECLARED,
     E_AFTER_TAX_INTEREST_UNDECLARED,
     E_AFTER_TAX_NOT_LIQUIDATED,

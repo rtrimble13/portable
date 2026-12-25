@@ -57,6 +57,7 @@ CLIS: tuple[str, ...] = (
     "portable_po",
     "portable_bmk",
     "portable_risky",
+    "portable_spend",
     "portable_core.cli.portable_cmd",
 )
 

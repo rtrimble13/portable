@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rtrimble13/portable/schemas/spend-budget-1.0.json",
+  "title": "spend budget",
+  "description": "The year's ARVA spending budget (ADR 0068, issue #124, LP-1 of Operation Longevity Planning): the sleeve's withdrawal, f_t = w_t / sum over k = t..T of w_k / (1 + d)^(k - t) of the sleeve less its reserve, plus the ladder's cash flow for the plan year, every figure in Decimal. The sleeve is a .port's holdings at --as-of in the classes the plan names for it, valued as `pt mark` values them; the ladder's cash flow is stated in the plan, in the dollars of plan.dollars_of, times `price_level`. `rate.d` is the real, geometric, annual rate f_t is computed at, with `rate.steps` each conversion from the stated rate. `rows` give each sleeve class, the sleeve, the reserve, what is spent, the ladder's cash flow and the budget; `rate` is set on the withdrawal row alone, to f_t. A plan with no ladder has `ladder` null. Refused: no d (PT-E-SPEND-NO-RATE), a date outside the plan (PT-E-SPEND-OUTSIDE-PLAN), a holding unclassified or in a class the plan names for neither part (PT-E-SPEND-UNASSIGNED), a holding with no current price (PT-E-SPEND-UNPRICED), amounts in another month's dollars with no --price-level (PT-E-SPEND-PRICE-LEVEL), a target whose hash has changed (PT-E-SPEND-INPUT-CHANGED), and a plan file it cannot honour (PT-E-SPEND-PLAN). Theoretical: `theoretical.is_supplemental` is always true; the budget is pre-tax and real, RMDs and account rules are outside it, and it is not advice. The GIPS disclaimer is null: this is not a performance report. Every decimal is a string at full precision.",
+  "allOf": [
+    {
+      "$ref": "envelope-1.0.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "command": {
+      "const": "budget"
+    },
+    "disclaimer": {
+      "type": "null"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns",
+        "theoretical",
+        "plan",
+        "year",
+        "rate",
+        "withdrawal_rate",
+        "classes",
+        "sleeve",
+        "ladder",
+        "price_level",
+        "budget"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "amount",
+              "rate"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "$ref": "#/$defs/decimal"
+              },
+              "rate": {
+                "$ref": "#/$defs/decimalOrNull"
+              }
+            }
+          }
+        },
+        "theoretical": {
+          "type": "object",
+          "required": [
+            "is_supplemental",
+            "statements"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "is_supplemental": {
+              "const": true
+            },
+            "statements": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "plan": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256",
+            "name",
+            "start",
+            "years",
+            "shape",
+            "weights",
+            "dollars_of"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "start": {
+              "$ref": "#/$defs/date"
+            },
+            "years": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "shape": {
+              "enum": [
+                "constant",
+                "stated"
+              ]
+            },
+            "weights": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/decimal"
+              }
+            },
+            "dollars_of": {
+              "$ref": "#/$defs/dateOrNull"
+            }
+          }
+        },
+        "year": {
+          "type": "object",
+          "required": [
+            "year",
+            "years_left",
+            "begins",
+            "ends"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "year": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "years_left": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "begins": {
+              "$ref": "#/$defs/date"
+            },
+            "ends": {
+              "$ref": "#/$defs/date"
+            }
+          }
+        },
+        "rate": {
+          "type": "object",
+          "required": [
+            "stated",
+            "d",
+            "steps"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stated": {
+              "type": "object",
+              "required": [
+                "value",
+                "source",
+                "basis",
+                "form",
+                "inflation",
+                "volatility"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "basis": {
+                  "enum": [
+                    "real",
+                    "nominal"
+                  ]
+                },
+                "form": {
+                  "enum": [
+                    "geometric",
+                    "arithmetic"
+                  ]
+                },
+                "inflation": {
+                  "$ref": "#/$defs/decimalOrNull"
+                },
+                "volatility": {
+                  "$ref": "#/$defs/decimalOrNull"
+                }
+              }
+            },
+            "d": {
+              "$ref": "#/$defs/decimal"
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "withdrawal_rate": {
+          "$ref": "#/$defs/decimal"
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_class",
+              "part",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asset_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "part": {
+                "enum": [
+                  "sleeve",
+                  "ladder"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/decimal"
+              }
+            }
+          }
+        },
+        "sleeve": {
+          "type": "object",
+          "required": [
+            "value",
+            "reserve",
+            "spendable",
+            "withdrawal",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/decimal"
+            },
+            "reserve": {
+              "$ref": "#/$defs/decimal"
+            },
+            "spendable": {
+              "$ref": "#/$defs/decimal"
+            },
+            "withdrawal": {
+              "$ref": "#/$defs/decimal"
+            },
+            "target": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "name",
+                    "sha256"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "ladder": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "value",
+                "stated",
+                "cash_flow",
+                "source"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "stated": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "cash_flow": {
+                  "$ref": "#/$defs/decimal"
+                },
+                "source": {
+                  "const": "plan"
+                }
+              }
+            }
+          ]
+        },
+        "price_level": {
+          "type": "object",
+          "required": [
+            "value",
+            "stated"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/decimalOrNull"
+            },
+            "stated": {
+              "type": "boolean"
+            }
+          }
+        },
+        "budget": {
+          "$ref": "#/$defs/decimal"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {
+      "$ref": "envelope-1.0.json#/$defs/decimal"
+    },
+    "decimalOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/decimal"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "dateOrNull": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/date"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

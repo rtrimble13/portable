@@ -47,6 +47,7 @@ pert = "portable_pert.__main__:main"
 bmk = "portable_bmk.__main__:main"
 po = "portable_po.__main__:main"
 risky = "portable_risky.__main__:main"
+spend = "portable_spend.__main__:main"
 portable = "portable_core.cli.portable_cmd:main"
 
 [project.urls]
@@ -68,6 +69,7 @@ packages = [
   "src/portable_bmk",
   "src/portable_po",
   "src/portable_risky",
+  "src/portable_spend",
 ]
 
 [tool.hatch.build.targets.sdist]
@@ -109,7 +111,7 @@ ignore = [
 "src/portable_core/formatters/**" = ["T20"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["portable_core", "portable_pt", "portable_pert", "portable_bmk", "portable_po", "portable_risky"]
+known-first-party = ["portable_core", "portable_pt", "portable_pert", "portable_bmk", "portable_po", "portable_risky", "portable_spend"]
 
 # ── mypy ─────────────────────────────────────────────────────────────────────
 [tool.mypy]

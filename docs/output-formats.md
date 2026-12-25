@@ -782,6 +782,41 @@ force. It is compared with that book's hypothetical loss over the period.
 - **`hashes`** of every book held (its date and digest), the history and
   the parameters.
 
+`spend budget` (`spend-budget-1.0`, ADR 0068) is the year's ARVA spending
+budget from a `.port` and a plan file.
+
+- **`rows`** give each class of the sleeve, the sleeve, the reserve, what is
+  left to spend, the sleeve's withdrawal and its rate f_t, the ladder's cash
+  flow when the plan holds a ladder, and the budget. `rate` is null on every
+  row but the withdrawal's.
+- **`plan`** gives the file's path and SHA-256, its start, its years T, its
+  weights and `dollars_of`. **`year`** gives the plan year t, the years left
+  with this one, and the dates it runs between.
+- **`rate`** gives `d` as stated (`value`, `source`, `basis`, `form`, and
+  `inflation` or `volatility` where one is needed), `d` as used (real,
+  geometric, annual), and each conversion in `steps`.
+- **`classes`** give each class the plan names, its part (`sleeve` or
+  `ladder`) and what the book holds of it. **`sleeve`** gives its value, the
+  reserve in the dollars of `--as-of`, what is spendable, the withdrawal, and
+  the target `.bmk` with its hash, or null.
+- **`ladder`** gives the value its classes hold (held to maturity, and never
+  spent at f_t), the year's cash flow as the plan states it, and that cash
+  flow in the dollars of `--as-of`. It is null for a plan with no ladder.
+  **`price_level`** gives the level used and whether `--price-level` stated
+  it.
+- **Theoretical:** `theoretical.is_supplemental` is always `true`, its
+  statements are the first footnotes, and `disclaimer` is null.
+- **Refused:**
+  - `PT-E-SPEND-NO-RATE`: no `d`, or no source for it;
+  - `PT-E-SPEND-OUTSIDE-PLAN`: a date before the start or after year T;
+  - `PT-E-SPEND-UNASSIGNED`: an unclassified holding, or a class held that
+    the plan names for neither part;
+  - `PT-E-SPEND-UNPRICED`: a holding that can't be valued;
+  - `PT-E-SPEND-PRICE-LEVEL`: amounts in another month's dollars and no
+    `--price-level`;
+  - `PT-E-SPEND-INPUT-CHANGED`: a target whose hash has changed;
+  - `PT-E-SPEND-PLAN`: a plan file `spend` cannot honour.
+
 ### Errors are JSON too
 
 Under `--format json` a failure writes a well-formed envelope to **stdout** and
