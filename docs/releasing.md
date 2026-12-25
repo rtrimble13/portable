@@ -61,8 +61,8 @@ make bump BUMP=minor               # set this branch's version; then commit it
    of it, the workflow:
    - **installs the commit** as `make install` does;
    - **checks that the number matches everywhere**: the source, the
-     distribution metadata, and all six CLIs (`pt`, `pert`,
-     `bmk`, `po`, `risky`, `portable`);
+     distribution metadata, and all seven CLIs (`pt`, `pert`,
+     `bmk`, `po`, `risky`, `spend`, `portable`);
    - **creates the tag `vX.Y.Z`** at that commit, with the GitHub release.
 
    The notes open with what to run after the pull ([Upgrading](#upgrading)),
@@ -126,7 +126,7 @@ file (ADR 0049 §5).
 There is one place: `__version__` in `src/portable_core/__init__.py`, a plain
 string literal.
 - **The other packages re-export it**: `portable_pt`, `portable_pert`,
-  `portable_po` and `portable_risky`.
+  `portable_po`, `portable_risky` and `portable_spend`.
 - **`pyproject.toml` reads it** through hatchling's `[tool.hatch.version]`.
 
 `tests/unit/test_version.py` asserts each link, including that no second

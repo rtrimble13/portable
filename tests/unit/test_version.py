@@ -29,6 +29,7 @@ import portable_pert
 import portable_po
 import portable_pt
 import portable_risky
+import portable_spend
 from portable_core.lint._common import repo_root
 
 pytestmark = pytest.mark.unit
@@ -41,7 +42,7 @@ VERSION_FILE = ROOT / "src" / "portable_core" / "__init__.py"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 #: Every console script in `[project.scripts]`, each asked by the release.
-CLIS = ("pt", "pert", "bmk", "po", "risky", "portable")
+CLIS = ("pt", "pert", "bmk", "po", "risky", "spend", "portable")
 
 
 def test_the_version_is_three_numbers() -> None:
@@ -53,7 +54,14 @@ def test_the_version_is_three_numbers() -> None:
 
 def test_every_package_reports_the_same_version() -> None:
     """The re-exports are the mechanism; this is what they exist for."""
-    for package in (portable_pt, portable_pert, portable_bmk, portable_po, portable_risky):
+    for package in (
+        portable_pt,
+        portable_pert,
+        portable_bmk,
+        portable_po,
+        portable_risky,
+        portable_spend,
+    ):
         assert package.__version__ == portable_core.__version__, package.__name__
 
 
@@ -67,6 +75,7 @@ def test_every_cli_reports_the_version(cli: str) -> None:
         "bmk": "portable_bmk",
         "po": "portable_po",
         "risky": "portable_risky",
+        "spend": "portable_spend",
         "portable": "portable_core.cli.portable_cmd",
     }[cli]
     completed = subprocess.run(

@@ -18,6 +18,37 @@ Two rules specific to this repository:
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-25
+
+### Added
+
+- **`spend`, a new CLI, and `spend budget`: the year's ARVA spending budget**
+  ([ADR 0068](docs/adr/0068-spend-the-arva-budget.md), #124, LP-1 of
+  Operation Longevity Planning).
+  - **What it computes.** The sleeve pays out the fraction
+    `f_t = w_t / sum_{k=t..T} w_k / (1 + d)^(k - t)` of what it is worth, less
+    a reserve, in plan year t of T. Add the ladder's cash flow for the year,
+    and that is the budget.
+  - **Inputs.** A TOML plan file kept beside the `.port`, its SHA-256
+    printed on every output. The sleeve is the book's holdings in the
+    classes the plan names for it, valued as `pt mark` values them.
+  - **`d`.** Stated with its source, and never defaulted. A nominal or
+    arithmetic `d` is converted, with each step printed.
+  - **The ladder.** Its cash flows are stated in the plan, in the dollars of
+    `plan.dollars_of`. Another month's dollars need `--price-level`, and are
+    never assumed equal to today's.
+  - **Accuracy.** Every figure is `Decimal`. The paper's Table D1 reproduces
+    (7.46%, 13.26% and 22.75% for 100% stock at 6.9% over 30, 10 and 5
+    years), and so does the closed-form annuity-due payment.
+  - **What it refuses**, each with a stable `PT-E-SPEND-*` code:
+    - a class held that the plan does not place, or an unclassified holding;
+    - an unpriced holding;
+    - a date outside the plan;
+    - a target `.bmk` whose hash has changed.
+  - **Labelling.** Pre-tax, real and theoretical. RMDs and account rules are
+    outside it (#33), and it is not advice.
+  - New output schema `spend-budget-1.0`.
+
 ## [0.35.0] - 2026-12-25
 
 ### Added

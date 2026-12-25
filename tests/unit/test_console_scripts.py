@@ -31,7 +31,7 @@ SCRIPTS = _declared_scripts()
 
 def test_the_scripts_table_is_read() -> None:
     """Without this, an unreadable table would parametrise to no tests at all."""
-    assert {"pt", "pert", "po", "risky", "portable"} <= set(SCRIPTS)
+    assert {"pt", "pert", "po", "risky", "spend", "portable"} <= set(SCRIPTS)
 
 
 @pytest.mark.parametrize("name", sorted(SCRIPTS))
